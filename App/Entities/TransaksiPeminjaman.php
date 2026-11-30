@@ -11,19 +11,68 @@ use Exception;
 
 class TransaksiPeminjaman
 {
-    public function buatTransaksi(string $idPengguna, string $idBarang, int $jumlah, string $tglPinjam, string $tglKembali): bool
+    public function buatTransaksi(string $idPengguna, string $idBarang, int $jumlah, string $tglPinjam, string $tglKembali, string $metodePembayaran = 'Transfer Bank'): bool
     {
+        return $this->buatTransaksiKeranjang($idPengguna, [$idBarang => $jumlah], $tglPinjam, $tglKembali, $metodePembayaran);
+    }
+
+    /**
+     * Menghitung subtotal per item (harga_sewa * jumlah * lama_hari) dan total_biaya transaksi.
+     * @param array<string, int> $itemsKeranjang
+     */
+    public function buatTransaksiKeranjang(string $idPengguna, array $itemsKeranjang, string $tglPinjam, string $tglKembali, string $metodePembayaran = 'Transfer Bank'): bool
+    {
+        if (empty($itemsKeranjang)) {
+            return false;
+        }
+
+        $dtPinjam  = new DateTime($tglPinjam);
+        $dtKembali = new DateTime($tglKembali);
+        $lamaHari  = max(1, (int)$dtPinjam->diff($dtKembali)->days);
+        $metode    = trim($metodePembayaran) !== '' ? trim($metodePembayaran) : 'Transfer Bank';
+
         $pdo = Database::getConnection();
         try {
             $pdo->beginTransaction();
             $idTransaksi = Database::generateId('peminjaman', 'id_peminjaman', 'PJM');
+            $inventaris  = new BarangInventaris();
+            $detailList  = [];
+            $totalBiaya  = 0.0;
+
+            foreach ($itemsKeranjang as $idBarang => $jumlah) {
+                $row = $inventaris->findRowById((string)$idBarang);
+                if (!$row) {
+                    throw new Exception("Barang {$idBarang} tidak ditemukan.");
+                }
+                $hargaSatuan = (float)($row['harga_sewa'] ?? 0);
+                $subtotal    = $hargaSatuan * (int)$jumlah * $lamaHari;
+                $totalBiaya += $subtotal;
+
+                $detailList[] = [
+                    'id_barang' => (string)$idBarang,
+                    'jumlah'    => (int)$jumlah,
+                    'subtotal'  => $subtotal,
+                ];
+            }
 
             Database::exec(
-                "INSERT INTO peminjaman (id_peminjaman, id_pengguna, tgl_pengajuan, tgl_rencana_pinjam, tgl_rencana_kembali, status_peminjaman)
-                 VALUES (:id, :uid, :ajukan, :pinjam, :kembali, 'Menunggu')",
-                [':id' => $idTransaksi, ':uid' => $idPengguna, ':ajukan' => date('Y-m-d'), ':pinjam' => $tglPinjam, ':kembali' => $tglKembali]
+                "INSERT INTO peminjaman (id_peminjaman, id_pengguna, tgl_pengajuan, tgl_rencana_pinjam, tgl_rencana_kembali, status_peminjaman, total_biaya, status_pembayaran, metode_pembayaran, bukti_pembayaran)
+                 VALUES (:id, :uid, :ajukan, :pinjam, :kembali, 'Menunggu', :total, 'Belum dibayar', :metode, NULL)",
+                [
+                    ':id'      => $idTransaksi,
+                    ':uid'     => $idPengguna,
+                    ':ajukan'  => date('Y-m-d'),
+                    ':pinjam'  => $tglPinjam,
+                    ':kembali' => $tglKembali,
+                    ':total'   => $totalBiaya,
+                    ':metode'  => $metode,
+                ]
             );
-            (new DetailPeminjaman())->simpanDetail($idTransaksi, $idBarang, $jumlah);
+
+            $detailEntity = new DetailPeminjaman();
+            foreach ($detailList as $dtl) {
+                $detailEntity->simpanDetail($idTransaksi, $dtl['id_barang'], $dtl['jumlah'], $dtl['subtotal']);
+            }
 
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
@@ -35,8 +84,78 @@ class TransaksiPeminjaman
     }
 
     /**
-     * Siklus status sesuai ADBO: Menunggu -> Disetujui / Ditolak -> Dipinjam (Penyerahan) -> Selesai
+     * Penyewa mengunggah bukti transfer bank/e-wallet -> status menjadi 'Menunggu Verifikasi'.
      */
+    public function uploadBuktiPembayaran(string $idTransaksi, string $idPengguna, string $metodePembayaran, ?array $file): bool
+    {
+        if (!$file || empty($file['name']) || ($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
+            return false;
+        }
+
+        $cek = Database::fetchOne(
+            "SELECT id_peminjaman FROM peminjaman WHERE id_peminjaman = :id AND id_pengguna = :uid AND status_peminjaman IN ('Menunggu', 'Disetujui')",
+            [':id' => $idTransaksi, ':uid' => $idPengguna]
+        );
+        if (!$cek) {
+            return false;
+        }
+
+        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'pdf'], true)) {
+            return false;
+        }
+
+        $dir = __DIR__ . '/../../assets/uploads/bukti/';
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        $namaFile = uniqid('pay_', true) . '.' . $ext;
+        if (!move_uploaded_file($file['tmp_name'], $dir . $namaFile)) {
+            return false;
+        }
+
+        $metode = trim($metodePembayaran) !== '' ? trim($metodePembayaran) : 'Transfer Bank';
+        $ok = Database::exec(
+            "UPDATE peminjaman
+             SET metode_pembayaran = :metode, bukti_pembayaran = :bukti, status_pembayaran = 'Menunggu Verifikasi'
+             WHERE id_peminjaman = :id",
+            [
+                ':metode' => $metode,
+                ':bukti'  => $namaFile,
+                ':id'     => $idTransaksi,
+            ]
+        );
+        if ($ok) {
+            AlgoritmaDAA::clearMemo();
+        }
+        return $ok;
+    }
+
+    /**
+     * Admin memverifikasi bukti transfer ('Lunas' atau 'Tolak' -> kembali ke 'Belum dibayar').
+     */
+    public function verifikasiPembayaran(string $idTransaksi, string $keputusan): bool
+    {
+        if ($keputusan === 'Lunas') {
+            $ok = Database::exec(
+                "UPDATE peminjaman SET status_pembayaran = 'Lunas' WHERE id_peminjaman = :id",
+                [':id' => $idTransaksi]
+            );
+        } elseif ($keputusan === 'Tolak') {
+            $ok = Database::exec(
+                "UPDATE peminjaman SET status_pembayaran = 'Belum dibayar', bukti_pembayaran = NULL WHERE id_peminjaman = :id",
+                [':id' => $idTransaksi]
+            );
+        } else {
+            return false;
+        }
+
+        if ($ok) {
+            AlgoritmaDAA::clearMemo();
+        }
+        return $ok;
+    }
+
     public function updateStatus(string $idTransaksi, string $statusBaru): bool
     {
         if (!in_array($statusBaru, ['Disetujui', 'Dipinjam', 'Ditolak', 'Selesai'], true)) {
@@ -47,24 +166,30 @@ class TransaksiPeminjaman
         try {
             $pdo->beginTransaction();
 
-            // Aturan Bisnis #10: Cek ulang ketersediaan stok saat persetujuan
             if ($statusBaru === 'Disetujui') {
-                $dtl = Database::fetchOne(
+                $daftarItem = Database::fetchAll(
                     "SELECT dp.id_barang, dp.jml_dipinjam, u.jumlah_tersedia
-                     FROM detail_peminjaman dp JOIN unit_barang u ON dp.id_barang = u.id_barang
+                     FROM detail_peminjaman dp
+                     JOIN unit_barang u ON dp.id_barang = u.id_barang
                      WHERE dp.id_peminjaman = :id",
                     [':id' => $idTransaksi]
                 );
-                if (!$dtl || (int)$dtl['jumlah_tersedia'] < (int)$dtl['jml_dipinjam']) {
-                    throw new Exception('Stok tidak mencukupi.');
+                if (empty($daftarItem)) {
+                    throw new Exception('Detail barang peminjaman tidak ditemukan.');
                 }
-                Database::exec(
-                    "UPDATE unit_barang SET jumlah_tersedia = jumlah_tersedia - :jml WHERE id_barang = :bid",
-                    [':jml' => (int)$dtl['jml_dipinjam'], ':bid' => $dtl['id_barang']]
-                );
+                foreach ($daftarItem as $dtl) {
+                    if ((int)$dtl['jumlah_tersedia'] < (int)$dtl['jml_dipinjam']) {
+                        throw new Exception('Stok salah satu barang tidak mencukupi.');
+                    }
+                }
+                foreach ($daftarItem as $dtl) {
+                    Database::exec(
+                        "UPDATE unit_barang SET jumlah_tersedia = jumlah_tersedia - :jml WHERE id_barang = :bid",
+                        [':jml' => (int)$dtl['jml_dipinjam'], ':bid' => $dtl['id_barang']]
+                    );
+                }
             }
 
-            // FR-09: Konfirmasi penyerahan fisik barang hanya untuk permohonan yang sudah Disetujui
             if ($statusBaru === 'Dipinjam') {
                 $cek = Database::fetchOne("SELECT status_peminjaman FROM peminjaman WHERE id_peminjaman = :id", [':id' => $idTransaksi]);
                 if (!$cek || $cek['status_peminjaman'] !== 'Disetujui') {
@@ -110,13 +235,16 @@ class TransaksiPeminjaman
 
         return Database::fetchAll(
             "SELECT p.id_peminjaman, p.tgl_pengajuan, p.tgl_rencana_pinjam, p.tgl_rencana_kembali,
-                    p.status_peminjaman, pg.nama AS nama_peminjam,
-                    COALESCE(u.nama_barang, dp.id_barang) AS nama_barang,
-                    COALESCE(dp.jml_dipinjam, '0') AS jml_dipinjam
+                    p.status_peminjaman, p.total_biaya, p.status_pembayaran, p.metode_pembayaran, p.bukti_pembayaran,
+                    pg.nama AS nama_peminjam,
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_dipinjam, 'x - Rp ', FORMAT(dp.subtotal, 0), ')') SEPARATOR '\n'), '-') AS nama_barang,
+                    COALESCE(SUM(CAST(dp.jml_dipinjam AS UNSIGNED)), 0) AS jml_dipinjam
              FROM ({$subPeminjaman}) p
              JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
              LEFT JOIN detail_peminjaman dp ON p.id_peminjaman = dp.id_peminjaman
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
+             GROUP BY p.id_peminjaman, p.tgl_pengajuan, p.tgl_rencana_pinjam, p.tgl_rencana_kembali,
+                      p.status_peminjaman, p.total_biaya, p.status_pembayaran, p.metode_pembayaran, p.bukti_pembayaran, pg.nama
              ORDER BY p.id_peminjaman DESC",
             $params
         );
@@ -125,12 +253,14 @@ class TransaksiPeminjaman
     public function getTerbaru(int $limit = 5): array
     {
         return Database::fetchAll(
-            "SELECT p.id_peminjaman, p.tgl_rencana_pinjam, p.status_peminjaman,
-                    pg.nama AS nama_peminjam, COALESCE(u.nama_barang, '-') AS nama_barang
+            "SELECT p.id_peminjaman, p.tgl_rencana_pinjam, p.status_peminjaman, pg.nama AS nama_peminjam,
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_dipinjam, ')') SEPARATOR ', '), '-') AS nama_barang
              FROM (SELECT * FROM peminjaman ORDER BY tgl_pengajuan DESC, id_peminjaman DESC LIMIT {$limit}) p
              JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
              LEFT JOIN detail_peminjaman dp ON p.id_peminjaman = dp.id_peminjaman
-             LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang"
+             LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
+             GROUP BY p.id_peminjaman, p.tgl_rencana_pinjam, p.status_peminjaman, pg.nama
+             ORDER BY p.tgl_pengajuan DESC, p.id_peminjaman DESC"
         );
     }
 
@@ -149,14 +279,14 @@ class TransaksiPeminjaman
     public function getPeminjamanAktif(): array
     {
         return Database::fetchAll(
-            "SELECT p.id_peminjaman, p.tgl_rencana_kembali, p.status_peminjaman,
-                    pg.nama AS nama_peminjam,
-                    COALESCE(u.nama_barang, dp.id_barang) AS nama_barang,
-                    COALESCE(dp.jml_dipinjam, '1') AS jml_dipinjam
+            "SELECT p.id_peminjaman, p.tgl_rencana_kembali, p.status_peminjaman, pg.nama AS nama_peminjam,
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_dipinjam, ')') SEPARATOR ', '), '-') AS nama_barang,
+                    COALESCE(SUM(CAST(dp.jml_dipinjam AS UNSIGNED)), 0) AS jml_dipinjam
              FROM (SELECT * FROM peminjaman WHERE status_peminjaman IN ('Disetujui', 'Dipinjam')) p
              JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
              LEFT JOIN detail_peminjaman dp ON p.id_peminjaman = dp.id_peminjaman
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
+             GROUP BY p.id_peminjaman, p.tgl_rencana_kembali, p.status_peminjaman, pg.nama
              ORDER BY p.tgl_rencana_kembali ASC"
         );
     }

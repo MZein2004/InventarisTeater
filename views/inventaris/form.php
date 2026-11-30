@@ -1,6 +1,9 @@
 <!-- views/inventaris/form.php -->
 <?php
-$isEdit     = !empty($barang);
+/** @var array<string, mixed>|null $barang */
+/** @var array<int, array<string, mixed>> $kategoris */
+$barang     = isset($barang) && is_array($barang) ? $barang : null;
+$isEdit     = $barang !== null;
 $pageTitle  = $isEdit ? 'Edit Barang' : 'Tambah Barang';
 $activeMenu = 'inventaris';
 $kategoris  = $kategoris ?? [];
@@ -14,13 +17,13 @@ require __DIR__ . '/../layouts/header.php';
     <form action="<?= $baseUrl ?>/index.php?action=<?= $isEdit ? 'inventaris-update' : 'inventaris-store' ?>"
         method="post" enctype="multipart/form-data" class="card form-card">
         <?php if ($isEdit): ?>
-            <input type="hidden" name="id_barang" value="<?= htmlspecialchars($barang['id_barang'], ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="id_barang" value="<?= htmlspecialchars((string)($barang['id_barang'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
         <?php endif; ?>
 
         <div class="form-row">
             <label for="nama_barang" class="form-label">Nama Barang</label>
             <input type="text" id="nama_barang" name="nama_barang" class="form-control"
-                value="<?= htmlspecialchars($barang['nama_barang'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required>
+                value="<?= htmlspecialchars((string)($barang['nama_barang'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
         </div>
 
         <div class="form-row">
@@ -28,9 +31,9 @@ require __DIR__ . '/../layouts/header.php';
             <select id="id_kategori" name="id_kategori" class="form-control" required>
                 <option value="">-- Pilih Kategori --</option>
                 <?php foreach ($kategoris as $kat): ?>
-                    <option value="<?= htmlspecialchars($kat['id_kategori'], ENT_QUOTES, 'UTF-8') ?>"
+                    <option value="<?= htmlspecialchars((string)$kat['id_kategori'], ENT_QUOTES, 'UTF-8') ?>"
                         <?= ($barang['id_kategori'] ?? '') === $kat['id_kategori'] ? 'selected' : '' ?>>
-                        <?= htmlspecialchars($kat['nama_kategori'], ENT_QUOTES, 'UTF-8') ?>
+                        <?= htmlspecialchars((string)$kat['nama_kategori'], ENT_QUOTES, 'UTF-8') ?>
                     </option>
                 <?php endforeach; ?>
             </select>
@@ -40,6 +43,12 @@ require __DIR__ . '/../layouts/header.php';
             <label for="jumlah_stok" class="form-label">Jumlah Stok</label>
             <input type="number" id="jumlah_stok" name="jumlah_stok" class="form-control" min="0"
                 value="<?= (int)($barang['jumlah_stok'] ?? 1) ?>" required>
+        </div>
+
+        <div class="form-row">
+            <label for="harga_sewa" class="form-label">Tarif Sewa per Hari (Rp)</label>
+            <input type="number" id="harga_sewa" name="harga_sewa" class="form-control" min="0" step="1000"
+                value="<?= (float)($barang['harga_sewa'] ?? 0) ?>" required>
         </div>
 
         <?php if ($isEdit): ?>
@@ -53,12 +62,12 @@ require __DIR__ . '/../layouts/header.php';
         <div class="form-row">
             <label for="kondisi" class="form-label">Kondisi</label>
             <input type="text" id="kondisi" name="kondisi" class="form-control"
-                value="<?= htmlspecialchars($barang['kondisi'] ?? 'Baik', ENT_QUOTES, 'UTF-8') ?>" required>
+                value="<?= htmlspecialchars((string)($barang['kondisi'] ?? 'Baik'), ENT_QUOTES, 'UTF-8') ?>" required>
         </div>
 
         <div class="form-row">
             <label for="deskripsi" class="form-label">Deskripsi</label>
-            <textarea id="deskripsi" name="deskripsi" class="form-control" rows="3" required><?= htmlspecialchars($barang['deskripsi'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
+            <textarea id="deskripsi" name="deskripsi" class="form-control" rows="3" required><?= htmlspecialchars((string)($barang['deskripsi'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
         </div>
 
         <?php if (!$isEdit): ?>

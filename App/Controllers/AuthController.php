@@ -20,9 +20,21 @@ class AuthController extends BaseController
             $this->redirect('page=dashboard');
         }
 
+        if (($_GET['redirect'] ?? '') === 'keranjang') {
+            $_SESSION['redirect_after_login'] = 'page=keranjang';
+        }
+
+        $successMsg = '';
+        if (isset($_GET['registered'])) {
+            $successMsg = 'Registrasi berhasil! Silakan masuk untuk melanjutkan.';
+        } elseif (isset($_GET['reset'])) {
+            $successMsg = 'Password berhasil diperbarui! Silakan login dengan password baru Anda.';
+        }
+
         $this->render('auth/login', [
             'errorMessage'   => isset($_GET['error']) ? 'Email atau password salah.' : '',
-            'successMessage' => isset($_GET['registered']) ? 'Registrasi berhasil! Silakan masuk dengan akun Anda.' : '',
+            'successMessage' => $successMsg,
+            'infoMessage'    => isset($_GET['auth_required']) ? 'Silakan masuk atau daftar akun terlebih dahulu untuk mengajukan peminjaman.' : '',
         ]);
     }
 
@@ -38,6 +50,19 @@ class AuthController extends BaseController
         $_SESSION['id_pengguna'] = $user['id_pengguna'];
         $_SESSION['nama']        = $user['nama'];
         $_SESSION['role']        = $user['role'];
+
+        $redirectTarget = $_SESSION['redirect_after_login'] ?? '';
+        unset($_SESSION['redirect_after_login']);
+
+        if ($user['role'] === 'peminjam') {
+            if ($redirectTarget !== '') {
+                $this->redirect($redirectTarget);
+            }
+            if (!empty($_SESSION['keranjang'])) {
+                $this->redirect('page=keranjang');
+            }
+        }
+
         $this->redirect('page=dashboard');
     }
 
@@ -72,6 +97,83 @@ class AuthController extends BaseController
 
         $peminjam->registrasi($_POST);
         $this->redirect('page=login&registered=1');
+    }
+
+    /* ================= ALUR RESET PASSWORD ================= */
+
+    /** Langkah 1: Halaman meminta input email akun */
+    public function showLupaPassword(): void
+    {
+        if (isset($_SESSION['id_pengguna'])) {
+            $this->redirect('page=dashboard');
+        }
+
+        $this->render('auth/lupa_password', [
+            'errorMessage' => $_GET['error'] ?? '',
+        ]);
+    }
+
+    /** Langkah 2: Mencocokkan email & menghapus password lama akun */
+    public function cekEmailReset(): void
+    {
+        $this->requirePost();
+        $email    = trim((string)($_POST['email'] ?? ''));
+        $pengguna = new Pengguna();
+
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $this->redirect('page=lupa-password&error=' . urlencode('Masukkan alamat email yang valid.'));
+        }
+
+        $user = $pengguna->findByEmail($email);
+        if (!$user) {
+            $this->redirect('page=lupa-password&error=' . urlencode('Email tidak ditemukan atau belum terdaftar.'));
+        }
+
+        // Hapus password lama di database dan simpan target akun di sesi
+        $pengguna->hapusPasswordLama((string)$user['id_pengguna']);
+        $_SESSION['reset_user_id'] = $user['id_pengguna'];
+        $_SESSION['reset_email']   = $user['email'];
+
+        $this->redirect('page=reset-password');
+    }
+
+    /** Langkah 3: Halaman mengisi password baru */
+    public function showResetPassword(): void
+    {
+        if (empty($_SESSION['reset_user_id'])) {
+            $this->redirect('page=lupa-password&error=' . urlencode('Silakan masukkan email akun terlebih dahulu.'));
+        }
+
+        $this->render('auth/reset_password', [
+            'emailTarget'  => $_SESSION['reset_email'] ?? '',
+            'errorMessage' => $_GET['error'] ?? '',
+        ]);
+    }
+
+    /** Langkah 4: Menyimpan password baru dan kembali ke halaman login */
+    public function prosesResetPassword(): void
+    {
+        $this->requirePost();
+        $idPengguna = (string)($_SESSION['reset_user_id'] ?? '');
+
+        if ($idPengguna === '') {
+            $this->redirect('page=lupa-password');
+        }
+
+        $passwordBaru = (string)($_POST['password_baru'] ?? '');
+        $konfirmasi   = (string)($_POST['konfirmasi_password'] ?? '');
+
+        if (strlen($passwordBaru) < 6) {
+            $this->redirect('page=reset-password&error=' . urlencode('Password baru minimal 6 karakter.'));
+        }
+        if ($passwordBaru !== $konfirmasi) {
+            $this->redirect('page=reset-password&error=' . urlencode('Konfirmasi password baru tidak cocok.'));
+        }
+
+        (new Pengguna())->simpanPasswordBaru($idPengguna, $passwordBaru);
+
+        unset($_SESSION['reset_user_id'], $_SESSION['reset_email']);
+        $this->redirect('page=login&reset=1');
     }
 
     public function logout(): void

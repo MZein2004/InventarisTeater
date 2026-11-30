@@ -17,10 +17,17 @@ $errorMessage = $errorMessage ?? '';
         <section class="auth-panel">
             <div class="auth-card">
                 <div class="auth-header">
-                    <div class="auth-logo" aria-hidden="true">&#127917;</div>
-                    <h1 class="auth-title">Sistem Inventaris Kostum &amp; Properti Teater</h1>
-                    <p class="auth-subtitle">Masuk untuk mengakses sistem</p>
+                    <a href="<?= $baseUrl ?>/index.php?page=katalog" style="text-decoration: none; color: inherit;" title="Kembali ke Katalog Barang">
+                        <div class="brand-icon" aria-hidden="true">🎭</div>
+                        <h1>Sistem Inventaris Kostum & Properti Teater</h1>
+                    </a>
+                    <p>Masuk untuk mengakses sistem</p>
                 </div>
+                <?php if (!empty($infoMessage)): ?>
+                    <div class="alert alert-info" role="alert">
+                        <?= htmlspecialchars($infoMessage, ENT_QUOTES, 'UTF-8') ?>
+                    </div>
+                <?php endif; ?>
 
                 <?php if ($errorMessage !== ''): ?>
                     <div class="alert alert-danger" role="alert">
@@ -44,7 +51,7 @@ $errorMessage = $errorMessage ?? '';
                             <input type="checkbox" name="remember" value="1">
                             <span>Ingat saya</span>
                         </label>
-                        <a href="#hubungi-admin" class="auth-link">Lupa password?</a>
+                        <a href="<?= $baseUrl ?>/index.php?page=lupa-password">Lupa password?</a>
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-block">Login</button>

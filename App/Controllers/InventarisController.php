@@ -40,12 +40,24 @@ class InventarisController extends BaseController
             'kategoris' => $this->inventaris->getAllKategori(),
         ]);
     }
+    public function home(): void
+    {
+        $this->render('home', [
+            'kategoris'     => $this->inventaris->getAllKategori(),
+            'featuredItems' => $this->inventaris->getFeatured(4),
+        ]);
+    }
 
     public function katalog(): void
     {
-        AuthMiddleware::check();
-        $q     = trim($_GET['q'] ?? '');
-        $items = $this->inventaris->getAllFiltered($q, trim($_GET['kategori'] ?? ''));
+        $q             = trim($_GET['q'] ?? '');
+        $kategori      = trim($_GET['kategori'] ?? '');
+        $minHarga      = isset($_GET['min_harga']) && $_GET['min_harga'] !== '' ? (float)$_GET['min_harga'] : null;
+        $maxHarga      = isset($_GET['max_harga']) && $_GET['max_harga'] !== '' ? (float)$_GET['max_harga'] : null;
+        $hanyaTersedia = isset($_GET['tersedia']) && $_GET['tersedia'] === '1';
+        $sortBy        = trim($_GET['sort'] ?? '');
+
+        $items = $this->inventaris->getAllFiltered($q, $kategori, '', $minHarga, $maxHarga, $hanyaTersedia, $sortBy);
         $saran = empty($items) ? AlgoritmaDAA::saranTerdekat($q, $this->inventaris->getAllSortedById()) : null;
 
         $this->render('inventaris/katalog', [
@@ -57,7 +69,6 @@ class InventarisController extends BaseController
 
     public function detail(): void
     {
-        AuthMiddleware::check();
         $barang = $this->inventaris->findRowById(trim($_GET['id'] ?? ''));
         if (!$barang) exit('Data barang tidak ditemukan.');
         $this->render('inventaris/detail', ['barang' => $barang]);
@@ -66,14 +77,23 @@ class InventarisController extends BaseController
     public function create(): void
     {
         AuthMiddleware::check(true);
-        $this->render('inventaris/form', ['kategoris' => $this->inventaris->getAllKategori(), 'barang' => null]);
+        $this->render('inventaris/form', [
+            'kategoris' => $this->inventaris->getAllKategori(),
+            'barang'    => null,
+        ]);
     }
 
     public function store(): void
     {
         AuthMiddleware::check(true);
         $this->requirePost();
-        (new Admin())->tambahBarang($this->buatEntitasBarang($_POST), $_FILES['foto'] ?? null);
+
+        $entitas  = $this->buatEntitasBarang($_POST);
+        $berhasil = (new Admin())->tambahBarang($entitas, $_FILES['foto'] ?? null);
+        if (!$berhasil) {
+            exit('Gagal menyimpan barang: ' . htmlspecialchars($entitas->getLastError(), ENT_QUOTES, 'UTF-8'));
+        }
+
         $this->redirect('page=inventaris');
     }
 
@@ -81,15 +101,24 @@ class InventarisController extends BaseController
     {
         AuthMiddleware::check(true);
         $barang = $this->inventaris->findRowById(trim($_GET['id'] ?? ''));
-        if (!$barang) exit('Barang tidak ditemukan.');
-        $this->render('inventaris/form', ['kategoris' => $this->inventaris->getAllKategori(), 'barang' => $barang]);
+        if (!$barang) {
+            exit('Barang tidak ditemukan.');
+        }
+        $this->render('inventaris/form', [
+            'kategoris' => $this->inventaris->getAllKategori(),
+            'barang'    => $barang,
+        ]);
     }
-
     public function update(): void
     {
         AuthMiddleware::check(true);
         $this->requirePost();
-        $this->buatEntitasBarang($_POST)->update();
+
+        $entitas = $this->buatEntitasBarang($_POST);
+        if (!$entitas->update()) {
+            exit('Gagal memperbarui barang: ' . htmlspecialchars($entitas->getLastError(), ENT_QUOTES, 'UTF-8'));
+        }
+
         $this->redirect('page=inventaris');
     }
 

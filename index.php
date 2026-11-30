@@ -65,15 +65,26 @@ try {
             default                 => (new DashboardController())->index(),
             'denda-store'           => (new PeminjamanController())->dendaStore(),
             'denda-lunasi'          => (new PeminjamanController())->dendaLunasi(),
+            'keranjang-tambah'      => (new PeminjamanController())->keranjangTambah(),
+            'keranjang-update'      => (new PeminjamanController())->keranjangUpdate(),
+            'keranjang-hapus'       => (new PeminjamanController())->keranjangHapus(),
+            'keranjang-checkout'    => (new PeminjamanController())->keranjangCheckout(),
+            'cek-email-reset'       => (new AuthController())->cekEmailReset(),
+            'reset-password'        => (new AuthController())->prosesResetPassword(),
+            'peminjaman-bukti'      => (new PeminjamanController())->uploadBukti(),
+            'peminjaman-verifikasi-bayar' => (new PeminjamanController())->verifikasiBayar(),
+            'denda-bukti'           => (new PeminjamanController())->dendaUploadBukti(),
         };
         exit;
     }
 
+    // 2. Routing Halaman (GET)
     if ($page === '') {
-        $page = isset($_SESSION['id_pengguna']) ? 'dashboard' : 'login';
+        $page = (($_SESSION['role'] ?? '') === 'admin') ? 'dashboard' : 'home';
     }
 
     match ($page) {
+        'home'              => (new InventarisController())->home(),
         'login'             => (new AuthController())->showLogin(),
         'register'          => (new AuthController())->showRegister(),
         'dashboard'         => (new DashboardController())->index(),
@@ -83,6 +94,7 @@ try {
         'inventaris-edit'   => (new InventarisController())->edit(),
         'kategori'          => (new InventarisController())->kategori(),
         'katalog'           => (new InventarisController())->katalog(),
+        'keranjang'         => (new PeminjamanController())->keranjang(),
         'peminjaman',
         'peminjaman-saya'   => (new PeminjamanController())->index(),
         'peminjaman-create' => (new PeminjamanController())->create(),
@@ -92,8 +104,11 @@ try {
         'user-create'       => (new UserController())->create(),
         'user-edit'         => (new UserController())->edit(),
         'profil'            => (new UserController())->profil(),
-        default             => (new DashboardController())->index(),
-        'denda'             => (new PeminjamanController())->denda(),
+        default             => (($_SESSION['role'] ?? '') === 'admin')
+            ? (new DashboardController())->index()
+            : (new InventarisController())->home(),
+        'lupa-password'     => (new AuthController())->showLupaPassword(),
+        'reset-password'    => (new AuthController())->showResetPassword(),
     };
 } catch (\Error $e) {
     if (str_contains($e->getMessage(), 'not found')) {

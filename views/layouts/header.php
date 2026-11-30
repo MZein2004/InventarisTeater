@@ -1,13 +1,14 @@
+<!-- views/layouts/header.php -->
 <?php
-$pageTitle    = $pageTitle ?? 'Sistem Inventaris Kostum & Properti Teater';
-$pageSubtitle = $pageSubtitle ?? '';
-$activeMenu   = $activeMenu ?? 'dashboard';
-$role         = $_SESSION['role'] ?? 'admin';
-$namaUser     = $_SESSION['nama'] ?? 'Admin';
-$baseUrl      = $baseUrl ?? '/PeminjamanKostumdanPropertiTeater';
-if (!isset($baseUrl)) {
-    $baseUrl = '/PeminjamanKostumdanPropertiTeater';
-}
+$baseUrl        = $baseUrl ?? rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
+$pageTitle      = $pageTitle ?? 'StageWear - Penyewaan Kostum & Properti Teater';
+$pageSubtitle   = $pageSubtitle ?? '';
+$activeMenu     = $activeMenu ?? '';
+
+$isLoggedIn     = isset($_SESSION['id_pengguna']);
+$role           = $isLoggedIn ? ($_SESSION['role'] ?? 'peminjam') : 'guest';
+$namaUser       = $isLoggedIn ? ($_SESSION['nama'] ?? 'Pengguna') : 'Pengunjung';
+$totalKeranjang = array_sum($_SESSION['keranjang'] ?? []);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -15,110 +16,69 @@ if (!isset($baseUrl)) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= ($pageTitle) ?></title>
-    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/style.css">
+    <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
 </head>
 
-<body class="app-body">
-    <div class="app-layout">
-        <!-- Sidebar Navigasi -->
-        <aside class="sidebar" id="sidebar">
-            <div class="sidebar-header">
-                <a href="<?= $baseUrl ?>/index.php?page=dashboard" class="brand">
-                    <span class="brand-icon" aria-hidden="true">&#127917;</span>
-                    <span class="brand-text">Teater</span>
-                </a>
+<body>
+
+    <?php if ($role === 'admin'): ?>
+        <aside>
+            <a href="<?= $baseUrl ?>/index.php"><strong>StageWear Admin</strong></a>
+            <p>Admin: <strong><?= htmlspecialchars($namaUser, ENT_QUOTES, 'UTF-8') ?></strong></p>
+            <nav aria-label="Navigasi Admin">
+                <ul>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=dashboard">Dashboard</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=inventaris">Inventaris</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=kategori">Kategori</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=peminjaman">Peminjaman</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=pengembalian">Pengembalian</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=denda">Data Denda</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=pengguna">Pengguna</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=laporan">Laporan</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?action=logout">Logout</a></li>
+                </ul>
+            </nav>
+        </aside>
+    <?php else: ?>
+        <header>
+            <div>
+                <a href="<?= $baseUrl ?>/index.php?page=home"><strong>StageWear</strong></a>
             </div>
 
-            <nav class="sidebar-nav" aria-label="Menu Utama">
-                <ul class="nav-list">
-                    <li class="nav-item">
-                        <a href="<?= $baseUrl ?>/index.php?page=dashboard"
-                            class="nav-link <?= $activeMenu === 'dashboard' ? 'is-active' : '' ?>">
-                            Dashboard
-                        </a>
-                    </li>
-
-                    <?php if ($role === 'admin'): ?>
-                        <li class="nav-item">
-                            <a href="<?= $baseUrl ?>/index.php?page=inventaris"
-                                class="nav-link <?= $activeMenu === 'inventaris' ? 'is-active' : '' ?>">
-                                Inventaris
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="<?= $baseUrl ?>/index.php?page=peminjaman"
-                                class="nav-link <?= $activeMenu === 'peminjaman' ? 'is-active' : '' ?>">
-                                Peminjaman
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="<?= $baseUrl ?>/index.php?page=pengembalian"
-                                class="nav-link <?= $activeMenu === 'pengembalian' ? 'is-active' : '' ?>">
-                                Pengembalian
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="<?= $baseUrl ?>/index.php?page=denda" class="nav-link <?= ($activeMenu ?? '') === 'denda' ? 'is-active' : '' ?>">
-                                <?= (($_SESSION['role'] ?? '') === 'admin') ? 'Data Denda' : 'Denda Saya' ?>
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="<?= $baseUrl ?>/index.php?page=pengguna"
-                                class="nav-link <?= $activeMenu === 'pengguna' ? 'is-active' : '' ?>">
-                                Pengguna
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="<?= $baseUrl ?>/index.php?page=laporan"
-                                class="nav-link <?= $activeMenu === 'laporan' ? 'is-active' : '' ?>">
-                                Laporan
-                            </a>
-                        </li>
-                    <?php else: ?>
-                        <li class="nav-item">
-                            <a href="<?= $baseUrl ?>/index.php?page=katalog"
-                                class="nav-link <?= $activeMenu === 'katalog' ? 'is-active' : '' ?>">
-                                Katalog Barang
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="<?= $baseUrl ?>/index.php?page=peminjaman-saya"
-                                class="nav-link <?= $activeMenu === 'peminjaman-saya' ? 'is-active' : '' ?>">
-                                Peminjaman Saya
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="<?= $baseUrl ?>/index.php?page=profil"
-                                class="nav-link <?= $activeMenu === 'profil' ? 'is-active' : '' ?>">
-                                Profil
-                            </a>
-                        </li>
-                    <?php endif; ?>
+            <nav aria-label="Navigasi Publik">
+                <ul>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=home">Home</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=katalog">Catalog</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=home#categories">Categories</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=home#about">About</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=home#contact">Contact</a></li>
                 </ul>
             </nav>
 
-            <div class="sidebar-footer">
-                <a href="<?= $baseUrl ?>/index.php?action=logout" class="nav-link nav-logout">
-                    Logout
+            <div>
+                <form method="get" action="<?= $baseUrl ?>/index.php">
+                    <input type="hidden" name="page" value="katalog">
+                    <input type="search" name="q" placeholder="Cari kostum...">
+                    <button type="submit">Cari</button>
+                </form>
+
+                <a href="<?= $baseUrl ?>/index.php?page=keranjang">
+                    Keranjang (<?= (int)$totalKeranjang ?>)
                 </a>
+
+                <?php if ($isLoggedIn): ?>
+                    <span>Halo, <strong><?= htmlspecialchars($namaUser, ENT_QUOTES, 'UTF-8') ?></strong></span>
+                    <a href="<?= $baseUrl ?>/index.php?page=dashboard">Dashboard</a>
+                    <a href="<?= $baseUrl ?>/index.php?page=peminjaman-saya">Peminjaman Saya</a>
+                    <a href="<?= $baseUrl ?>/index.php?page=denda">Denda</a>
+                    <a href="<?= $baseUrl ?>/index.php?page=profil">Profil</a>
+                    <a href="<?= $baseUrl ?>/index.php?action=logout">Logout</a>
+                <?php else: ?>
+                    <a href="<?= $baseUrl ?>/index.php?page=login">Masuk</a>
+                    <a href="<?= $baseUrl ?>/index.php?page=register">Daftar</a>
+                <?php endif; ?>
             </div>
-        </aside>
+        </header>
+    <?php endif; ?>
 
-        <!-- Kontainer Konten Utama -->
-        <div class="main-wrapper">
-            <header class="topbar">
-                <div class="topbar-heading">
-                    <h1 class="page-title"><?= ($pageTitle) ?></h1>
-                    <?php if ($pageSubtitle !== ''): ?>
-                        <p class="page-subtitle"><?= ($pageSubtitle) ?></p>
-                    <?php endif; ?>
-                </div>
-                <div class="topbar-user">
-                    <span class="user-badge" title="<?= htmlspecialchars($namaUser, ENT_QUOTES, 'UTF-8') ?>">
-                        <?= htmlspecialchars($namaUser, ENT_QUOTES, 'UTF-8') ?>
-                    </span>
-                </div>
-            </header>
-
-            <main class="main-content">
+    <main>
