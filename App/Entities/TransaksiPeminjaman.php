@@ -100,17 +100,39 @@ class TransaksiPeminjaman
             return false;
         }
 
-        $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'pdf'], true)) {
+        if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
             return false;
+        }
+
+        $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+        $allowedMimes = [
+            'jpg'  => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'png'  => 'image/png',
+            'webp' => 'image/webp',
+            'pdf'  => 'application/pdf',
+        ];
+        if (!isset($allowedMimes[$ext])) {
+            return false;
+        }
+
+        if (function_exists('finfo_open')) {
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $mime  = $finfo ? (string)finfo_file($finfo, (string)$file['tmp_name']) : '';
+            if ($finfo) {
+                finfo_close($finfo);
+            }
+            if (!in_array($mime, $allowedMimes, true)) {
+                return false;
+            }
         }
 
         $dir = __DIR__ . '/../../assets/uploads/bukti/';
         if (!is_dir($dir)) {
             mkdir($dir, 0755, true);
         }
-        $namaFile = uniqid('pay_', true) . '.' . $ext;
-        if (!move_uploaded_file($file['tmp_name'], $dir . $namaFile)) {
+        $namaFile = uniqid('fine_', true) . '.' . $ext;
+        if (!move_uploaded_file((string)$file['tmp_name'], $dir . $namaFile)) {
             return false;
         }
 

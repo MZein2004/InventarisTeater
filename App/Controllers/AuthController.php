@@ -41,28 +41,53 @@ class AuthController extends BaseController
     public function login(): void
     {
         $this->requirePost();
-        $user = (new Pengguna())->login((string)($_POST['email'] ?? ''), (string)($_POST['password'] ?? ''));
-        if (!$user) {
-            $this->redirect('page=login&error=1');
+
+        $sekarang    = time();
+        $terkunciSmp = (int)($_SESSION['login_lock_until'] ?? 0);
+        if ($sekarang < $terkunciSmp) {
+            $sisaDetik = $terkunciSmp - $sekarang;
+            $this->render('auth/login', [
+                'errorMessage' => "Terlalu banyak percobaan login gagal. Silakan coba lagi dalam {$sisaDetik} detik.",
+                'redirect'     => trim((string)($_POST['redirect'] ?? '')),
+            ]);
+            return;
         }
 
+        $email    = trim((string)($_POST['email'] ?? ''));
+        $password = (string)($_POST['password'] ?? '');
+        $redirect = trim((string)($_POST['redirect'] ?? ''));
+
+        $user = (new Peminjam())->login($email, $password);
+        if (!$user) {
+            $percobaan = (int)($_SESSION['login_attempts'] ?? 0) + 1;
+            $_SESSION['login_attempts'] = $percobaan;
+
+            if ($percobaan >= 5) {
+                $_SESSION['login_lock_until'] = $sekarang + 180;
+                $pesan = 'Terlalu banyak percobaan login gagal (5x). Akun dikunci sementara selama 3 menit.';
+            } else {
+                $sisa  = 5 - $percobaan;
+                $pesan = "Email atau password salah. Sisa percobaan: {$sisa} kali.";
+            }
+
+            $this->render('auth/login', [
+                'errorMessage' => $pesan,
+                'redirect'     => $redirect,
+            ]);
+            return;
+        }
+
+        // Login berhasil: reset penghitung, perbarui ID sesi (anti Session Fixation) & rotasi token CSRF
+        unset($_SESSION['login_attempts'], $_SESSION['login_lock_until']);
         session_regenerate_id(true);
+        $_SESSION['csrf_token']  = bin2hex(random_bytes(32));
         $_SESSION['id_pengguna'] = $user['id_pengguna'];
         $_SESSION['nama']        = $user['nama'];
         $_SESSION['role']        = $user['role'];
 
-        $redirectTarget = $_SESSION['redirect_after_login'] ?? '';
-        unset($_SESSION['redirect_after_login']);
-
-        if ($user['role'] === 'peminjam') {
-            if ($redirectTarget !== '') {
-                $this->redirect($redirectTarget);
-            }
-            if (!empty($_SESSION['keranjang'])) {
-                $this->redirect('page=keranjang');
-            }
+        if ($redirect === 'keranjang' && $user['role'] !== 'admin') {
+            $this->redirect('page=keranjang');
         }
-
         $this->redirect('page=dashboard');
     }
 

@@ -9,7 +9,6 @@ $errorMessage = $errorMessage ?? '';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Sistem Inventaris Kostum &amp; Properti Teater</title>
-    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/style.css">
 </head>
 
 <body class="auth-body">
@@ -36,6 +35,9 @@ $errorMessage = $errorMessage ?? '';
                 <?php endif; ?>
 
                 <form action="<?= $baseUrl ?>/index.php?action=login" method="post" class="auth-form" id="formLogin">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="redirect" value="<?= htmlspecialchars($_GET['redirect'] ?? ($redirect ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+
                     <div class="form-field">
                         <label for="email" class="sr-only">Email</label>
                         <input type="email" id="email" name="email" class="form-control" placeholder="Email" required>
@@ -75,6 +77,7 @@ $errorMessage = $errorMessage ?? '';
     </div>
 
     <script src="<?= $baseUrl ?>/assets/js/main.js"></script>
+    <script src="<?= $baseUrl ?>/assets/js/login.js"></script>
 </body>
 
 </html>

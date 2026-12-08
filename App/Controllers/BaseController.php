@@ -32,6 +32,17 @@ abstract class BaseController
 
     protected function requirePost(): void
     {
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') $this->redirect('page=dashboard');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            exit('Metode permintaan tidak diizinkan.');
+        }
+
+        $sessionToken = (string)($_SESSION['csrf_token'] ?? '');
+        $postToken    = (string)($_POST['csrf_token'] ?? '');
+
+        if ($sessionToken === '' || !hash_equals($sessionToken, $postToken)) {
+            http_response_code(403);
+            exit('Permintaan ditolak karena token keamanan tidak valid atau sesi telah kedaluwarsa. Silakan muat ulang halaman.');
+        }
     }
 }

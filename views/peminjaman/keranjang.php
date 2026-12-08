@@ -1,165 +1,306 @@
 <!-- views/peminjaman/keranjang.php -->
 <?php
-$pageTitle    = 'Keranjang Sewa & Checkout';
+$pageTitle    = 'Keranjang & Checkout Penyewaan - Ruang Peran';
 $activeMenu   = 'keranjang';
 $cartItems    = $cartItems ?? [];
 $userProfile  = $userProfile ?? null;
 $errorMessage = $errorMessage ?? '';
 $infoMessage  = $infoMessage ?? '';
+$isCheckout   = (($_GET['step'] ?? '') === 'checkout') || ($errorMessage !== '');
 
 require __DIR__ . '/../layouts/header.php';
 ?>
 
-<section>
-    <h1>Keranjang Sewa</h1>
-    <p>Periksa kembali kostum dan properti yang Anda pilih.</p>
-
+<div class="rp-container">
     <?php if ($errorMessage !== ''): ?>
-        <p><strong>Error:</strong> <?= htmlspecialchars($errorMessage, ENT_QUOTES, 'UTF-8') ?></p>
+        <div class="rp-alert rp-alert-error" style="margin-top:20px;">
+            <?= htmlspecialchars($errorMessage, ENT_QUOTES, 'UTF-8') ?>
+        </div>
     <?php endif; ?>
 
     <?php if ($infoMessage !== ''): ?>
-        <p><strong>Info:</strong> <?= htmlspecialchars($infoMessage, ENT_QUOTES, 'UTF-8') ?></p>
+        <div class="rp-alert rp-alert-success" style="margin-top:20px;">
+            <?= htmlspecialchars($infoMessage, ENT_QUOTES, 'UTF-8') ?>
+        </div>
     <?php endif; ?>
 
     <?php if (empty($cartItems)): ?>
-        <p>Keranjang sewa Anda masih kosong.</p>
-        <a href="<?= $baseUrl ?>/index.php?page=katalog">Lanjut Belanja</a>
-    <?php else: ?>
-        <!-- Bagian 1: Tabel Keranjang Sewa -->
-        <form method="post" action="<?= $baseUrl ?>/index.php?action=keranjang-update">
-            <table border="1" cellpadding="6" cellspacing="0">
-                <thead>
-                    <tr>
-                        <th>Produk</th>
-                        <th>Ukuran</th>
-                        <th>Harga / Hari</th>
-                        <th>Jumlah</th>
-                        <th>Subtotal / Hari</th>
-                        <th>Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php $subtotalHarian = 0; ?>
-                    <?php foreach ($cartItems as $item): ?>
-                        <?php
-                        $harga = (float)($item['harga_sewa'] ?? 0);
-                        $qty   = (int)$item['qty_keranjang'];
-                        $sub   = $harga * $qty;
-                        $subtotalHarian += $sub;
-                        ?>
-                        <tr>
-                            <td><?= htmlspecialchars($item['nama_barang'], ENT_QUOTES, 'UTF-8') ?></td>
-                            <td><?= htmlspecialchars($item['ukuran_keranjang'] ?? '-', ENT_QUOTES, 'UTF-8') ?></td>
-                            <td>Rp <?= number_format($harga, 0, ',', '.') ?></td>
-                            <td>
-                                <input type="number"
-                                    name="qty[<?= htmlspecialchars($item['id_barang'], ENT_QUOTES, 'UTF-8') ?>]"
-                                    value="<?= $qty ?>"
-                                    min="1"
-                                    max="<?= (int)$item['jumlah_tersedia'] ?>">
-                            </td>
-                            <td><strong>Rp <?= number_format($sub, 0, ',', '.') ?></strong></td>
-                            <td>
-                                <a href="<?= $baseUrl ?>/index.php?action=keranjang-hapus&id_barang=<?= urlencode($item['id_barang']) ?>">Hapus</a>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-
-            <p>
-                <a href="<?= $baseUrl ?>/index.php?page=katalog">&larr; Lanjut Belanja</a>
-                <button type="submit">Perbarui Jumlah</button>
+        <div class="rp-form-section" style="text-align:center; padding:52px 24px; margin-top:28px;">
+            <p style="font-size:17px; font-weight:700; margin:0 0 8px;">Keranjang penyewaan Anda masih kosong.</p>
+            <p style="color:var(--rp-muted); font-size:14px; margin:0 0 22px;">
+                Silakan pilih kostum atau peralatan teater dari katalog terlebih dahulu.
             </p>
-        </form>
+            <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-btn-primary" style="width:auto;">
+                &larr; Jelajahi Katalog
+            </a>
+        </div>
+    <?php else: ?>
 
-        <hr>
+        <!-- ========================================================= -->
+        <!-- BAGIAN 1: KERANJANG PENYEWAAN                             -->
+        <!-- ========================================================= -->
+        <div id="stepKeranjang" style="<?= $isCheckout ? 'display:none;' : '' ?>">
+            <div class="rp-cart-top">
+                <h1 class="rp-cart-heading">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="9" cy="21" r="1"></circle>
+                        <circle cx="20" cy="21" r="1"></circle>
+                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                    </svg>
+                    <span>Keranjang Penyewaan</span>
+                </h1>
+                <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-link-accent">Lanjut Belanja &rarr;</a>
+            </div>
 
-        <!-- Bagian 2: Checkout (Informasi Penyewa & Ringkasan Pesanan) -->
-        <h2>Checkout</h2>
-        <?php if (!isset($_SESSION['id_pengguna'])): ?>
-            <p>Total tarif harian: <strong>Rp <?= number_format($subtotalHarian, 0, ',', '.') ?> / hari</strong>.</p>
-            <p>Silakan masuk atau daftar akun untuk melengkapi informasi penyewa dan mengajukan peminjaman.</p>
-            <a href="<?= $baseUrl ?>/index.php?page=login&redirect=keranjang">Masuk untuk Checkout</a>
-            <a href="<?= $baseUrl ?>/index.php?page=register">Daftar Akun Baru</a>
-        <?php else: ?>
-            <form method="post" action="<?= $baseUrl ?>/index.php?action=keranjang-checkout">
-                <fieldset>
-                    <legend><strong>Informasi Penyewa</strong></legend>
-                    <div>
-                        <label>Nama Lengkap</label><br>
-                        <input type="text" value="<?= htmlspecialchars($userProfile['nama'] ?? ($_SESSION['nama'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" readonly>
-                    </div>
-                    <div>
-                        <label>Email</label><br>
-                        <input type="email" value="<?= htmlspecialchars($userProfile['email'] ?? '', ENT_QUOTES, 'UTF-8') ?>" readonly>
-                    </div>
-                    <div>
-                        <label>No. WhatsApp / Telepon</label><br>
-                        <input type="text" value="<?= htmlspecialchars($userProfile['no_telp'] ?? '-', ENT_QUOTES, 'UTF-8') ?>" readonly>
-                    </div>
-                </fieldset>
-
-                <fieldset>
-                    <legend><strong>Periode Sewa &amp; Pembayaran</strong></legend>
-                    <div>
-                        <label for="tgl_rencana_pinjam">Tanggal Rencana Pinjam</label><br>
-                        <input type="date" id="tgl_rencana_pinjam" name="tgl_rencana_pinjam" value="<?= date('Y-m-d') ?>" required>
-                    </div>
-                    <div>
-                        <label for="tgl_rencana_kembali">Tanggal Rencana Kembali</label><br>
-                        <input type="date" id="tgl_rencana_kembali" name="tgl_rencana_kembali" required>
-                    </div>
-                    <div>
-                        <label for="metode_pembayaran">Metode Pembayaran Transfer</label><br>
-                        <select id="metode_pembayaran" name="metode_pembayaran" required>
-                            <option value="Transfer Bank BCA">Transfer Bank BCA (1234567890 a.n. Bendahara Teater)</option>
-                            <option value="Transfer Bank BRI">Transfer Bank BRI (0987654321 a.n. Bendahara Teater)</option>
-                            <option value="E-Wallet DANA / GoPay">E-Wallet DANA / GoPay (081234567890)</option>
-                            <option value="QRIS">QRIS</option>
-                        </select>
-                    </div>
-                </fieldset>
-
-                <fieldset>
-                    <legend><strong>Ringkasan Pesanan</strong></legend>
-                    <ul>
+            <div class="rp-form-section">
+                <table class="rp-cart-table">
+                    <thead>
+                        <tr>
+                            <th style="width:42%;">Produk</th>
+                            <th style="width:18%;">Durasi</th>
+                            <th style="width:17%;">Harga</th>
+                            <th style="width:17%;">Subtotal</th>
+                            <th style="width:6%; text-align:right;"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php $totalAwalKeranjang = 0; ?>
                         <?php foreach ($cartItems as $item): ?>
-                            <li>
-                                <?= htmlspecialchars($item['nama_barang'], ENT_QUOTES, 'UTF-8') ?>
-                                (<?= (int)$item['qty_keranjang'] ?>x) —
-                                Rp <?= number_format((float)$item['harga_sewa'] * (int)$item['qty_keranjang'], 0, ',', '.') ?> / hari
-                            </li>
+                            <?php
+                            $idBarang   = (string)$item['id_barang'];
+                            $hargaItem  = (float)($item['harga_sewa'] ?? 0);
+                            $qtyItem    = (int)$item['qty_keranjang'];
+                            $tarifBaris = $hargaItem * $qtyItem;
+                            $subAwal    = $tarifBaris * 3;
+                            $totalAwalKeranjang += $subAwal;
+                            $thumbSrc   = $baseUrl . '/assets/uploads/' . htmlspecialchars($item['foto'] ?: 'default.png', ENT_QUOTES, 'UTF-8');
+                            ?>
+                            <tr class="rp-cart-row" data-id="<?= htmlspecialchars($idBarang, ENT_QUOTES, 'UTF-8') ?>" data-tarif="<?= $tarifBaris ?>">
+                                <td>
+                                    <div class="rp-cart-prod-cell">
+                                        <img src="<?= $thumbSrc ?>"
+                                            alt="<?= htmlspecialchars($item['nama_barang'], ENT_QUOTES, 'UTF-8') ?>"
+                                            class="rp-summary-thumb"
+                                            onerror="this.style.visibility='hidden'">
+                                        <div>
+                                            <p class="rp-summary-name">
+                                                <?= htmlspecialchars($item['nama_barang'], ENT_QUOTES, 'UTF-8') ?>
+                                                <?= $qtyItem > 1 ? '(' . $qtyItem . 'x)' : '' ?>
+                                            </p>
+                                            <p class="rp-summary-meta" style="margin:0;">
+                                                Ukuran: <?= htmlspecialchars($item['ukuran_keranjang'] ?? 'M', ENT_QUOTES, 'UTF-8') ?>
+                                            </p>
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <select class="rp-select rp-cart-durasi" style="min-width:110px;">
+                                        <option value="1">1 Hari</option>
+                                        <option value="2">2 Hari</option>
+                                        <option value="3" selected>3 Hari</option>
+                                        <option value="5">5 Hari</option>
+                                        <option value="7">7 Hari</option>
+                                    </select>
+                                </td>
+
+                                <td style="font-size:14px;">
+                                    Rp <?= number_format($hargaItem, 0, ',', '.') ?>
+                                </td>
+
+                                <td class="rp-cart-row-sub" style="font-size:14px; font-weight:700;">
+                                    Rp <?= number_format($subAwal, 0, ',', '.') ?>
+                                </td>
+
+                                <td style="text-align:right;">
+                                    <a href="<?= $baseUrl ?>/index.php?action=keranjang-hapus&id_barang=<?= urlencode($idBarang) ?>"
+                                        class="rp-cart-trash"
+                                        title="Hapus dari keranjang"
+                                        aria-label="Hapus item">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <polyline points="3 6 5 6 21 6"></polyline>
+                                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                                            <path d="M10 11v6"></path>
+                                            <path d="M14 11v6"></path>
+                                            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                                        </svg>
+                                    </a>
+                                </td>
+                            </tr>
                         <?php endforeach; ?>
-                    </ul>
-                    <p>Subtotal per Hari: <strong>Rp <?= number_format($subtotalHarian, 0, ',', '.') ?></strong></p>
-                    <p>Durasi Sewa: <strong id="teksDurasi">1</strong> hari</p>
-                    <p>Total Tagihan: <strong id="teksTotal">Rp <?= number_format($subtotalHarian, 0, ',', '.') ?></strong></p>
-                </fieldset>
+                    </tbody>
+                </table>
 
-                <button type="submit">Ajukan Peminjaman &amp; Lanjut ke Pembayaran</button>
+                <div class="rp-cart-footer">
+                    <div class="rp-cart-total-bar">
+                        <span class="rp-summary-total-label">Total</span>
+                        <span class="rp-summary-total-val" id="teksTotalKeranjang">
+                            Rp <?= number_format($totalAwalKeranjang, 0, ',', '.') ?>
+                        </span>
+                    </div>
+
+                    <div class="rp-cart-actions">
+                        <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-btn-outline">
+                            &larr; Lanjut Belanja
+                        </a>
+
+                        <?php if (isset($_SESSION['id_pengguna'])): ?>
+                            <button type="button" class="rp-btn-primary" onclick="bukaLangkahCheckout()">
+                                Checkout &rarr;
+                            </button>
+                        <?php else: ?>
+                            <a href="<?= $baseUrl ?>/index.php?page=login&redirect=keranjang" class="rp-btn-primary">
+                                Checkout &rarr;
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- BAGIAN 2: CHECKOUT (INFORMASI PENYEWA & RINGKASAN)        -->
+        <!-- ========================================================= -->
+        <div id="stepCheckout" style="<?= $isCheckout ? '' : 'display:none;' ?>">
+            <div class="rp-checkout-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <h1 class="rp-checkout-title">Checkout Penyewaan</h1>
+                    <p style="color:var(--rp-muted); margin:0; font-size:14px;">
+                        Lengkapi informasi penyewa dan metode pembayaran untuk mengonfirmasi pesanan.
+                    </p>
+                </div>
+                <button type="button" class="rp-btn-outline" onclick="kembaliKeKeranjang()">
+                    &larr; Ubah Keranjang
+                </button>
+            </div>
+
+            <form method="post" action="<?= $baseUrl ?>/index.php?action=keranjang-checkout" class="rp-checkout-layout">
+                <!-- KOLOM KIRI: Informasi Penyewa & Metode Pembayaran -->
+                <div>
+                    <section class="rp-form-section">
+                        <h2 class="rp-section-heading">Informasi Penyewa</h2>
+
+                        <div class="rp-input-group">
+                            <label for="checkoutNama">Nama Lengkap *</label>
+                            <input type="text" id="checkoutNama" class="rp-input"
+                                placeholder="Masukkan nama lengkap"
+                                value="<?= htmlspecialchars($userProfile['nama'] ?? ($_SESSION['nama'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                                <?= isset($_SESSION['id_pengguna']) ? 'readonly' : 'required' ?>>
+                        </div>
+
+                        <div class="rp-input-group">
+                            <label for="checkoutEmail">Email *</label>
+                            <input type="email" id="checkoutEmail" class="rp-input"
+                                placeholder="Masukkan email"
+                                value="<?= htmlspecialchars($userProfile['email'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                <?= isset($_SESSION['id_pengguna']) ? 'readonly' : 'required' ?>>
+                        </div>
+
+                        <div class="rp-input-group">
+                            <label for="checkoutTelp">No. Telepon *</label>
+                            <input type="text" id="checkoutTelp" class="rp-input"
+                                placeholder="Masukkan nomor WhatsApp"
+                                value="<?= htmlspecialchars($userProfile['no_telp'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                <?= isset($_SESSION['id_pengguna']) ? 'readonly' : 'required' ?>>
+                        </div>
+
+                        <div class="rp-date-grid">
+                            <div class="rp-input-group" style="margin-bottom:0;">
+                                <label for="tgl_rencana_pinjam">Tanggal Mulai Sewa *</label>
+                                <input type="date" id="tgl_rencana_pinjam" name="tgl_rencana_pinjam"
+                                    class="rp-input" value="<?= date('Y-m-d') ?>" required>
+                            </div>
+
+                            <div class="rp-input-group" style="margin-bottom:0;">
+                                <label for="tgl_rencana_kembali">Tanggal Kembali *</label>
+                                <input type="date" id="tgl_rencana_kembali" name="tgl_rencana_kembali"
+                                    class="rp-input" value="<?= date('Y-m-d', strtotime('+3 days')) ?>" required>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="rp-form-section">
+                        <h2 class="rp-section-heading">Metode Pembayaran</h2>
+
+                        <div class="rp-payment-list">
+                            <label class="rp-payment-option">
+                                <input type="radio" name="metode_pembayaran" value="Transfer Bank" checked required>
+                                <span>Transfer Bank</span>
+                            </label>
+
+                            <label class="rp-payment-option">
+                                <input type="radio" name="metode_pembayaran" value="E-Wallet (OVO, DANA, GoPay)">
+                                <span>E-Wallet (OVO, DANA, GoPay)</span>
+                            </label>
+
+                            <label class="rp-payment-option">
+                                <input type="radio" name="metode_pembayaran" value="QRIS">
+                                <span>QRIS</span>
+                            </label>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- KOLOM KANAN: Ringkasan Pesanan -->
+                <aside class="rp-summary-card">
+                    <h2 class="rp-section-heading">Ringkasan Pesanan</h2>
+
+                    <div class="rp-summary-list">
+                        <?php $totalHarianCheckout = 0; ?>
+                        <?php foreach ($cartItems as $item): ?>
+                            <?php
+                            $hargaItem = (float)($item['harga_sewa'] ?? 0);
+                            $qtyItem   = (int)$item['qty_keranjang'];
+                            $subHarian = $hargaItem * $qtyItem;
+                            $totalHarianCheckout += $subHarian;
+                            $thumbSrc  = $baseUrl . '/assets/uploads/' . htmlspecialchars($item['foto'] ?: 'default.png', ENT_QUOTES, 'UTF-8');
+                            ?>
+                            <div class="rp-summary-item" data-harian="<?= $subHarian ?>">
+                                <img src="<?= $thumbSrc ?>"
+                                    alt="<?= htmlspecialchars($item['nama_barang'], ENT_QUOTES, 'UTF-8') ?>"
+                                    class="rp-summary-thumb"
+                                    onerror="this.style.visibility='hidden'">
+
+                                <div class="rp-summary-info">
+                                    <p class="rp-summary-name">
+                                        <?= htmlspecialchars($item['nama_barang'], ENT_QUOTES, 'UTF-8') ?>
+                                        <?= $qtyItem > 1 ? '(' . $qtyItem . 'x)' : '' ?>
+                                    </p>
+                                    <p class="rp-summary-meta">
+                                        <span class="rp-item-hari">3</span> Hari
+                                    </p>
+                                    <p class="rp-summary-price rp-item-subtotal">
+                                        Rp <?= number_format($subHarian * 3, 0, ',', '.') ?>
+                                    </p>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <hr class="rp-summary-divider">
+
+                    <div class="rp-summary-total-row">
+                        <span class="rp-summary-total-label">Total</span>
+                        <span class="rp-summary-total-val" id="teksTotalCheckout">
+                            Rp <?= number_format($totalHarianCheckout * 3, 0, ',', '.') ?>
+                        </span>
+                    </div>
+
+                    <?php if (isset($_SESSION['id_pengguna'])): ?>
+                        <button type="submit" class="rp-btn-primary">Konfirmasi Pesanan &rarr;</button>
+                    <?php else: ?>
+                        <a href="<?= $baseUrl ?>/index.php?page=login&redirect=keranjang" class="rp-btn-primary">
+                            Masuk untuk Konfirmasi Pesanan &rarr;
+                        </a>
+                    <?php endif; ?>
+                </aside>
             </form>
+        </div>
 
-            <script>
-                (function() {
-                    const harian = <?= json_encode($subtotalHarian) ?>;
-                    const tglP = document.getElementById('tgl_rencana_pinjam');
-                    const tglK = document.getElementById('tgl_rencana_kembali');
-
-                    function hitung() {
-                        if (!tglP.value || !tglK.value) return;
-                        const diff = Math.round((new Date(tglK.value) - new Date(tglP.value)) / 86400000);
-                        const hari = Math.max(1, isNaN(diff) ? 1 : diff);
-                        document.getElementById('teksDurasi').textContent = hari;
-                        document.getElementById('teksTotal').textContent = 'Rp ' + (harian * hari).toLocaleString('id-ID');
-                    }
-                    tglP.addEventListener('change', hitung);
-                    tglK.addEventListener('change', hitung);
-                })();
-            </script>
-        <?php endif; ?>
     <?php endif; ?>
-</section>
+</div>
+
+<script src="<?= $baseUrl ?>/assets/js/keranjang.js">
+</script>
 
 <?php require __DIR__ . '/../layouts/footer.php'; ?>

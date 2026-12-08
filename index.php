@@ -2,35 +2,47 @@
 
 declare(strict_types=1);
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
+// 1. HTTP Security Headers (Anti-Clickjacking & Anti-MIME Sniffing)
+header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+
+// 2. Pengamanan Cookie Sesi sebelum session_start()
+if (session_status() === PHP_SESSION_NONE) {
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path'     => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 
-spl_autoload_register(function (string $class): void {
-    $prefix  = 'App\\';
-    $baseDir = __DIR__ . '/app/';
+// 3. Pembuatan Token Anti-CSRF per Sesi
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
 
-    if (strncmp($prefix, $class, strlen($prefix)) !== 0) {
-        return;
+// 4. Suntikkan input csrf_token secara otomatis ke setiap form POST
+ob_start(function (string $buffer): string {
+    if (empty($_SESSION['csrf_token'])) {
+        return $buffer;
     }
-
-    $relativeClass = substr($class, strlen($prefix));
-    $relativePath  = str_replace('\\', '/', $relativeClass) . '.php';
-    $file          = $baseDir . $relativePath;
-
-    if (file_exists($file)) {
-        require_once $file;
-        return;
-    }
-
-    $parts = explode('/', $relativePath);
-    if (count($parts) === 2) {
-        $lowerFolderFile = $baseDir . strtolower($parts[0]) . '/' . $parts[1];
-        if (file_exists($lowerFolderFile)) {
-            require_once $lowerFolderFile;
-        }
-    }
+    $token = htmlspecialchars((string)$_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8');
+    $input = '<input type="hidden" name="csrf_token" value="' . $token . '">';
+    return (string)preg_replace(
+        '/(<form\b[^>]*\bmethod=["\']?post["\']?[^>]*>)/i',
+        '$1' . "\n" . $input,
+        $buffer
+    );
 });
+
+// ... lanjutkan dengan autoloader dan blok routing $page / $action Anda yang sudah ada ...
+
+
+require_once __DIR__ . '/app/autoload.php';
 
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
@@ -74,6 +86,7 @@ try {
             'peminjaman-bukti'      => (new PeminjamanController())->uploadBukti(),
             'peminjaman-verifikasi-bayar' => (new PeminjamanController())->verifikasiBayar(),
             'denda-bukti'           => (new PeminjamanController())->dendaUploadBukti(),
+            'upload-bukti'          => (new PeminjamanController())->uploadBukti(),
         };
         exit;
     }
@@ -109,6 +122,7 @@ try {
             : (new InventarisController())->home(),
         'lupa-password'     => (new AuthController())->showLupaPassword(),
         'reset-password'    => (new AuthController())->showResetPassword(),
+        'pembayaran'        => (new PeminjamanController())->showPembayaran(),
     };
 } catch (\Error $e) {
     if (str_contains($e->getMessage(), 'not found')) {

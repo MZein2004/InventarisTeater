@@ -54,18 +54,53 @@ class BarangInventaris
         return $this->deskripsi;
     }
 
+
     public function simpanBaru(?array $file = null): bool
     {
         $foto = '';
-        if ($file && !empty($file['name']) && ($file['error'] ?? 1) === UPLOAD_ERR_OK) {
+        if ($file && !empty($file['name'])) {
+            if (($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
+                $this->lastError = 'Gagal mengunggah file foto barang.';
+                return false;
+            }
+            if (($file['size'] ?? 0) > 2 * 1024 * 1024) {
+                $this->lastError = 'Ukuran foto barang maksimal 2 MB.';
+                return false;
+            }
+
+            $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+            $allowedMimes = [
+                'jpg'  => 'image/jpeg',
+                'jpeg' => 'image/jpeg',
+                'png'  => 'image/png',
+                'webp' => 'image/webp',
+            ];
+
+            if (!isset($allowedMimes[$ext])) {
+                $this->lastError = 'Format foto harus JPG, PNG, atau WEBP.';
+                return false;
+            }
+
+            if (function_exists('finfo_open')) {
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                $mime  = $finfo ? (string)finfo_file($finfo, (string)$file['tmp_name']) : '';
+                if ($finfo) {
+                    finfo_close($finfo);
+                }
+                if (!in_array($mime, $allowedMimes, true)) {
+                    $this->lastError = 'Isi berkas foto tidak valid atau bukan gambar asli.';
+                    return false;
+                }
+            }
+
             $dir = __DIR__ . '/../../assets/uploads/';
             if (!is_dir($dir)) {
                 mkdir($dir, 0755, true);
             }
-            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
-                $foto = uniqid('item_', true) . '.' . $ext;
-                move_uploaded_file($file['tmp_name'], $dir . $foto);
+            $foto = uniqid('item_', true) . '.' . $ext;
+            if (!move_uploaded_file((string)$file['tmp_name'], $dir . $foto)) {
+                $this->lastError = 'Gagal menyimpan file foto ke server.';
+                return false;
             }
         }
 

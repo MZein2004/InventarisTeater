@@ -11,6 +11,7 @@ use App\Entities\Peminjam;
 use App\Entities\TransaksiPeminjaman;
 use App\Middleware\AuthMiddleware;
 use App\Entities\Denda;
+use App\Config\Database;
 
 class PeminjamanController extends BaseController
 {
@@ -236,19 +237,55 @@ class PeminjamanController extends BaseController
         }
 
         unset($_SESSION['keranjang']);
+
+        $idPeminjaman = (string)($hasil['id_peminjaman'] ?? $hasil['id'] ?? '');
+        if ($idPeminjaman === '') {
+            $terbaru = Database::fetchOne(
+                "SELECT id_peminjaman FROM peminjaman WHERE id_pengguna = :uid ORDER BY id_peminjaman DESC LIMIT 1",
+                [':uid' => (string)($_SESSION['id_pengguna'] ?? '')]
+            );
+            $idPeminjaman = (string)($terbaru['id_peminjaman'] ?? '');
+        }
+
+        if ($idPeminjaman !== '') {
+            $this->redirect("page=pembayaran&id={$idPeminjaman}");
+        }
         $this->redirect('page=peminjaman-saya');
     }
     /** Penyewa mengunggah bukti transfer sewa */
     public function uploadBukti(): void
     {
-        AuthMiddleware::check();
         $this->requirePost();
+        $idPeminjaman = trim((string)($_POST['id_peminjaman'] ?? ''));
+        $idPengguna   = (string)($_SESSION['id_pengguna'] ?? '');
 
-        $idPjm  = trim((string)($_POST['id_peminjaman'] ?? ''));
-        $metode = trim((string)($_POST['metode_pembayaran'] ?? 'Transfer Bank'));
-        (new TransaksiPeminjaman())->uploadBuktiPembayaran($idPjm, (string)$_SESSION['id_pengguna'], $metode, $_FILES['bukti_pembayaran'] ?? null);
+        if (empty($_FILES['bukti_pembayaran']['name'])) {
+            $this->redirect("page=pembayaran&id={$idPeminjaman}&error=" . urlencode('Pilih file gambar bukti pembayaran terlebih dahulu.'));
+        }
 
-        $this->redirect('page=peminjaman-saya');
+        $ext      = strtolower(pathinfo((string)$_FILES['bukti_pembayaran']['name'], PATHINFO_EXTENSION));
+        $allowed  = ['jpg', 'jpeg', 'png', 'webp'];
+        if (!in_array($ext, $allowed, true)) {
+            $this->redirect("page=pembayaran&id={$idPeminjaman}&error=" . urlencode('Format file harus JPG, PNG, atau WEBP.'));
+        }
+
+        $namaFile = 'bukti_' . $idPeminjaman . '_' . time() . '.' . $ext;
+        $tujuan   = dirname(__DIR__, 2) . '/assets/uploads/' . $namaFile;
+
+        if (move_uploaded_file((string)$_FILES['bukti_pembayaran']['tmp_name'], $tujuan)) {
+            Database::exec(
+                "UPDATE peminjaman
+             SET bukti_pembayaran = :bukti, status_pembayaran = 'Menunggu verifikasi'
+             WHERE id_peminjaman = :id AND id_pengguna = :uid",
+                [
+                    ':bukti' => $namaFile,
+                    ':id'    => $idPeminjaman,
+                    ':uid'   => $idPengguna,
+                ]
+            );
+        }
+
+        $this->redirect("page=pembayaran&id={$idPeminjaman}&uploaded=1");
     }
 
     /** Admin memverifikasi bukti pembayaran sewa ('Lunas' atau 'Tolak') */
@@ -288,5 +325,25 @@ class PeminjamanController extends BaseController
             (new Denda())->verifikasiDenda($idDenda, $aksi);
         }
         $this->redirect('page=denda');
+    }
+    public function showPembayaran(): void
+    {
+        $idPeminjaman = trim((string)($_GET['id'] ?? ''));
+        $idPengguna   = (string)($_SESSION['id_pengguna'] ?? '');
+
+        $transaksi = Database::fetchOne(
+            "SELECT * FROM peminjaman WHERE id_peminjaman = :id AND id_pengguna = :uid LIMIT 1",
+            [':id' => $idPeminjaman, ':uid' => $idPengguna]
+        );
+
+        if (!$transaksi) {
+            $this->redirect('page=dashboard');
+        }
+
+        $this->render('peminjaman/pembayaran', [
+            'transaksi'    => $transaksi,
+            'errorMessage' => $_GET['error'] ?? '',
+            'infoMessage'  => isset($_GET['uploaded']) ? 'Bukti pembayaran berhasil dikirim dan sedang menunggu verifikasi Admin.' : '',
+        ]);
     }
 }
