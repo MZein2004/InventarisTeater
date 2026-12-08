@@ -56,6 +56,7 @@ require __DIR__ . '/../layouts/header.php';
                         <th>Nama Barang</th>
                         <th>Kategori</th>
                         <th>Stok</th>
+                        <th>Tarif/Hari</th>
                         <th>Status</th>
                         <th>Aksi</th>
                     </tr>
@@ -78,6 +79,7 @@ require __DIR__ . '/../layouts/header.php';
                             <td><?= htmlspecialchars($item['nama_barang'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?= htmlspecialchars($item['nama_kategori'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?= $tersedia ?> / <?= (int)$item['jumlah_stok'] ?></td>
+                            <td>Rp <?= number_format((float)($item['harga_sewa'] ?? 0), 0, ',', '.') ?></td>
                             <td>
                                 <?php if ($dalamPerbaikan): ?>
                                     <span class="badge badge-danger">Dalam Perbaikan</span>

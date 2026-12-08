@@ -52,7 +52,10 @@ class Pengguna implements AutentikasiInterface
 
     public function findByEmail(string $email): ?array
     {
-        return Database::fetchOne("SELECT * FROM pengguna WHERE email = :email LIMIT 1", [':email' => trim($email)]);
+        return Database::fetchOne(
+            "SELECT * FROM pengguna WHERE email = :email LIMIT 1",
+            [':email' => trim($email)]
+        );
     }
 
     public function validate(array $data, bool $requirePass = false): array
@@ -62,5 +65,30 @@ class Pengguna implements AutentikasiInterface
         if (!filter_var(trim($data['email'] ?? ''), FILTER_VALIDATE_EMAIL)) $err[] = 'Format email tidak valid.';
         if ($requirePass && strlen($data['password'] ?? '') < 6) $err[] = 'Password minimal 6 karakter.';
         return $err;
+    }
+    /**
+     * Menghapus/mengosongkan hash password lama setelah email terverifikasi ada di sistem.
+     */
+    public function hapusPasswordLama(string $idPengguna): bool
+    {
+        return Database::exec(
+            "UPDATE pengguna SET password = '' WHERE id_pengguna = :id",
+            [':id' => $idPengguna]
+        );
+    }
+
+    /**
+     * Menyimpan password baru dalam bentuk hash bcrypt.
+     */
+    public function simpanPasswordBaru(string $idPengguna, string $passwordBaru): bool
+    {
+        $hash = password_hash($passwordBaru, PASSWORD_DEFAULT);
+        return Database::exec(
+            "UPDATE pengguna SET password = :pass WHERE id_pengguna = :id",
+            [
+                ':pass' => $hash,
+                ':id'   => $idPengguna,
+            ]
+        );
     }
 }

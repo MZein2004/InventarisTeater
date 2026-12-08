@@ -15,11 +15,13 @@ $errorMessage = $errorMessage ?? '';
 <body class="auth-body">
     <main class="auth-container">
         <div class="auth-card card">
-            <div class="auth-header">
-                <div class="brand-icon" aria-hidden="true">🎭</div>
-                <h1>Daftar Akun Peminjam</h1>
-                <p>Buat akun untuk meminjam kostum dan properti teater</p>
-            </div>
+            <a href="<?= $baseUrl ?>/index.php?page=katalog" style="text-decoration: none; color: inherit;" title="Kembali ke Katalog Barang">
+                <div class="auth-header">
+                    <div class="brand-icon" aria-hidden="true">🎭</div>
+                    <h1>Daftar Akun Peminjam</h1>
+                    <p>Buat akun untuk meminjam kostum dan properti teater</p>
+                </div>
+            </a>
 
             <?php if ($errorMessage !== ''): ?>
                 <div class="alert alert-danger" role="alert">

@@ -16,7 +16,9 @@ class BarangInventaris
     protected string $deskripsi = '';
     protected int $jumlah_stok = 0;
     protected int $jumlah_tersedia = 0;
+    protected float $harga_sewa = 0.0;
     protected string $kondisi = 'Baik';
+    protected string $lastError = '';
 
     public function __construct(array $data = [])
     {
@@ -33,7 +35,13 @@ class BarangInventaris
         $this->deskripsi       = trim((string)($data['deskripsi'] ?? $this->deskripsi));
         $this->jumlah_stok     = (int)($data['jumlah_stok'] ?? $this->jumlah_stok);
         $this->jumlah_tersedia = (int)($data['jumlah_tersedia'] ?? $this->jumlah_stok);
+        $this->harga_sewa      = (float)($data['harga_sewa'] ?? $this->harga_sewa);
         $this->kondisi         = trim((string)($data['kondisi'] ?? $this->kondisi));
+    }
+
+    public function getLastError(): string
+    {
+        return $this->lastError;
     }
 
     public function cekKetersediaan(int $jumlahDiminta = 1): bool
@@ -46,16 +54,53 @@ class BarangInventaris
         return $this->deskripsi;
     }
 
+
     public function simpanBaru(?array $file = null): bool
     {
         $foto = '';
-        if ($file && !empty($file['name']) && ($file['error'] ?? 1) === UPLOAD_ERR_OK) {
+        if ($file && !empty($file['name'])) {
+            if (($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
+                $this->lastError = 'Gagal mengunggah file foto barang.';
+                return false;
+            }
+            if (($file['size'] ?? 0) > 2 * 1024 * 1024) {
+                $this->lastError = 'Ukuran foto barang maksimal 2 MB.';
+                return false;
+            }
+
+            $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+            $allowedMimes = [
+                'jpg'  => 'image/jpeg',
+                'jpeg' => 'image/jpeg',
+                'png'  => 'image/png',
+                'webp' => 'image/webp',
+            ];
+
+            if (!isset($allowedMimes[$ext])) {
+                $this->lastError = 'Format foto harus JPG, PNG, atau WEBP.';
+                return false;
+            }
+
+            if (function_exists('finfo_open')) {
+                $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                $mime  = $finfo ? (string)finfo_file($finfo, (string)$file['tmp_name']) : '';
+                if ($finfo) {
+                    finfo_close($finfo);
+                }
+                if (!in_array($mime, $allowedMimes, true)) {
+                    $this->lastError = 'Isi berkas foto tidak valid atau bukan gambar asli.';
+                    return false;
+                }
+            }
+
             $dir = __DIR__ . '/../../assets/uploads/';
-            if (!is_dir($dir)) mkdir($dir, 0755, true);
-            $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-            if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
-                $foto = uniqid('item_', true) . '.' . $ext;
-                move_uploaded_file($file['tmp_name'], $dir . $foto);
+            if (!is_dir($dir)) {
+                mkdir($dir, 0755, true);
+            }
+            $foto = uniqid('item_', true) . '.' . $ext;
+            if (!move_uploaded_file((string)$file['tmp_name'], $dir . $foto)) {
+                $this->lastError = 'Gagal menyimpan file foto ke server.';
+                return false;
             }
         }
 
@@ -67,20 +112,44 @@ class BarangInventaris
             $desc  = $this->buildDeskripsiLengkap();
 
             Database::exec(
-                "INSERT INTO barang_inventaris (id_barang, id_kategori, deskripsi, jumlah_stok, kondisi, foto)
-                 VALUES (:id, :kat, :desc, :stok, :kondisi, :foto)",
-                [':id' => $idBrg, ':kat' => $this->id_kategori, ':desc' => $desc, ':stok' => $this->jumlah_stok, ':kondisi' => $this->kondisi, ':foto' => $foto]
+                "INSERT INTO barang_inventaris (id_barang, id_kategori, deskripsi, jumlah_stok, harga_sewa, kondisi, foto)
+                 VALUES (:id, :kat, :desc, :stok, :harga, :kondisi, :foto)",
+                [
+                    ':id'      => $idBrg,
+                    ':kat'     => $this->id_kategori,
+                    ':desc'    => $desc,
+                    ':stok'    => $this->jumlah_stok,
+                    ':harga'   => $this->harga_sewa,
+                    ':kondisi' => $this->kondisi,
+                    ':foto'    => $foto,
+                ]
             );
+
             Database::exec(
-                "INSERT INTO unit_barang (id_unit, id_barang, id_kategori, nama_barang, deskripsi, jumlah_stok, jumlah_tersedia, kondisi, foto)
-                 VALUES (:uid, :bid, :kat, :nama, :desc, :stok, :tersedia, :kondisi, :foto)",
-                [':uid' => $idUnt, ':bid' => $idBrg, ':kat' => $this->id_kategori, ':nama' => $this->nama_barang, ':desc' => $desc, ':stok' => $this->jumlah_stok, ':tersedia' => $this->jumlah_stok, ':kondisi' => $this->kondisi, ':foto' => $foto]
+                "INSERT INTO unit_barang (id_unit, id_barang, id_kategori, nama_barang, deskripsi, jumlah_stok, jumlah_tersedia, harga_sewa, kondisi, foto)
+                 VALUES (:uid, :bid, :kat, :nama, :desc, :stok, :tersedia, :harga, :kondisi, :foto)",
+                [
+                    ':uid'      => $idUnt,
+                    ':bid'      => $idBrg,
+                    ':kat'      => $this->id_kategori,
+                    ':nama'     => $this->nama_barang,
+                    ':desc'     => $desc,
+                    ':stok'     => $this->jumlah_stok,
+                    ':tersedia' => $this->jumlah_stok,
+                    ':harga'    => $this->harga_sewa,
+                    ':kondisi'  => $this->kondisi,
+                    ':foto'     => $foto,
+                ]
             );
+
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
             return true;
         } catch (Exception $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $this->lastError = $e->getMessage();
             return false;
         }
     }
@@ -93,26 +162,47 @@ class BarangInventaris
             $desc = $this->buildDeskripsiLengkap();
 
             Database::exec(
-                "UPDATE barang_inventaris SET id_kategori = :kat, deskripsi = :desc, jumlah_stok = :stok, kondisi = :kondisi WHERE id_barang = :id",
-                [':kat' => $this->id_kategori, ':desc' => $desc, ':stok' => $this->jumlah_stok, ':kondisi' => $this->kondisi, ':id' => $this->id_barang]
+                "UPDATE barang_inventaris
+                 SET id_kategori = :kat, deskripsi = :desc, jumlah_stok = :stok, harga_sewa = :harga, kondisi = :kondisi
+                 WHERE id_barang = :id",
+                [
+                    ':kat'     => $this->id_kategori,
+                    ':desc'    => $desc,
+                    ':stok'    => $this->jumlah_stok,
+                    ':harga'   => $this->harga_sewa,
+                    ':kondisi' => $this->kondisi,
+                    ':id'      => $this->id_barang,
+                ]
             );
+
             Database::exec(
-                "UPDATE unit_barang SET id_kategori = :kat, nama_barang = :nama, deskripsi = :desc, jumlah_stok = :stok, jumlah_tersedia = :tersedia, kondisi = :kondisi WHERE id_barang = :id",
-                [':kat' => $this->id_kategori, ':nama' => $this->nama_barang, ':desc' => $desc, ':stok' => $this->jumlah_stok, ':tersedia' => $this->jumlah_tersedia, ':kondisi' => $this->kondisi, ':id' => $this->id_barang]
+                "UPDATE unit_barang
+                 SET id_kategori = :kat, nama_barang = :nama, deskripsi = :desc, jumlah_stok = :stok, jumlah_tersedia = :tersedia, harga_sewa = :harga, kondisi = :kondisi
+                 WHERE id_barang = :id",
+                [
+                    ':kat'      => $this->id_kategori,
+                    ':nama'     => $this->nama_barang,
+                    ':desc'     => $desc,
+                    ':stok'     => $this->jumlah_stok,
+                    ':tersedia' => $this->jumlah_tersedia,
+                    ':harga'    => $this->harga_sewa,
+                    ':kondisi'  => $this->kondisi,
+                    ':id'       => $this->id_barang,
+                ]
             );
+
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
             return true;
         } catch (Exception $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $this->lastError = $e->getMessage();
             return false;
         }
     }
 
-    /**
-     * Tindak lanjut Admin (Aturan Bisnis #7 & Bagian 13):
-     * Barang yang selesai diperbaiki dikembalikan menjadi 'Baik' dan siap dipinjam.
-     */
     public function selesaiPerbaikan(string $idBarang, int $jumlahPulih = 1): bool
     {
         $pdo = Database::getConnection();
@@ -132,7 +222,10 @@ class BarangInventaris
             AlgoritmaDAA::clearMemo();
             return true;
         } catch (Exception $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $this->lastError = $e->getMessage();
             return false;
         }
     }
@@ -148,7 +241,10 @@ class BarangInventaris
             AlgoritmaDAA::clearMemo();
             return true;
         } catch (Exception $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $this->lastError = $e->getMessage();
             return false;
         }
     }
@@ -163,7 +259,9 @@ class BarangInventaris
     public function findById(string $idBarang): ?self
     {
         $row = $this->findRowById($idBarang);
-        if (!$row) return null;
+        if (!$row) {
+            return null;
+        }
 
         return match ($row['id_kategori']) {
             'KAT00001' => new Kostum($row),
@@ -176,7 +274,7 @@ class BarangInventaris
     {
         return AlgoritmaDAA::memoize('all_barang_sorted', function () {
             return Database::fetchAll(
-                "SELECT b.id_barang, b.id_kategori, b.deskripsi, b.jumlah_stok, b.kondisi, b.foto,
+                "SELECT b.id_barang, b.id_kategori, b.deskripsi, b.jumlah_stok, b.harga_sewa, b.kondisi, b.foto,
                         u.id_unit, COALESCE(u.nama_barang, b.id_barang) AS nama_barang,
                         COALESCE(u.jumlah_tersedia, b.jumlah_stok) AS jumlah_tersedia,
                         COALESCE(k.nama_kategori, '-') AS nama_kategori,
@@ -196,28 +294,66 @@ class BarangInventaris
         });
     }
 
-    public function getAllFiltered(string $keyword = '', string $kategori = '', string $status = ''): array
-    {
+    public function getAllFiltered(
+        string $keyword = '',
+        string $kategori = '',
+        string $status = '',
+        ?float $minHarga = null,
+        ?float $maxHarga = null,
+        bool $hanyaTersedia = false,
+        string $sortBy = ''
+    ): array {
         $items = $this->getAllSortedById();
-        return array_values(array_filter($items, function (array $row) use ($keyword, $kategori, $status): bool {
-            if ($kategori !== '' && $row['id_kategori'] !== $kategori) return false;
+        $hasil = array_values(array_filter($items, function (array $row) use ($keyword, $kategori, $status, $minHarga, $maxHarga, $hanyaTersedia): bool {
+            if ($kategori !== '' && $row['id_kategori'] !== $kategori) {
+                return false;
+            }
 
             $tersedia       = (int)($row['jumlah_tersedia'] ?? 0);
             $dipinjam       = (int)($row['jumlah_dipinjam'] ?? 0);
+            $harga          = (float)($row['harga_sewa'] ?? 0);
             $dalamPerbaikan = (strcasecmp((string)($row['kondisi'] ?? ''), 'Dalam Perbaikan') === 0);
 
             if ($status === 'perbaikan' && !$dalamPerbaikan) return false;
             if ($status === 'dipinjam' && ($dalamPerbaikan || $dipinjam <= 0)) return false;
             if ($status === 'tersedia' && ($dalamPerbaikan || $dipinjam > 0 || $tersedia <= 0)) return false;
 
+            if ($hanyaTersedia && ($dalamPerbaikan || $tersedia <= 0)) {
+                return false;
+            }
+            if ($minHarga !== null && $harga < $minHarga) {
+                return false;
+            }
+            if ($maxHarga !== null && $harga > $maxHarga) {
+                return false;
+            }
+
             if ($keyword !== '') {
                 $cocokNama = stripos($row['nama_barang'], $keyword) !== false;
                 $cocokDesc = stripos((string)$row['deskripsi'], $keyword) !== false;
                 $cocokKode = strcasecmp($row['id_barang'], $keyword) === 0;
-                if (!$cocokNama && !$cocokDesc && !$cocokKode) return false;
+                if (!$cocokNama && !$cocokDesc && !$cocokKode) {
+                    return false;
+                }
             }
             return true;
         }));
+
+        if ($sortBy === 'harga_asc') {
+            usort($hasil, fn(array $a, array $b): int => (float)$a['harga_sewa'] <=> (float)$b['harga_sewa']);
+        } elseif ($sortBy === 'harga_desc') {
+            usort($hasil, fn(array $a, array $b): int => (float)$b['harga_sewa'] <=> (float)$a['harga_sewa']);
+        } elseif ($sortBy === 'terbaru') {
+            usort($hasil, fn(array $a, array $b): int => strcmp((string)$b['id_barang'], (string)$a['id_barang']));
+        }
+
+        return $hasil;
+    }
+
+    public function getFeatured(int $limit = 4): array
+    {
+        $tersedia = $this->getAllFiltered('', '', '', null, null, true);
+        return array_slice($tersedia, 0, $limit);
     }
 
     /* ================= CRUD KATEGORI (FR-03) ================= */
@@ -238,7 +374,9 @@ class BarangInventaris
     public function simpanKategori(string $namaKategori, string $deskripsi = ''): bool
     {
         $nama = trim($namaKategori);
-        if ($nama === '') return false;
+        if ($nama === '') {
+            return false;
+        }
 
         $ok = Database::exec(
             "INSERT INTO kategori (id_kategori, nama_kategori, deskripsi) VALUES (:id, :nama, :desc)",
@@ -248,14 +386,18 @@ class BarangInventaris
                 ':desc' => trim($deskripsi),
             ]
         );
-        if ($ok) AlgoritmaDAA::clearMemo();
+        if ($ok) {
+            AlgoritmaDAA::clearMemo();
+        }
         return $ok;
     }
 
     public function updateKategori(string $idKategori, string $namaKategori, string $deskripsi = ''): bool
     {
         $nama = trim($namaKategori);
-        if ($idKategori === '' || $nama === '') return false;
+        if ($idKategori === '' || $nama === '') {
+            return false;
+        }
 
         $ok = Database::exec(
             "UPDATE kategori SET nama_kategori = :nama, deskripsi = :desc WHERE id_kategori = :id",
@@ -265,7 +407,9 @@ class BarangInventaris
                 ':id'   => $idKategori,
             ]
         );
-        if ($ok) AlgoritmaDAA::clearMemo();
+        if ($ok) {
+            AlgoritmaDAA::clearMemo();
+        }
         return $ok;
     }
 
@@ -276,7 +420,9 @@ class BarangInventaris
             return false;
         }
         $ok = Database::exec("DELETE FROM kategori WHERE id_kategori = :id", [':id' => $idKategori]);
-        if ($ok) AlgoritmaDAA::clearMemo();
+        if ($ok) {
+            AlgoritmaDAA::clearMemo();
+        }
         return $ok;
     }
 

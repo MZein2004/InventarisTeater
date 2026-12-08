@@ -9,7 +9,6 @@ $errorMessage = $errorMessage ?? '';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Sistem Inventaris Kostum &amp; Properti Teater</title>
-    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/style.css">
 </head>
 
 <body class="auth-body">
@@ -17,10 +16,17 @@ $errorMessage = $errorMessage ?? '';
         <section class="auth-panel">
             <div class="auth-card">
                 <div class="auth-header">
-                    <div class="auth-logo" aria-hidden="true">&#127917;</div>
-                    <h1 class="auth-title">Sistem Inventaris Kostum &amp; Properti Teater</h1>
-                    <p class="auth-subtitle">Masuk untuk mengakses sistem</p>
+                    <a href="<?= $baseUrl ?>/index.php?page=katalog" style="text-decoration: none; color: inherit;" title="Kembali ke Katalog Barang">
+                        <div class="brand-icon" aria-hidden="true">🎭</div>
+                        <h1>Sistem Inventaris Kostum & Properti Teater</h1>
+                    </a>
+                    <p>Masuk untuk mengakses sistem</p>
                 </div>
+                <?php if (!empty($infoMessage)): ?>
+                    <div class="alert alert-info" role="alert">
+                        <?= htmlspecialchars($infoMessage, ENT_QUOTES, 'UTF-8') ?>
+                    </div>
+                <?php endif; ?>
 
                 <?php if ($errorMessage !== ''): ?>
                     <div class="alert alert-danger" role="alert">
@@ -29,6 +35,9 @@ $errorMessage = $errorMessage ?? '';
                 <?php endif; ?>
 
                 <form action="<?= $baseUrl ?>/index.php?action=login" method="post" class="auth-form" id="formLogin">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="redirect" value="<?= htmlspecialchars($_GET['redirect'] ?? ($redirect ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+
                     <div class="form-field">
                         <label for="email" class="sr-only">Email</label>
                         <input type="email" id="email" name="email" class="form-control" placeholder="Email" required>
@@ -44,7 +53,7 @@ $errorMessage = $errorMessage ?? '';
                             <input type="checkbox" name="remember" value="1">
                             <span>Ingat saya</span>
                         </label>
-                        <a href="#hubungi-admin" class="auth-link">Lupa password?</a>
+                        <a href="<?= $baseUrl ?>/index.php?page=lupa-password">Lupa password?</a>
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-block">Login</button>
@@ -68,6 +77,7 @@ $errorMessage = $errorMessage ?? '';
     </div>
 
     <script src="<?= $baseUrl ?>/assets/js/main.js"></script>
+    <script src="<?= $baseUrl ?>/assets/js/login.js"></script>
 </body>
 
 </html>

@@ -36,4 +36,8 @@ class Peminjam extends Pengguna
     {
         return (new ProsesPeminjaman())->prosesPengajuan($this->id_pengguna, $dataPengajuan);
     }
+    public function ajukanPinjamanKeranjang(array $keranjang, array $data): array
+    {
+        return (new ProsesPeminjaman())->prosesPengajuanKeranjang($this->id_pengguna, $keranjang, $data);
+    }
 }

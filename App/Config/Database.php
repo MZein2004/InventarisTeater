@@ -16,7 +16,7 @@ class Database
         if (self::$pdo === null) {
             try {
                 self::$pdo = new PDO(
-                    'mysql:host=localhost;dbname=db_peminjamanproperti;charset=utf8mb4',
+                    'mysql:host=localhost;dbname=db_penyewaanproperti;charset=utf8mb4',
                     'root',
                     '',
                     [
