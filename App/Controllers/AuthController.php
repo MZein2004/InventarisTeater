@@ -34,7 +34,7 @@ class AuthController extends BaseController
         $this->render('auth/login', [
             'errorMessage'   => isset($_GET['error']) ? 'Email atau password salah.' : '',
             'successMessage' => $successMsg,
-            'infoMessage'    => isset($_GET['auth_required']) ? 'Silakan masuk atau daftar akun terlebih dahulu untuk mengajukan peminjaman.' : '',
+            'infoMessage'    => isset($_GET['auth_required']) ? 'Silakan masuk atau daftar akun terlebih dahulu untuk mengajukan penyewaan.' : '',
         ]);
     }
 
@@ -124,9 +124,9 @@ class AuthController extends BaseController
         $this->redirect('page=login&registered=1');
     }
 
-    /* ================= ALUR RESET PASSWORD ================= */
+/* ================= ALUR RESET PASSWORD ================= */
 
-    /** Langkah 1: Halaman meminta input email akun */
+    /** Langkah 1: Halaman meminta input email & nomor identitas akun */
     public function showLupaPassword(): void
     {
         if (isset($_SESSION['id_pengguna'])) {
@@ -138,26 +138,56 @@ class AuthController extends BaseController
         ]);
     }
 
-    /** Langkah 2: Mencocokkan email & menghapus password lama akun */
+    /** Langkah 2: Mencocokkan email + no_id dengan rate limiting dan sesi 10 menit */
     public function cekEmailReset(): void
     {
         $this->requirePost();
-        $email    = trim((string)($_POST['email'] ?? ''));
-        $pengguna = new Pengguna();
+
+        $sekarang    = time();
+        $terkunciSmp = (int)($_SESSION['reset_lock_until'] ?? 0);
+        if ($sekarang < $terkunciSmp) {
+            $sisaDetik = $terkunciSmp - $sekarang;
+            $this->redirect('page=lupa-password&error=' . urlencode(
+                "Terlalu banyak percobaan verifikasi gagal. Silakan coba lagi dalam {$sisaDetik} detik."
+            ));
+        }
+
+        $email = trim((string)($_POST['email'] ?? ''));
+        $noId  = trim((string)($_POST['no_id'] ?? ''));
 
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $this->redirect('page=lupa-password&error=' . urlencode('Masukkan alamat email yang valid.'));
         }
-
-        $user = $pengguna->findByEmail($email);
-        if (!$user) {
-            $this->redirect('page=lupa-password&error=' . urlencode('Email tidak ditemukan atau belum terdaftar.'));
+        if ($noId === '') {
+            $this->redirect('page=lupa-password&error=' . urlencode('Nomor identitas (NIM / NIK) wajib diisi.'));
         }
 
-        // Hapus password lama di database dan simpan target akun di sesi
-        $pengguna->hapusPasswordLama((string)$user['id_pengguna']);
-        $_SESSION['reset_user_id'] = $user['id_pengguna'];
-        $_SESSION['reset_email']   = $user['email'];
+        $pengguna = new Pengguna();
+        // Pastikan email dan no_id cocok pada satu akun yang sama
+        $user = $pengguna->findByEmailAndNoId($email, $noId);
+
+        if (!$user) {
+            $percobaan = (int)($_SESSION['reset_attempts'] ?? 0) + 1;
+            $_SESSION['reset_attempts'] = $percobaan;
+
+            if ($percobaan >= 5) {
+                $_SESSION['reset_lock_until'] = $sekarang + 600; // Kunci 10 menit
+                $pesan = 'Terlalu banyak percobaan gagal (5x). Fitur reset dikunci sementara selama 10 menit.';
+            } else {
+                $sisa  = 5 - $percobaan;
+                $pesan = "Kombinasi email dan nomor identitas tidak cocok. Sisa percobaan: {$sisa} kali.";
+            }
+
+            $this->redirect('page=lupa-password&error=' . urlencode($pesan));
+        }
+
+        // Verifikasi berhasil: reset penghitung, rotasi ID sesi, dan beri batas waktu sesi 10 menit
+        unset($_SESSION['reset_attempts'], $_SESSION['reset_lock_until']);
+        session_regenerate_id(true);
+        $_SESSION['csrf_token']       = bin2hex(random_bytes(32));
+        $_SESSION['reset_user_id']    = $user['id_pengguna'];
+        $_SESSION['reset_email']      = $user['email'];
+        $_SESSION['reset_expires_at'] = $sekarang + 600;
 
         $this->redirect('page=reset-password');
     }
@@ -165,8 +195,11 @@ class AuthController extends BaseController
     /** Langkah 3: Halaman mengisi password baru */
     public function showResetPassword(): void
     {
-        if (empty($_SESSION['reset_user_id'])) {
-            $this->redirect('page=lupa-password&error=' . urlencode('Silakan masukkan email akun terlebih dahulu.'));
+        if (empty($_SESSION['reset_user_id']) || time() > (int)($_SESSION['reset_expires_at'] ?? 0)) {
+            unset($_SESSION['reset_user_id'], $_SESSION['reset_email'], $_SESSION['reset_expires_at']);
+            $this->redirect('page=lupa-password&error=' . urlencode(
+                'Sesi reset password tidak valid atau sudah kedaluwarsa (batas 10 menit). Silakan ulangi verifikasi.'
+            ));
         }
 
         $this->render('auth/reset_password', [
@@ -181,8 +214,11 @@ class AuthController extends BaseController
         $this->requirePost();
         $idPengguna = (string)($_SESSION['reset_user_id'] ?? '');
 
-        if ($idPengguna === '') {
-            $this->redirect('page=lupa-password');
+        if ($idPengguna === '' || time() > (int)($_SESSION['reset_expires_at'] ?? 0)) {
+            unset($_SESSION['reset_user_id'], $_SESSION['reset_email'], $_SESSION['reset_expires_at']);
+            $this->redirect('page=lupa-password&error=' . urlencode(
+                'Sesi reset password telah berakhir. Silakan verifikasi ulang.'
+            ));
         }
 
         $passwordBaru = (string)($_POST['password_baru'] ?? '');
@@ -197,7 +233,10 @@ class AuthController extends BaseController
 
         (new Pengguna())->simpanPasswordBaru($idPengguna, $passwordBaru);
 
-        unset($_SESSION['reset_user_id'], $_SESSION['reset_email']);
+        unset($_SESSION['reset_user_id'], $_SESSION['reset_email'], $_SESSION['reset_expires_at']);
+        session_regenerate_id(true);
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
         $this->redirect('page=login&reset=1');
     }
 

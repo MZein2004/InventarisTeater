@@ -128,7 +128,7 @@ $daftarFoto = [$fotoUtama, $fotoUtama, $fotoUtama];
 
         <div id="tabDeskripsi" class="rp-tab-panel active">
             <p><?= nl2br(htmlspecialchars($barang['deskripsi'] ?? 'Tidak ada deskripsi tambahan.', ENT_QUOTES, 'UTF-8')) ?></p>
-            <p><strong>Kode Inventaris:</strong> <?= htmlspecialchars($barang['id_barang'] ?? '-', ENT_QUOTES, 'UTF-8') ?> &bull;
+            <p>
                 <strong>Kondisi:</strong> <?= htmlspecialchars($barang['kondisi'] ?? 'Baik', ENT_QUOTES, 'UTF-8') ?>
             </p>
         </div>

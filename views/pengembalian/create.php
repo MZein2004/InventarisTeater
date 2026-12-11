@@ -10,12 +10,12 @@ require __DIR__ . '/../layouts/header.php';
 <section class="section-block">
     <form action="<?= $baseUrl ?>/index.php?action=pengembalian-store" method="post" class="card form-card" id="formPengembalian">
         <div class="form-row">
-            <label for="id_peminjaman" class="form-label">Pilih Peminjaman</label>
-            <select id="id_peminjaman" name="id_peminjaman" class="form-control" required>
+            <label for="id_penyewaan" class="form-label">Pilih Peminjaman</label>
+            <select id="id_penyewaan" name="id_penyewaan" class="form-control" required>
                 <option value="">-- Pilih Peminjaman Aktif --</option>
                 <?php foreach ($activeLoans as $item): ?>
-                    <option value="<?= htmlspecialchars($item['id_peminjaman'], ENT_QUOTES, 'UTF-8') ?>">
-                        <?= htmlspecialchars($item['id_peminjaman'] . ' - ' . $item['nama_peminjam'] . ' - ' . $item['nama_barang'] . ' (Jatuh tempo: ' . $item['tgl_rencana_kembali'] . ')', ENT_QUOTES, 'UTF-8') ?>
+                    <option value="<?= htmlspecialchars($item['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
+                        <?= htmlspecialchars($item['id_penyewaan'] . ' - ' . $item['nama_peminjam'] . ' - ' . $item['nama_barang'] . ' (Jatuh tempo: ' . $item['tgl_rencana_kembali'] . ')', ENT_QUOTES, 'UTF-8') ?>
                     </option>
                 <?php endforeach; ?>
             </select>

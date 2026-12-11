@@ -230,23 +230,20 @@ class BarangInventaris
         }
     }
 
-    public function hapus(string $idBarang): bool
+    public function hapus(string $idBarang): void
     {
-        $pdo = Database::getConnection();
-        try {
-            $pdo->beginTransaction();
-            Database::exec("DELETE FROM unit_barang WHERE id_barang = :id", [':id' => $idBarang]);
-            Database::exec("DELETE FROM barang_inventaris WHERE id_barang = :id", [':id' => $idBarang]);
-            $pdo->commit();
-            AlgoritmaDAA::clearMemo();
-            return true;
-        } catch (Exception $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            $this->lastError = $e->getMessage();
-            return false;
+        $cek = Database::fetchOne(
+            'SELECT COUNT(*) AS total FROM detail_penyewaan WHERE id_barang = :id',
+            [':id' => $idBarang]
+        );
+
+        if ((int)($cek['total'] ?? 0) > 0) {
+            throw new \RuntimeException(
+                'Barang tidak dapat dihapus karena masih memiliki riwayat atau transaksi penyewaan terkait.'
+            );
         }
+
+        Database::exec('DELETE FROM barang_inventaris WHERE id_barang = :id', [':id' => $idBarang]);
     }
 
     public function findRowById(string $idBarang): ?array
@@ -284,9 +281,9 @@ class BarangInventaris
                  LEFT JOIN kategori k ON b.id_kategori = k.id_kategori
                  LEFT JOIN (
                      SELECT dp.id_barang, SUM(CAST(dp.jml_dipinjam AS UNSIGNED)) AS sedang_dipinjam
-                     FROM detail_peminjaman dp
-                     JOIN peminjaman p ON dp.id_peminjaman = p.id_peminjaman
-                     WHERE p.status_peminjaman IN ('Disetujui', 'Dipinjam')
+                     FROM detail_penyewaan dp
+                     JOIN penyewaan p ON dp.id_penyewaan = p.id_penyewaan
+                     WHERE p.status_penyewaan IN ('Disetujui', 'Dipinjam')
                      GROUP BY dp.id_barang
                  ) pjm ON b.id_barang = pjm.id_barang
                  ORDER BY b.id_barang ASC"
@@ -413,17 +410,20 @@ class BarangInventaris
         return $ok;
     }
 
-    public function hapusKategori(string $idKategori): bool
+    public function hapusKategori(string $idKategori): void
     {
-        $dipakai = Database::fetchOne("SELECT COUNT(*) AS c FROM barang_inventaris WHERE id_kategori = :id", [':id' => $idKategori]);
-        if ((int)($dipakai['c'] ?? 0) > 0) {
-            return false;
+        $cek = Database::fetchOne(
+            'SELECT COUNT(*) AS total FROM barang_inventaris WHERE id_kategori = :id',
+            [':id' => $idKategori]
+        );
+
+        if ((int)($cek['total'] ?? 0) > 0) {
+            throw new \RuntimeException(
+                'Kategori tidak dapat dihapus karena masih digunakan oleh data barang inventaris.'
+            );
         }
-        $ok = Database::exec("DELETE FROM kategori WHERE id_kategori = :id", [':id' => $idKategori]);
-        if ($ok) {
-            AlgoritmaDAA::clearMemo();
-        }
-        return $ok;
+
+        Database::exec('DELETE FROM kategori WHERE id_kategori = :id', [':id' => $idKategori]);
     }
 
     public function getStatistikDashboard(): array

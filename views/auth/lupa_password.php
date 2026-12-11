@@ -1,5 +1,5 @@
 <?php
-$baseUrl = $baseUrl ?? '/PeminjamanKostumdanPropertiTeater';
+$baseUrl = $baseUrl ?? rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
 $errorMessage = $errorMessage ?? '';
 ?>
 <!DOCTYPE html>
@@ -13,12 +13,12 @@ $errorMessage = $errorMessage ?? '';
 </head>
 
 <body class="auth-body">
-    <main class="auth-container">
-        <div class="auth-card card">
-            <div class="auth-header">
-                <div class="brand-icon" aria-hidden="true">🎭</div>
+    <main class="rp-auth-main">
+        <div class="rp-auth-card card">
+            <div class="rp-auth-header">
+                <div class="rp-brand-icon" aria-hidden="true">🎭</div>
                 <h1>Lupa Password</h1>
-                <p>Masukkan email akun Anda untuk mengatur ulang password</p>
+                <p>Masukkan email akun Anda dan nomor identitas untuk mengatur ulang password</p>
             </div>
 
             <?php if ($errorMessage !== ''): ?>
@@ -27,16 +27,20 @@ $errorMessage = $errorMessage ?? '';
                 </div>
             <?php endif; ?>
 
-            <form method="post" action="<?= $baseUrl ?>/index.php?action=cek-email-reset" class="auth-form">
-                <div class="form-group">
+            <form method="post" action="<?= $baseUrl ?>/index.php?action=cek-email-reset" class="rp-auth-form">
+                <div class="rp-input-group">
                     <label for="email">Email Akun</label>
-                    <input type="email" id="email" name="email" class="form-control" placeholder="nama@email.com" required autofocus>
+                    <input type="email" id="email" name="email" class="rp-auth-input" placeholder="nama@email.com" required autofocus>
+                </div>
+                <div class="rp-input-group">
+                    <label for="no_id">Nomor Identitas</label>
+                    <input type="text" id="no_id" name="no_id" class="rp-auth-input" placeholder="Masukkan NIM / NIK / Nomor Identitas" required>
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-block">Lanjutkan</button>
             </form>
 
-            <p class="auth-footer">
+            <p class="rp-auth-footer">
                 Ingat password Anda? <a href="<?= $baseUrl ?>/index.php?page=login">Kembali ke Login</a>
             </p>
         </div>

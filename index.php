@@ -47,7 +47,7 @@ require_once __DIR__ . '/app/autoload.php';
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
 use App\Controllers\InventarisController;
-use App\Controllers\PeminjamanController;
+use App\Controllers\PenyewaanController;
 use App\Controllers\UserController;
 
 $action = trim($_GET['action'] ?? '');
@@ -66,27 +66,27 @@ try {
             'kategori-store'        => (new InventarisController())->kategoriStore(),
             'kategori-update'       => (new InventarisController())->kategoriUpdate(),
             'kategori-delete'       => (new InventarisController())->kategoriDelete(),
-            'peminjaman-store'      => (new PeminjamanController())->store(),
-            'peminjaman-verifikasi' => (new PeminjamanController())->verifikasi(),
-            'peminjaman-serahkan'   => (new PeminjamanController())->serahkan(),
-            'pengembalian-store'    => (new PeminjamanController())->pengembalianStore(),
+            'penyewaan-store'      => (new PenyewaanController())->store(),
+            'penyewaan-verifikasi' => (new PenyewaanController())->verifikasi(),
+            'penyewaan-serahkan'   => (new PenyewaanController())->serahkan(),
+            'pengembalian-store'    => (new PenyewaanController())->pengembalianStore(),
             'user-store'            => (new UserController())->store(),
             'user-update'           => (new UserController())->update(),
             'user-delete'           => (new UserController())->delete(),
             'profil-update'         => (new UserController())->updateProfil(),
             default                 => (new DashboardController())->index(),
-            'denda-store'           => (new PeminjamanController())->dendaStore(),
-            'denda-lunasi'          => (new PeminjamanController())->dendaLunasi(),
-            'keranjang-tambah'      => (new PeminjamanController())->keranjangTambah(),
-            'keranjang-update'      => (new PeminjamanController())->keranjangUpdate(),
-            'keranjang-hapus'       => (new PeminjamanController())->keranjangHapus(),
-            'keranjang-checkout'    => (new PeminjamanController())->keranjangCheckout(),
+            'denda-store'           => (new PenyewaanController())->dendaStore(),
+            'denda-lunasi'          => (new PenyewaanController())->dendaLunasi(),
+            'keranjang-tambah'      => (new PenyewaanController())->keranjangTambah(),
+            'keranjang-update'      => (new PenyewaanController())->keranjangUpdate(),
+            'keranjang-hapus'       => (new PenyewaanController())->keranjangHapus(),
+            'keranjang-checkout'    => (new PenyewaanController())->keranjangCheckout(),
             'cek-email-reset'       => (new AuthController())->cekEmailReset(),
             'reset-password'        => (new AuthController())->prosesResetPassword(),
-            'peminjaman-bukti'      => (new PeminjamanController())->uploadBukti(),
-            'peminjaman-verifikasi-bayar' => (new PeminjamanController())->verifikasiBayar(),
-            'denda-bukti'           => (new PeminjamanController())->dendaUploadBukti(),
-            'upload-bukti'          => (new PeminjamanController())->uploadBukti(),
+            'penyewaan-bukti'      => (new PenyewaanController())->uploadBukti(),
+            'penyewaan-verifikasi-bayar' => (new PenyewaanController())->verifikasiBayar(),
+            'denda-bukti'           => (new PenyewaanController())->dendaUploadBukti(),
+            'upload-bukti'          => (new PenyewaanController())->uploadBukti(),
         };
         exit;
     }
@@ -107,12 +107,12 @@ try {
         'inventaris-edit'   => (new InventarisController())->edit(),
         'kategori'          => (new InventarisController())->kategori(),
         'katalog'           => (new InventarisController())->katalog(),
-        'keranjang'         => (new PeminjamanController())->keranjang(),
-        'peminjaman',
-        'peminjaman-saya'   => (new PeminjamanController())->index(),
-        'peminjaman-create' => (new PeminjamanController())->create(),
-        'pengembalian'      => (new PeminjamanController())->pengembalian(),
-        'laporan'           => (new PeminjamanController())->laporan(),
+        'keranjang'         => (new PenyewaanController())->keranjang(),
+        ,
+        'penyewaan-saya'   => (new PenyewaanController())->index(),
+        'penyewaan-create' => (new PenyewaanController())->create(),
+        'pengembalian'      => (new PenyewaanController())->pengembalian(),
+        'laporan'           => (new PenyewaanController())->laporan(),
         'pengguna'          => (new UserController())->index(),
         'user-create'       => (new UserController())->create(),
         'user-edit'         => (new UserController())->edit(),
@@ -122,7 +122,7 @@ try {
             : (new InventarisController())->home(),
         'lupa-password'     => (new AuthController())->showLupaPassword(),
         'reset-password'    => (new AuthController())->showResetPassword(),
-        'pembayaran'        => (new PeminjamanController())->showPembayaran(),
+        'pembayaran'        => (new PenyewaanController())->showPembayaran(),
     };
 } catch (\Error $e) {
     if (str_contains($e->getMessage(), 'not found')) {

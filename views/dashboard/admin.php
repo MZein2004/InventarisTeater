@@ -63,7 +63,7 @@ require __DIR__ . '/../layouts/header.php';
     <article class="card activity-card">
         <div class="card-header">
             <h2 class="card-title">Peminjaman Terbaru</h2>
-            <a href="<?= $baseUrl ?>/index.php?page=peminjaman" class="card-link">Lihat semua</a>
+            <a href="<?= $baseUrl ?>/index.php?page=penyewaan" class="card-link">Lihat semua</a>
         </div>
         <ul class="activity-list">
             <?php foreach ($recentLoans as $loan): ?>
@@ -73,7 +73,7 @@ require __DIR__ . '/../layouts/header.php';
                         <span class="activity-meta">Dipinjam oleh <?= htmlspecialchars($loan['nama_peminjam'], ENT_QUOTES, 'UTF-8') ?></span>
                         <span class="activity-date"><?= htmlspecialchars($loan['tgl_rencana_pinjam'], ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
-                    <span class="badge badge-status"><?= htmlspecialchars($loan['status_peminjaman'], ENT_QUOTES, 'UTF-8') ?></span>
+                    <span class="badge badge-status"><?= htmlspecialchars($loan['status_penyewaan'], ENT_QUOTES, 'UTF-8') ?></span>
                 </li>
             <?php endforeach; ?>
         </ul>

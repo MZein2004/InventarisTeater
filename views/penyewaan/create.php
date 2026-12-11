@@ -25,7 +25,7 @@ require __DIR__ . '/../layouts/header.php';
             <p class="summary-meta">Stok tersedia: <?= (int)$barang['jumlah_tersedia'] ?></p>
         </aside>
 
-        <form action="<?= $baseUrl ?>/index.php?action=peminjaman-store" method="post" class="card form-card" id="formPeminjaman">
+        <form action="<?= $baseUrl ?>/index.php?action=penyewaan-store" method="post" class="card form-card" id="formPeminjaman">
             <input type="hidden" name="id_barang" value="<?= htmlspecialchars($barang['id_barang'], ENT_QUOTES, 'UTF-8') ?>">
 
             <div class="form-row">

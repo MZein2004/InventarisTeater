@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Entities\BarangInventaris;
-use App\Entities\TransaksiPeminjaman;
+use App\Entities\TransaksiPenyewaan;
 use App\Middleware\AuthMiddleware;
 
 class DashboardController extends BaseController
@@ -13,7 +13,7 @@ class DashboardController extends BaseController
     public function index(): void
     {
         AuthMiddleware::check();
-        $trx = new TransaksiPeminjaman();
+        $trx = new TransaksiPenyewaan();
 
         if (($_SESSION['role'] ?? '') === 'admin') {
             $this->render('dashboard/admin', [

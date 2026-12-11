@@ -1,4 +1,4 @@
-<!-- views/peminjaman/keranjang.php -->
+<!-- views/penyewaan/keranjang.php -->
 <?php
 $pageTitle    = 'Keranjang & Checkout Penyewaan - Ruang Peran';
 $activeMenu   = 'keranjang';
@@ -300,7 +300,6 @@ require __DIR__ . '/../layouts/header.php';
     <?php endif; ?>
 </div>
 
-<script src="<?= $baseUrl ?>/assets/js/keranjang.js">
-</script>
+<script src="<?= $baseUrl ?>/assets/js/keranjang.js"></script>
 
 <?php require __DIR__ . '/../layouts/footer.php'; ?>

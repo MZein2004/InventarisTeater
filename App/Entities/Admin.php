@@ -17,7 +17,7 @@ class Admin extends Pengguna
 
     public function verifikasiPeminjaman(string $idTransaksi, string $keputusan): bool
     {
-        return (new TransaksiPeminjaman())->updateStatus($idTransaksi, $keputusan);
+        return (new TransaksiPenyewaan())->updateStatus($idTransaksi, $keputusan);
     }
 
     public function getAllPengguna(): array
@@ -69,8 +69,44 @@ class Admin extends Pengguna
         );
     }
 
-    public function hapusPengguna(string $id): bool
+    public function isDuplicateEmailOrNoId(string $email, string $noId, ?string $excludeUserId = null): ?string
     {
-        return Database::exec("DELETE FROM pengguna WHERE id_pengguna = :id", [':id' => $id]);
+        $sqlEmail = 'SELECT id_pengguna FROM pengguna WHERE LOWER(email) = :email'
+            . ($excludeUserId !== null ? ' AND id_pengguna != :exclude' : '') . ' LIMIT 1';
+        $paramsEmail = [':email' => strtolower(trim($email))];
+        if ($excludeUserId !== null) {
+            $paramsEmail[':exclude'] = $excludeUserId;
+        }
+        if (Database::fetchOne($sqlEmail, $paramsEmail)) {
+            return 'Alamat email sudah digunakan oleh akun lain.';
+        }
+
+        $sqlNoId = 'SELECT id_pengguna FROM pengguna WHERE no_id = :no_id'
+            . ($excludeUserId !== null ? ' AND id_pengguna != :exclude' : '') . ' LIMIT 1';
+        $paramsNoId = [':no_id' => trim($noId)];
+        if ($excludeUserId !== null) {
+            $paramsNoId[':exclude'] = $excludeUserId;
+        }
+        if (Database::fetchOne($sqlNoId, $paramsNoId)) {
+            return 'Nomor identitas (NIM / NIK) sudah terdaftar pada akun lain.';
+        }
+
+        return null;
+    }
+
+    public function hapusPengguna(string $idPengguna): void
+    {
+        $cek = Database::fetchOne(
+            'SELECT COUNT(*) AS total FROM penyewaan WHERE id_pengguna = :id',
+            [':id' => $idPengguna]
+        );
+
+        if ((int)($cek['total'] ?? 0) > 0) {
+            throw new \RuntimeException(
+                'Pengguna tidak dapat dihapus karena masih memiliki riwayat transaksi penyewaan.'
+            );
+        }
+
+        Database::exec('DELETE FROM pengguna WHERE id_pengguna = :id', [':id' => $idPengguna]);
     }
 }

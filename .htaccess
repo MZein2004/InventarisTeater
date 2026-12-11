@@ -1,0 +1,12 @@
+# Matikan directory listing di seluruh folder
+
+Options -Indexes
+
+# Blokir akses langsung HTTP ke folder inti backend dan file tersembunyi
+
+RewriteEngine On
+RewriteRule ^(App|vendor|storage)(/|$) - [F,L]
+
+<FilesMatch "^\.(env|git|htaccess|htpasswd)|composer\.(json|lock)$">
+    Require all denied
+</FilesMatch>

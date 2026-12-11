@@ -58,6 +58,25 @@ class Pengguna implements AutentikasiInterface
         );
     }
 
+    /**
+     * Mencari akun pengguna berdasarkan kecocokan Email dan Nomor Identitas (NIM/NIK)
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findByEmailAndNoId(string $email, string $noId): ?array
+    {
+        return Database::fetchOne(
+            'SELECT id_pengguna, nama, email, no_id, role
+             FROM pengguna
+             WHERE LOWER(email) = :email AND no_id = :no_id
+             LIMIT 1',
+            [
+                ':email' => strtolower(trim($email)),
+                ':no_id' => trim($noId),
+            ]
+        );
+    }
+
     public function validate(array $data, bool $requirePass = false): array
     {
         $err = [];
@@ -71,6 +90,7 @@ class Pengguna implements AutentikasiInterface
      */
     public function hapusPasswordLama(string $idPengguna): bool
     {
+
         return Database::exec(
             "UPDATE pengguna SET password = '' WHERE id_pengguna = :id",
             [':id' => $idPengguna]
@@ -80,14 +100,20 @@ class Pengguna implements AutentikasiInterface
     /**
      * Menyimpan password baru dalam bentuk hash bcrypt.
      */
+    /**
+     * Memperbarui password baru dengan hash bcrypt
+     */
     public function simpanPasswordBaru(string $idPengguna, string $passwordBaru): bool
     {
-        $hash = password_hash($passwordBaru, PASSWORD_DEFAULT);
+        $hash = password_hash($passwordBaru, PASSWORD_BCRYPT);
+
         return Database::exec(
-            "UPDATE pengguna SET password = :pass WHERE id_pengguna = :id",
+            'UPDATE pengguna
+             SET password = :password
+             WHERE id_pengguna = :id_pengguna',
             [
-                ':pass' => $hash,
-                ':id'   => $idPengguna,
+                ':password'    => $hash,
+                ':id_pengguna' => $idPengguna,
             ]
         );
     }

@@ -1,25 +1,18 @@
-<!-- views/layouts/header.php -->
 <?php
-$baseUrl        = $baseUrl ?? rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\');
-$pageTitle      = $pageTitle ?? 'Ruang Peran - Sewa Kostum & Properti Teater';
-$activeMenu     = $activeMenu ?? '';
+$baseUrl     = $baseUrl ?? rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+$pageTitle   = $pageTitle ?? 'Ruang Peran - Sewa Kostum & Properti Teater';
+$activeMenu  = $activeMenu ?? '';
+$isLoggedIn  = isset($_SESSION['id_pengguna']);
+$userRole    = $_SESSION['role'] ?? '';
+$userName    = $_SESSION['nama'] ?? 'Pengguna';
 
-$isLoggedIn     = isset($_SESSION['id_pengguna']);
-$role           = $isLoggedIn ? ($_SESSION['role'] ?? 'peminjam') : 'guest';
-$namaUser       = $isLoggedIn ? ($_SESSION['nama'] ?? 'Pengguna') : 'Pengunjung';
-$totalKeranjang = array_sum($_SESSION['keranjang'] ?? []);
+$cartCount = 0;
+if (!empty($_SESSION['keranjang']) && is_array($_SESSION['keranjang'])) {
+    foreach ($_SESSION['keranjang'] as $itemCart) {
+        $cartCount += (int)($itemCart['qty'] ?? 1);
+    }
+}
 ?>
-<?php if ($role !== 'admin'): ?>
-    <?php
-    $cssPath = __DIR__ . '/../../assets/css/ruang-peran.css';
-    $cssVer  = file_exists($cssPath) ? filemtime($cssPath) : time();
-    ?>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/ruang-peran.css?v=<?= $cssVer ?>">
-<?php endif; ?>
-
 <!DOCTYPE html>
 <html lang="id">
 
@@ -27,98 +20,69 @@ $totalKeranjang = array_sum($_SESSION['keranjang'] ?? []);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
-
-    <?php if ($role !== 'admin'): ?>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-        <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/ruang-peran.css">
-    <?php endif; ?>
+    <link rel="icon" type="image/png" href="<?= $baseUrl ?>/assets/images/favicon-ruang-peran.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/ruang-peran.css">
 </head>
 
-<body class="<?= $role !== 'admin' ? 'rp-public-body' : '' ?>">
+<body class="rp-public-body">
 
-    <?php if ($role === 'admin'): ?>
-        <aside>
-            <a href="<?= $baseUrl ?>/index.php"><strong>Ruang Peran Admin</strong></a>
-            <p>Admin: <strong><?= htmlspecialchars($namaUser, ENT_QUOTES, 'UTF-8') ?></strong></p>
-            <nav aria-label="Navigasi Admin">
-                <ul>
-                    <li><a href="<?= $baseUrl ?>/index.php?page=dashboard">Dashboard</a></li>
-                    <li><a href="<?= $baseUrl ?>/index.php?page=inventaris">Inventaris</a></li>
-                    <li><a href="<?= $baseUrl ?>/index.php?page=kategori">Kategori</a></li>
-                    <li><a href="<?= $baseUrl ?>/index.php?page=peminjaman">Peminjaman</a></li>
-                    <li><a href="<?= $baseUrl ?>/index.php?page=pengembalian">Pengembalian</a></li>
-                    <li><a href="<?= $baseUrl ?>/index.php?page=denda">Data Denda</a></li>
-                    <li><a href="<?= $baseUrl ?>/index.php?page=pengguna">Pengguna</a></li>
-                    <li><a href="<?= $baseUrl ?>/index.php?page=laporan">Laporan</a></li>
-                    <li><a href="<?= $baseUrl ?>/index.php?action=logout">Logout</a></li>
+    <header class="rp-navbar rp-navbar-glass">
+        <div class="rp-navbar-inner">
+            <a href="<?= $baseUrl ?>/index.php?page=home" class="rp-brand">
+                <img src="<?= $baseUrl ?>/assets/images/logo-ruang-peran.png"
+                    alt="Ruang Peran"
+                    class="rp-brand-img"
+                    onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
+                <span class="rp-brand-fallback" style="display:none;">
+                    <span class="rp-brand-badge">🎭</span> Ruang Peran
+                </span>
+            </a>
+
+            <nav aria-label="Navigasi Utama">
+                <ul class="rp-nav-links" id="rpMenuUtama">
+                    <li><a href="<?= $baseUrl ?>/index.php?page=home" class="<?= $activeMenu === 'home' ? 'active' : '' ?>">Beranda</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=katalog" class="<?= $activeMenu === 'katalog' ? 'active' : '' ?>">Katalog</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=home#tentang">Tentang</a></li>
+                    <li><a href="<?= $baseUrl ?>/index.php?page=home#cara-kerja">Cara Sewa</a></li>
+                    <li><a href="#rpFooter">Kontak</a></li>
                 </ul>
             </nav>
-        </aside>
-        <main>
-        <?php else: ?>
-            <header class="rp-navbar">
-                <div class="rp-navbar-inner">
-                    <!-- Logo Brand -->
-                    <a href="<?= $baseUrl ?>/index.php?page=home" class="rp-brand">
-                        <span class="rp-brand-badge" aria-hidden="true">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" />
-                            </svg>
-                        </span>
-                        <span>Ruang Peran</span>
-                    </a>
 
-                    <!-- Menu Navigasi Tengah -->
-                    <ul class="rp-nav-links">
-                        <li>
-                            <a href="<?= $baseUrl ?>/index.php?page=home" class="<?= $activeMenu === 'home' ? 'active' : '' ?>">
-                                Beranda
-                            </a>
-                        </li>
-                        <li>
-                            <a href="<?= $baseUrl ?>/index.php?page=katalog" class="<?= $activeMenu === 'katalog' ? 'active' : '' ?>">
-                                Kategori
-                            </a>
-                        </li>
-                        <li>
-                            <a href="<?= $baseUrl ?>/index.php?page=home#about">Tentang</a>
-                        </li>
-                        <li>
-                            <a href="<?= $baseUrl ?>/index.php?page=home#how-it-works">FAQ</a>
-                        </li>
-                    </ul>
-
-                    <!-- Aksi Kanan: Cari, Keranjang, Masuk / Akun -->
-                    <div class="rp-nav-actions">
-                        <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-icon-btn" title="Cari Kostum">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <circle cx="11" cy="11" r="8"></circle>
-                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                            </svg>
-                        </a>
-
-                        <a href="<?= $baseUrl ?>/index.php?page=keranjang" class="rp-icon-btn" title="Keranjang Sewa">
-                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <circle cx="9" cy="21" r="1"></circle>
-                                <circle cx="20" cy="21" r="1"></circle>
-                                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-                            </svg>
-                            <span class="rp-cart-badge"><?= (int)$totalKeranjang ?></span>
-                        </a>
-
-                        <?php if ($isLoggedIn): ?>
-                            <div class="rp-user-menu">
-                                <a href="<?= $baseUrl ?>/index.php?page=peminjaman-saya">Pesanan Saya</a>
-                                <a href="<?= $baseUrl ?>/index.php?page=profil"><?= htmlspecialchars($namaUser, ENT_QUOTES, 'UTF-8') ?></a>
-                                <a href="<?= $baseUrl ?>/index.php?action=logout" class="rp-nav-logout">Logout</a>
-                            </div>
-                        <?php else: ?>
-                            <a href="<?= $baseUrl ?>/index.php?page=login" class="rp-nav-login-btn">Masuk</a>
+            <div class="rp-nav-actions">
+                <?php if ($userRole !== 'admin'): ?>
+                    <a href="<?= $baseUrl ?>/index.php?page=keranjang" class="rp-icon-btn" aria-label="Keranjang Penyewaan" title="Keranjang">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                            <path d="M3 4h2.5l2.2 11h10.6l2-8H6.5" />
+                            <circle cx="9.5" cy="19.5" r="1.4" />
+                            <circle cx="17" cy="19.5" r="1.4" />
+                        </svg>
+                        <?php if ($cartCount > 0): ?>
+                            <span class="rp-cart-badge"><?= $cartCount ?></span>
                         <?php endif; ?>
+                    </a>
+                <?php endif; ?>
+
+                <?php if ($isLoggedIn): ?>
+                    <div class="rp-user-menu">
+                        <a href="<?= $baseUrl ?>/index.php?page=dashboard" title="Ke Dashboard">
+                            <?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>
+                        </a>
+                        <a href="<?= $baseUrl ?>/index.php?action=logout" class="rp-nav-logout">Keluar</a>
                     </div>
-                </div>
-            </header>
-            <main class="rp-main-content">
-            <?php endif; ?>
+                <?php else: ?>
+                    <a href="<?= $baseUrl ?>/index.php?page=login" class="rp-nav-login-btn">Masuk</a>
+                <?php endif; ?>
+
+                <button type="button" class="rp-icon-btn rp-hamburger" id="rpTombolMenu" aria-label="Buka menu" aria-expanded="false">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M4 7h16M4 12h16M4 17h16" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="rp-main-content">

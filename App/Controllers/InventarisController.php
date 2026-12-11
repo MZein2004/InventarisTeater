@@ -61,8 +61,10 @@ class InventarisController extends BaseController
         $saran = empty($items) ? AlgoritmaDAA::saranTerdekat($q, $this->inventaris->getAllSortedById()) : null;
 
         $this->render('inventaris/katalog', [
-            'items'          => $items,
-            'kategoris'      => $this->inventaris->getAllKategori(),
+            'daftarBarang'   => $items,
+            'daftarKategori' => $this->inventaris->getAllKategori(),
+            'kategoriAktif'  => $kategori,
+            'keyword'        => $q,
             'saranPencarian' => $saran,
         ]);
     }

@@ -1,6 +1,9 @@
 <?php
-$baseUrl = $baseUrl ?? '/PeminjamanKostumdanPropertiTeater';
-$errorMessage = $errorMessage ?? '';
+$baseUrl = $baseUrl ?? rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+$errorMessage   = $errorMessage ?? ($error ?? '');
+$successMessage = $successMessage ?? '';
+$infoMessage    = $infoMessage ?? '';
+$redirectTarget = $redirect ?? ($_GET['redirect'] ?? '');
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -8,76 +11,73 @@ $errorMessage = $errorMessage ?? '';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Sistem Inventaris Kostum &amp; Properti Teater</title>
+    <title>Masuk - Ruang Peran</title>
+    <link rel="icon" type="image/png" href="<?= $baseUrl ?>/assets/images/favicon-ruang-peran.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/ruang-peran.css">
 </head>
 
-<body class="auth-body">
-    <div class="auth-layout">
-        <section class="auth-panel">
-            <div class="auth-card">
-                <div class="auth-header">
-                    <a href="<?= $baseUrl ?>/index.php?page=katalog" style="text-decoration: none; color: inherit;" title="Kembali ke Katalog Barang">
-                        <div class="brand-icon" aria-hidden="true">🎭</div>
-                        <h1>Sistem Inventaris Kostum & Properti Teater</h1>
-                    </a>
-                    <p>Masuk untuk mengakses sistem</p>
-                </div>
-                <?php if (!empty($infoMessage)): ?>
-                    <div class="alert alert-info" role="alert">
-                        <?= htmlspecialchars($infoMessage, ENT_QUOTES, 'UTF-8') ?>
-                    </div>
-                <?php endif; ?>
+<body class="rp-auth-body">
 
-                <?php if ($errorMessage !== ''): ?>
-                    <div class="alert alert-danger" role="alert">
-                        <?= htmlspecialchars($errorMessage, ENT_QUOTES, 'UTF-8') ?>
-                    </div>
-                <?php endif; ?>
+    <header class="rp-navbar rp-navbar-glass">
+        <div class="rp-navbar-inner">
+            <a href="<?= $baseUrl ?>/index.php?page=home" class="rp-brand">
+                <img src="<?= $baseUrl ?>/assets/images/logo-ruang-peran.png" alt="Ruang Peran" class="rp-brand-img">
+            </a>
+            <a href="<?= $baseUrl ?>/index.php?page=register" class="rp-btn-outline" style="border-radius:999px;">Daftar</a>
+        </div>
+    </header>
 
-                <form action="<?= $baseUrl ?>/index.php?action=login" method="post" class="auth-form" id="formLogin">
-                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="hidden" name="redirect" value="<?= htmlspecialchars($_GET['redirect'] ?? ($redirect ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-
-                    <div class="form-field">
-                        <label for="email" class="sr-only">Email</label>
-                        <input type="email" id="email" name="email" class="form-control" placeholder="Email" required>
-                    </div>
-
-                    <div class="form-field">
-                        <label for="password" class="sr-only">Password</label>
-                        <input type="password" id="password" name="password" class="form-control" placeholder="Password" required>
-                    </div>
-
-                    <div class="auth-options">
-                        <label class="checkbox-label">
-                            <input type="checkbox" name="remember" value="1">
-                            <span>Ingat saya</span>
-                        </label>
-                        <a href="<?= $baseUrl ?>/index.php?page=lupa-password">Lupa password?</a>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary btn-block">Login</button>
-                </form>
-
-                <?php if (!empty($successMessage)): ?>
-                    <div class="alert alert-success" role="alert">
-                        <?= htmlspecialchars($successMessage, ENT_QUOTES, 'UTF-8') ?>
-                    </div>
-                <?php endif; ?>
-
-                <p class="auth-footer">
-                    Belum punya akun? <a href="<?= $baseUrl ?>/index.php?page=register">Daftar di sini</a>
-                </p>
-            </div>
-        </section>
-
-        <aside class="auth-showcase" aria-hidden="true">
-            <div class="auth-showcase-overlay"></div>
+    <main class="rp-auth-main">
+        <aside class="rp-auth-poster">
+            <img src="<?= $baseUrl ?>/assets/images/poster-ruang-peran.png" alt="Ruang Peran - Hidupkan peran wujudkan cerita!">
         </aside>
-    </div>
+
+        <section class="rp-auth-box">
+            <h1>Hallo, Sobat Panggung</h1>
+            <p class="rp-auth-sub">Selamat datang kembali di panggung ceritamu</p>
+
+            <?php if ($infoMessage !== ''): ?>
+                <div class="rp-alert rp-alert-success"><?= htmlspecialchars($infoMessage, ENT_QUOTES, 'UTF-8') ?></div>
+            <?php endif; ?>
+            <?php if ($successMessage !== ''): ?>
+                <div class="rp-alert rp-alert-success"><?= htmlspecialchars($successMessage, ENT_QUOTES, 'UTF-8') ?></div>
+            <?php endif; ?>
+            <?php if ($errorMessage !== ''): ?>
+                <div class="rp-alert rp-alert-error"><?= htmlspecialchars($errorMessage, ENT_QUOTES, 'UTF-8') ?></div>
+            <?php endif; ?>
+
+            <form action="<?= $baseUrl ?>/index.php?action=login" method="post" class="rp-auth-form">
+                <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirectTarget, ENT_QUOTES, 'UTF-8') ?>">
+
+                <div class="rp-input-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" class="rp-auth-input" placeholder="nama@email.com" required>
+                </div>
+
+                <div class="rp-input-group">
+                    <label for="password">Password</label>
+                    <div class="rp-pass-wrap">
+                        <input type="password" id="password" name="password" class="rp-auth-input" placeholder="Masukkan password" required>
+                        <button type="button" class="rp-pass-toggle" onclick="rpTogglePassword('password', this)" aria-label="Tampilkan password">👁</button>
+                    </div>
+                </div>
+
+                <div class="rp-auth-links-row">
+                    <a href="<?= $baseUrl ?>/index.php?page=lupa-password">Lupa Password?</a>
+                </div>
+
+                <div class="rp-auth-dual-btn">
+                    <button type="submit" class="rp-btn-primary" style="border-radius:16px; height:52px;">Masuk</button>
+                    <a href="<?= $baseUrl ?>/index.php?page=register" class="rp-btn-outline" style="border-radius:16px; height:52px;">Buat Akun</a>
+                </div>
+            </form>
+        </section>
+    </main>
 
     <script src="<?= $baseUrl ?>/assets/js/main.js"></script>
-    <script src="<?= $baseUrl ?>/assets/js/login.js"></script>
 </body>
 
 </html>

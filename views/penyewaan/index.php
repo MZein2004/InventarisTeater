@@ -2,7 +2,7 @@
 $isAdmin      = ($_SESSION['role'] ?? 'admin') === 'admin';
 $pageTitle    = $isAdmin ? 'Data Peminjaman' : 'Peminjaman Saya';
 $pageSubtitle = $isAdmin ? 'Verifikasi permohonan, bukti pembayaran transfer, dan penyerahan barang.' : 'Daftar pengajuan, rincian tagihan, dan unggah bukti transfer Anda.';
-$activeMenu   = $isAdmin ? 'peminjaman' : 'peminjaman-saya';
+$activeMenu   = $isAdmin ? 'penyewaan' : 'penyewaan-saya';
 $activeStatus = $activeStatus ?? '';
 $loans        = $loans ?? [];
 
@@ -50,7 +50,7 @@ require __DIR__ . '/../layouts/header.php';
                     <?php $no = 1;
                     foreach ($loans as $row): ?>
                         <?php
-                        $status      = $row['status_peminjaman'] ?? '';
+                        $status      = $row['status_penyewaan'] ?? '';
                         $statusBayar = $row['status_pembayaran'] ?? 'Belum dibayar';
                         $bukti       = $row['bukti_pembayaran'] ?? '';
                         ?>
@@ -81,41 +81,41 @@ require __DIR__ . '/../layouts/header.php';
                                 <div class="action-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
                                     <?php if ($isAdmin): ?>
                                         <?php if ($status === 'Menunggu'): ?>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=peminjaman-verifikasi" style="display:inline;">
-                                                <input type="hidden" name="id_peminjaman" value="<?= htmlspecialchars($row['id_peminjaman'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi" style="display:inline;">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($row['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="aksi" value="Disetujui">
                                                 <button type="submit" class="btn-icon btn-icon-primary">Setujui</button>
                                             </form>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=peminjaman-verifikasi" style="display:inline;">
-                                                <input type="hidden" name="id_peminjaman" value="<?= htmlspecialchars($row['id_peminjaman'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi" style="display:inline;">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($row['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="aksi" value="Ditolak">
                                                 <button type="submit" class="btn-icon btn-icon-danger" onclick="return confirm('Tolak permohonan ini?')">Tolak</button>
                                             </form>
                                         <?php endif; ?>
 
                                         <?php if ($statusBayar === 'Menunggu Verifikasi'): ?>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=peminjaman-verifikasi-bayar" style="display:inline;">
-                                                <input type="hidden" name="id_peminjaman" value="<?= htmlspecialchars($row['id_peminjaman'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar" style="display:inline;">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($row['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="aksi" value="Lunas">
                                                 <button type="submit" class="btn-icon btn-icon-primary">Konfirmasi Lunas</button>
                                             </form>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=peminjaman-verifikasi-bayar" style="display:inline;">
-                                                <input type="hidden" name="id_peminjaman" value="<?= htmlspecialchars($row['id_peminjaman'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar" style="display:inline;">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($row['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="aksi" value="Tolak">
                                                 <button type="submit" class="btn-icon btn-icon-danger">Tolak Bukti</button>
                                             </form>
                                         <?php endif; ?>
 
                                         <?php if ($status === 'Disetujui'): ?>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=peminjaman-serahkan" style="display:inline;">
-                                                <input type="hidden" name="id_peminjaman" value="<?= htmlspecialchars($row['id_peminjaman'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-serahkan" style="display:inline;">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($row['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
                                                 <button type="submit" class="btn-icon btn-icon-primary">Serahkan Barang</button>
                                             </form>
                                         <?php endif; ?>
                                     <?php else: ?>
                                         <?php if ($status === 'Disetujui' && $statusBayar === 'Belum dibayar'): ?>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=peminjaman-bukti" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 0.3rem;">
-                                                <input type="hidden" name="id_peminjaman" value="<?= htmlspecialchars($row['id_peminjaman'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-bukti" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 0.3rem;">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($row['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
                                                 <select name="metode_pembayaran" class="form-control" style="font-size: 0.85rem;">
                                                     <option value="Transfer Bank BCA" <?= ($row['metode_pembayaran'] ?? '') === 'Transfer Bank BCA' ? 'selected' : '' ?>>Transfer BCA</option>
                                                     <option value="Transfer Bank BRI" <?= ($row['metode_pembayaran'] ?? '') === 'Transfer Bank BRI' ? 'selected' : '' ?>>Transfer BRI</option>

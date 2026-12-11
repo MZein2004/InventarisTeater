@@ -36,51 +36,39 @@ class Denda
         return $ok;
     }
 
-    public function uploadBuktiDenda(string $idDenda, ?array $file): bool
+    /**
+     * Pembayaran denda otomatis oleh peminjam tanpa unggah bukti fisik.
+     * Status langsung berubah menjadi 'Menunggu verifikasi' untuk diputuskan Admin.
+     */
+    public function bayarDendaOtomatis(string $idDenda, ?string $idPengguna = null): bool
     {
-        if ($idDenda === '' || !$file || empty($file['name']) || ($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
+        if ($idDenda === '') {
             return false;
         }
 
-        if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
+        $whereSql = "id_denda = :id AND status_pembayaran = 'Belum dibayar'";
+        $params   = [':id' => $idDenda];
+
+        if ($idPengguna !== null && $idPengguna !== '') {
+            $whereSql      .= ' AND alasan LIKE :uid';
+            $params[':uid'] = '%' . $idPengguna . '%';
+        }
+
+        $cek = Database::fetchOne("SELECT id_denda FROM denda WHERE {$whereSql} LIMIT 1", $params);
+        if (!$cek) {
             return false;
         }
 
-        $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
-        $allowedMimes = [
-            'jpg'  => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'png'  => 'image/png',
-            'webp' => 'image/webp',
-            'pdf'  => 'application/pdf',
-        ];
-        if (!isset($allowedMimes[$ext])) {
-            return false;
-        }
-
-        if (function_exists('finfo_open')) {
-            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-            $mime  = $finfo ? (string)finfo_file($finfo, (string)$file['tmp_name']) : '';
-            if ($finfo) {
-                finfo_close($finfo);
-            }
-            if (!in_array($mime, $allowedMimes, true)) {
-                return false;
-            }
-        }
-
-        $dir = __DIR__ . '/../../assets/uploads/bukti/';
-        if (!is_dir($dir)) {
-            mkdir($dir, 0755, true);
-        }
-        $namaFile = uniqid('fine_', true) . '.' . $ext;
-        if (!move_uploaded_file((string)$file['tmp_name'], $dir . $namaFile)) {
-            return false;
-        }
+        $kodeRef = 'FINE-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
 
         $ok = Database::exec(
-            "UPDATE denda SET bukti_pembayaran = :bukti, status_pembayaran = 'Menunggu verifikasi' WHERE id_denda = :id",
-            [':bukti' => $namaFile, ':id' => $idDenda]
+            "UPDATE denda
+             SET bukti_pembayaran = :ref, status_pembayaran = 'Menunggu verifikasi'
+             WHERE id_denda = :id",
+            [
+                ':ref' => $kodeRef,
+                ':id'  => $idDenda,
+            ]
         );
         if ($ok) {
             AlgoritmaDAA::clearMemo();

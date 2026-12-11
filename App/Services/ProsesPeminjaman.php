@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Entities\BarangInventaris;
-use App\Entities\TransaksiPeminjaman;
+use App\Entities\TransaksiPenyewaan;
 
 class ProsesPeminjaman
 {
     private BarangInventaris $barang;
-    private TransaksiPeminjaman $transaksi;
+    private TransaksiPenyewaan $transaksi;
 
     public function __construct()
     {
         $this->barang    = new BarangInventaris();
-        $this->transaksi = new TransaksiPeminjaman();
+        $this->transaksi = new TransaksiPenyewaan();
     }
 
     public function prosesPengajuan(string $idPengguna, array $input): array
@@ -41,7 +41,7 @@ class ProsesPeminjaman
             return ['success' => false, 'message' => 'Tanggal kembali tidak boleh mendahului tanggal pinjam.'];
         }
         if (empty($keranjang)) {
-            return ['success' => false, 'message' => 'Keranjang peminjaman masih kosong.'];
+            return ['success' => false, 'message' => 'Keranjang penyewaan masih kosong.'];
         }
 
         $itemsValid = [];
@@ -49,7 +49,7 @@ class ProsesPeminjaman
             $idBarang = trim((string)$idBarang);
             $jumlah   = (int)$jumlah;
             if ($idBarang === '' || $jumlah < 1) {
-                return ['success' => false, 'message' => 'Jumlah peminjaman tidak valid.'];
+                return ['success' => false, 'message' => 'Jumlah penyewaan tidak valid.'];
             }
 
             $entitas = $this->barang->findById($idBarang);
@@ -66,7 +66,7 @@ class ProsesPeminjaman
 
         $ok = $this->transaksi->buatTransaksiKeranjang($idPengguna, $itemsValid, $tglPinjam, $tglKembali);
         return $ok
-            ? ['success' => true, 'message' => 'Permohonan peminjaman berhasil diajukan.']
-            : ['success' => false, 'message' => 'Gagal menyimpan permohonan peminjaman.'];
+            ? ['success' => true, 'message' => 'Permohonan penyewaan berhasil diajukan.']
+            : ['success' => false, 'message' => 'Gagal menyimpan permohonan penyewaan.'];
     }
 }
