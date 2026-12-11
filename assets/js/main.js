@@ -11,14 +11,14 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    const formPeminjaman = document.querySelector("#formPeminjaman");
-    if (formPeminjaman) {
-        formPeminjaman.addEventListener("submit", (event) => {
-            const tglPinjam = document.querySelector("#tgl_rencana_pinjam").value;
+    const formpenyewaan = document.querySelector("#formpenyewaan");
+    if (formpenyewaan) {
+        formpenyewaan.addEventListener("submit", (event) => {
+            const tglSewa = document.querySelector("#tgl_rencana_sewa").value;
             const tglKembali = document.querySelector("#tgl_rencana_kembali").value;
-            if (tglPinjam && tglKembali && tglKembali < tglPinjam) {
+            if (tglSewa && tglKembali && tglKembali < tglSewa) {
                 event.preventDefault();
-                alert("Tanggal kembali tidak boleh lebih awal dari tanggal pinjam.");
+                alert("Tanggal kembali tidak boleh lebih awal dari tanggal sewa.");
             }
         });
     }

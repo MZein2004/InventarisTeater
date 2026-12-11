@@ -1,5 +1,5 @@
 <?php
-$pageTitle  = 'Ajukan Peminjaman';
+$pageTitle  = 'Ajukan penyewaan';
 $activeMenu = 'katalog';
 $barang     = $barang ?? [
     'id_barang' => 'BRG00001',
@@ -25,18 +25,18 @@ require __DIR__ . '/../layouts/header.php';
             <p class="summary-meta">Stok tersedia: <?= (int)$barang['jumlah_tersedia'] ?></p>
         </aside>
 
-        <form action="<?= $baseUrl ?>/index.php?action=penyewaan-store" method="post" class="card form-card" id="formPeminjaman">
+        <form action="<?= $baseUrl ?>/index.php?action=penyewaan-store" method="post" class="card form-card" id="formpenyewaan">
             <input type="hidden" name="id_barang" value="<?= htmlspecialchars($barang['id_barang'], ENT_QUOTES, 'UTF-8') ?>">
 
             <div class="form-row">
-                <label for="jml_dipinjam" class="form-label">Jumlah yang dipinjam</label>
-                <input type="number" id="jml_dipinjam" name="jml_dipinjam" class="form-control"
+                <label for="jml_disewa" class="form-label">Jumlah yang disewa</label>
+                <input type="number" id="jml_disewa" name="jml_disewa" class="form-control"
                     min="1" max="<?= (int)$barang['jumlah_tersedia'] ?>" value="1" required>
             </div>
 
             <div class="form-row">
-                <label for="tgl_rencana_pinjam" class="form-label">Tanggal Pinjam</label>
-                <input type="date" id="tgl_rencana_pinjam" name="tgl_rencana_pinjam" class="form-control" required>
+                <label for="tgl_rencana_sewa" class="form-label">Tanggal Sewa</label>
+                <input type="date" id="tgl_rencana_sewa" name="tgl_rencana_sewa" class="form-control" required>
             </div>
 
             <div class="form-row">
@@ -51,7 +51,7 @@ require __DIR__ . '/../layouts/header.php';
 
             <div class="form-actions">
                 <a href="<?= $baseUrl ?>/index.php?page=katalog" class="btn btn-secondary">Batal</a>
-                <button type="submit" class="btn btn-primary">Ajukan Peminjaman</button>
+                <button type="submit" class="btn btn-primary">Ajukan penyewaan</button>
             </div>
         </form>
     </div>

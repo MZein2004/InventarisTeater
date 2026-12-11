@@ -11,7 +11,7 @@ require __DIR__ . '/../layouts/header.php';
     <div class="toolbar-between">
         <nav class="underline-tabs" aria-label="Jenis Laporan">
             <a href="<?= $baseUrl ?>/index.php?page=laporan&tab=inventaris" class="underline-tab is-active">Inventaris</a>
-            <a href="<?= $baseUrl ?>/index.php?page=laporan&tab=penyewaan" class="underline-tab">Peminjaman</a>
+            <a href="<?= $baseUrl ?>/index.php?page=laporan&tab=penyewaan" class="underline-tab">penyewaan</a>
         </nav>
 
         <button type="button" class="btn btn-primary" onclick="window.print()">Unduh Laporan</button>
@@ -38,7 +38,7 @@ require __DIR__ . '/../layouts/header.php';
                         <th>No</th>
                         <th>Nama Barang</th>
                         <th>Kategori</th>
-                        <th>Total Peminjaman</th>
+                        <th>Total penyewaan</th>
                         <th>Status</th>
                     </tr>
                 </thead>

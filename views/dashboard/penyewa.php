@@ -14,12 +14,12 @@ require __DIR__ . '/../layouts/header.php';
     </div>
 </section>
 
-<section class="stats-grid stats-grid-3" aria-label="Statistik Peminjaman Saya">
+<section class="stats-grid stats-grid-3" aria-label="Statistik penyewaan Saya">
     <article class="stat-card">
         <div class="stat-icon stat-icon-green" aria-hidden="true">&#128230;</div>
         <div class="stat-info">
             <span class="stat-value"><?= (int)$userStats['aktif'] ?></span>
-            <span class="stat-label">Peminjaman Aktif</span>
+            <span class="stat-label">penyewaan Aktif</span>
         </div>
     </article>
 
@@ -35,7 +35,7 @@ require __DIR__ . '/../layouts/header.php';
         <div class="stat-icon stat-icon-purple" aria-hidden="true">&#128337;</div>
         <div class="stat-info">
             <span class="stat-value"><?= (int)$userStats['riwayat'] ?></span>
-            <span class="stat-label">Riwayat Peminjaman</span>
+            <span class="stat-label">Riwayat penyewaan</span>
         </div>
     </article>
 </section>

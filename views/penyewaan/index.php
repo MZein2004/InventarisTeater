@@ -1,6 +1,6 @@
 <?php
 $isAdmin      = ($_SESSION['role'] ?? 'admin') === 'admin';
-$pageTitle    = $isAdmin ? 'Data Peminjaman' : 'Peminjaman Saya';
+$pageTitle    = $isAdmin ? 'Data penyewaan' : 'penyewaan Saya';
 $pageSubtitle = $isAdmin ? 'Verifikasi permohonan, bukti pembayaran transfer, dan penyerahan barang.' : 'Daftar pengajuan, rincian tagihan, dan unggah bukti transfer Anda.';
 $activeMenu   = $isAdmin ? 'penyewaan' : 'penyewaan-saya';
 $activeStatus = $activeStatus ?? '';
@@ -21,10 +21,10 @@ require __DIR__ . '/../layouts/header.php';
         </div>
     <?php endif; ?>
 
-    <nav class="status-tabs" aria-label="Filter Status Peminjaman">
+    <nav class="status-tabs" aria-label="Filter Status penyewaan">
         <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>&status=Menunggu" class="tab-pill <?= $activeStatus === 'Menunggu' ? 'is-active' : '' ?>">Menunggu</a>
         <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>&status=Disetujui" class="tab-pill <?= $activeStatus === 'Disetujui' ? 'is-active' : '' ?>">Disetujui</a>
-        <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>&status=Dipinjam" class="tab-pill <?= $activeStatus === 'Dipinjam' ? 'is-active' : '' ?>">Dipinjam</a>
+        <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>&status=Disewa" class="tab-pill <?= $activeStatus === 'Disewa' ? 'is-active' : '' ?>">Disewa</a>
         <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>&status=Selesai" class="tab-pill <?= $activeStatus === 'Selesai' ? 'is-active' : '' ?>">Selesai</a>
         <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>&status=Ditolak" class="tab-pill <?= $activeStatus === 'Ditolak' ? 'is-active' : '' ?>">Ditolak</a>
         <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>" class="tab-pill <?= $activeStatus === '' ? 'is-active' : '' ?>">Semua</a>
@@ -37,12 +37,12 @@ require __DIR__ . '/../layouts/header.php';
                     <tr>
                         <th>No</th>
                         <?php if ($isAdmin): ?>
-                            <th>Nama Peminjam</th>
+                            <th>Nama Penyewa</th>
                         <?php endif; ?>
                         <th>Rincian Barang & Subtotal</th>
                         <th>Jadwal Sewa</th>
                         <th>Total & Pembayaran</th>
-                        <th>Status Pinjam</th>
+                        <th>Status Sewa</th>
                         <th>Aksi</th>
                     </tr>
                 </thead>
@@ -61,7 +61,7 @@ require __DIR__ . '/../layouts/header.php';
                             <?php endif; ?>
                             <td><?= nl2br(htmlspecialchars($row['nama_barang'], ENT_QUOTES, 'UTF-8')) ?></td>
                             <td>
-                                <?= htmlspecialchars($row['tgl_rencana_pinjam'], ENT_QUOTES, 'UTF-8') ?><br>
+                                <?= htmlspecialchars($row['tgl_rencana_sewa'], ENT_QUOTES, 'UTF-8') ?><br>
                                 s.d. <?= htmlspecialchars($row['tgl_rencana_kembali'], ENT_QUOTES, 'UTF-8') ?>
                             </td>
                             <td>

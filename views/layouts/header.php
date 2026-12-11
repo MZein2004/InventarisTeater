@@ -43,11 +43,21 @@ if (!empty($_SESSION['keranjang']) && is_array($_SESSION['keranjang'])) {
 
             <nav aria-label="Navigasi Utama">
                 <ul class="rp-nav-links" id="rpMenuUtama">
-                    <li><a href="<?= $baseUrl ?>/index.php?page=home" class="<?= $activeMenu === 'home' ? 'active' : '' ?>">Beranda</a></li>
-                    <li><a href="<?= $baseUrl ?>/index.php?page=katalog" class="<?= $activeMenu === 'katalog' ? 'active' : '' ?>">Katalog</a></li>
-                    <li><a href="<?= $baseUrl ?>/index.php?page=home#tentang">Tentang</a></li>
-                    <li><a href="<?= $baseUrl ?>/index.php?page=home#cara-kerja">Cara Sewa</a></li>
-                    <li><a href="#rpFooter">Kontak</a></li>
+                    <?php if ($userRole === 'admin'): ?>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=dashboard" class="<?= $activeMenu === 'dashboard' ? 'active' : '' ?>">Dashboard</a></li>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=inventaris" class="<?= $activeMenu === 'inventaris' ? 'active' : '' ?>">Inventaris</a></li>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=peminjaman" class="<?= $activeMenu === 'peminjaman' ? 'active' : '' ?>">Peminjaman</a></li>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=pengembalian" class="<?= $activeMenu === 'pengembalian' ? 'active' : '' ?>">Pengembalian</a></li>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=denda" class="<?= $activeMenu === 'denda' ? 'active' : '' ?>">Denda</a></li>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=laporan" class="<?= $activeMenu === 'laporan' ? 'active' : '' ?>">Laporan</a></li>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=pengguna" class="<?= $activeMenu === 'pengguna' ? 'active' : '' ?>">Pengguna</a></li>
+                    <?php else: ?>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=home" class="<?= $activeMenu === 'home' ? 'active' : '' ?>">Beranda</a></li>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=katalog" class="<?= $activeMenu === 'katalog' ? 'active' : '' ?>">Katalog</a></li>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=home#tentang">Tentang</a></li>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=home#cara-kerja">Cara Sewa</a></li>
+                        <li><a href="#rpFooter">Kontak</a></li>
+                    <?php endif; ?>
                 </ul>
             </nav>
 

@@ -7,7 +7,7 @@ namespace App\Services;
 use App\Entities\BarangInventaris;
 use App\Entities\TransaksiPenyewaan;
 
-class ProsesPeminjaman
+class ProsesPenyewaan
 {
     private BarangInventaris $barang;
     private TransaksiPenyewaan $transaksi;
@@ -21,7 +21,7 @@ class ProsesPeminjaman
     public function prosesPengajuan(string $idPengguna, array $input): array
     {
         $idBarang = trim((string)($input['id_barang'] ?? ''));
-        $jumlah   = (int)($input['jml_dipinjam'] ?? 0);
+        $jumlah   = (int)($input['jml_disewa'] ?? 0);
         return $this->prosesPengajuanKeranjang($idPengguna, [$idBarang => $jumlah], $input);
     }
 
@@ -31,14 +31,15 @@ class ProsesPeminjaman
      */
     public function prosesPengajuanKeranjang(string $idPengguna, array $keranjang, array $input): array
     {
-        $tglPinjam  = trim((string)($input['tgl_rencana_pinjam'] ?? ''));
+        $tglSewa    = trim((string)($input['tgl_rencana_sewa'] ?? ''));
         $tglKembali = trim((string)($input['tgl_rencana_kembali'] ?? ''));
+        $metode     = trim((string)($input['metode_pembayaran'] ?? 'Transfer Bank'));
 
-        if ($tglPinjam === '' || $tglKembali === '') {
-            return ['success' => false, 'message' => 'Tanggal rencana pinjam dan kembali wajib diisi.'];
+        if ($tglSewa === '' || $tglKembali === '') {
+            return ['success' => false, 'message' => 'Tanggal mulai sewa dan tanggal kembali wajib diisi.'];
         }
-        if (strtotime($tglKembali) < strtotime($tglPinjam)) {
-            return ['success' => false, 'message' => 'Tanggal kembali tidak boleh mendahului tanggal pinjam.'];
+        if (strtotime($tglKembali) < strtotime($tglSewa)) {
+            return ['success' => false, 'message' => 'Tanggal kembali tidak boleh mendahului tanggal mulai sewa.'];
         }
         if (empty($keranjang)) {
             return ['success' => false, 'message' => 'Keranjang penyewaan masih kosong.'];
@@ -49,7 +50,7 @@ class ProsesPeminjaman
             $idBarang = trim((string)$idBarang);
             $jumlah   = (int)$jumlah;
             if ($idBarang === '' || $jumlah < 1) {
-                return ['success' => false, 'message' => 'Jumlah penyewaan tidak valid.'];
+                return ['success' => false, 'message' => 'Jumlah unit penyewaan tidak valid.'];
             }
 
             $entitas = $this->barang->findById($idBarang);
@@ -57,14 +58,14 @@ class ProsesPeminjaman
                 return ['success' => false, 'message' => "Barang {$idBarang} tidak ditemukan."];
             }
             if (!$entitas->cekKetersediaan($jumlah)) {
-                $row = $this->barang->findRowById($idBarang);
+                $row  = $this->barang->findRowById($idBarang);
                 $nama = $row['nama_barang'] ?? $idBarang;
                 return ['success' => false, 'message' => "Stok tersedia untuk {$nama} tidak mencukupi."];
             }
             $itemsValid[$idBarang] = $jumlah;
         }
 
-        $ok = $this->transaksi->buatTransaksiKeranjang($idPengguna, $itemsValid, $tglPinjam, $tglKembali);
+        $ok = $this->transaksi->buatTransaksiKeranjang($idPengguna, $itemsValid, $tglSewa, $tglKembali, $metode);
         return $ok
             ? ['success' => true, 'message' => 'Permohonan penyewaan berhasil diajukan.']
             : ['success' => false, 'message' => 'Gagal menyimpan permohonan penyewaan.'];

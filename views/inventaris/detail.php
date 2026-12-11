@@ -104,7 +104,7 @@ $daftarFoto = [$fotoUtama, $fotoUtama, $fotoUtama];
                     <div class="rp-action-row">
                         <div class="rp-qty-stepper">
                             <button type="button" onclick="ubahQty(-1)">&minus;</button>
-                            <input type="number" id="inputQtyDetail" name="jml_dipinjam" value="1" min="1" max="<?= $tersedia ?>" readonly>
+                            <input type="number" id="inputQtyDetail" name="jml_disewa" value="1" min="1" max="<?= $tersedia ?>" readonly>
                             <button type="button" onclick="ubahQty(1)">+</button>
                         </div>
 

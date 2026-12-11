@@ -29,7 +29,7 @@
                 <li><a href="<?= $baseUrl ?>/index.php?page=katalog&q=Kostum">Sewa Kostum Teater</a></li>
                 <li><a href="<?= $baseUrl ?>/index.php?page=katalog&q=Properti">Properti Panggung</a></li>
                 <li><a href="<?= $baseUrl ?>/index.php?page=katalog&q=Aksesori">Aksesori &amp; Perlengkapan</a></li>
-                <li><a href="<?= $baseUrl ?>/index.php?page=keranjang">Pengajuan Peminjaman</a></li>
+                <li><a href="<?= $baseUrl ?>/index.php?page=keranjang">Pengajuan penyewaan</a></li>
             </ul>
         </div>
 

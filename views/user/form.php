@@ -51,7 +51,7 @@ require __DIR__ . '/../layouts/header.php';
         <div class="form-row">
             <label for="role" class="form-label">Role</label>
             <select id="role" name="role" class="form-control" required>
-                <option value="peminjam" <?= ($user['role'] ?? '') === 'peminjam' ? 'selected' : '' ?>>Peminjam</option>
+                <option value="peminjam" <?= ($user['role'] ?? '') === 'peminjam' ? 'selected' : '' ?>>Penyewa</option>
                 <option value="admin" <?= ($user['role'] ?? '') === 'admin' ? 'selected' : '' ?>>Admin</option>
             </select>
         </div>

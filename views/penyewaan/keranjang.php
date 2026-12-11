@@ -206,8 +206,8 @@ require __DIR__ . '/../layouts/header.php';
 
                         <div class="rp-date-grid">
                             <div class="rp-input-group" style="margin-bottom:0;">
-                                <label for="tgl_rencana_pinjam">Tanggal Mulai Sewa *</label>
-                                <input type="date" id="tgl_rencana_pinjam" name="tgl_rencana_pinjam"
+                                <label for="tgl_rencana_sewa">Tanggal Mulai Sewa *</label>
+                                <input type="date" id="tgl_rencana_sewa" name="tgl_rencana_sewa"
                                     class="rp-input" value="<?= date('Y-m-d') ?>" required>
                             </div>
 

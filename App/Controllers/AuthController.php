@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use App\Entities\Peminjam;
+use App\Entities\Penyewa;
 use App\Entities\Pengguna;
 
 class AuthController extends BaseController
@@ -57,7 +57,7 @@ class AuthController extends BaseController
         $password = (string)($_POST['password'] ?? '');
         $redirect = trim((string)($_POST['redirect'] ?? ''));
 
-        $user = (new Peminjam())->login($email, $password);
+        $user = (new Penyewa())->login($email, $password);
         if (!$user) {
             $percobaan = (int)($_SESSION['login_attempts'] ?? 0) + 1;
             $_SESSION['login_attempts'] = $percobaan;
@@ -105,7 +105,7 @@ class AuthController extends BaseController
     public function register(): void
     {
         $this->requirePost();
-        $peminjam = new Peminjam();
+        $peminjam = new Penyewa();
 
         if ($err = $peminjam->validate($_POST, true)) {
             $this->redirect('page=register&error=' . urlencode(implode(' ', $err)));

@@ -3,7 +3,7 @@
         const stepCheckout = document.getElementById('stepCheckout');
         const teksTotalKeranjang = document.getElementById('teksTotalKeranjang');
         const teksTotalCheckout = document.getElementById('teksTotalCheckout');
-        const tglPinjam = document.getElementById('tgl_rencana_pinjam');
+        const tglSewa = document.getElementById('tgl_rencana_sewa');
         const tglKembali = document.getElementById('tgl_rencana_kembali');
 
         // Terapkan pilihan durasi dari halaman Detail Produk bila ada
@@ -36,8 +36,8 @@
         }
 
         function hitungCheckout() {
-            if (!tglPinjam || !tglKembali || !tglPinjam.value || !tglKembali.value) return;
-            const selisih = Math.round((new Date(tglKembali.value) - new Date(tglPinjam.value)) / 86400000);
+            if (!tglSewa || !tglKembali || !tglSewa.value || !tglKembali.value) return;
+            const selisih = Math.round((new Date(tglKembali.value) - new Date(tglSewa.value)) / 86400000);
             const hari = Math.max(1, isNaN(selisih) ? 1 : selisih);
 
             let total = 0;
@@ -65,8 +65,8 @@
                 if (val > maksHari) maksHari = val;
             });
 
-            if (tglPinjam && tglKembali && tglPinjam.value) {
-                const mulai = new Date(tglPinjam.value);
+            if (tglSewa && tglKembali && tglSewa.value) {
+                const mulai = new Date(tglSewa.value);
                 mulai.setDate(mulai.getDate() + maksHari);
                 tglKembali.value = mulai.toISOString().split('T')[0];
             }
@@ -93,7 +93,7 @@
             sel.addEventListener('change', hitungKeranjang);
         });
 
-        if (tglPinjam) tglPinjam.addEventListener('change', hitungCheckout);
+        if (tglSewa) tglSewa.addEventListener('change', hitungCheckout);
         if (tglKembali) tglKembali.addEventListener('change', hitungCheckout);
 
         hitungKeranjang();

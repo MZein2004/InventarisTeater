@@ -11,30 +11,41 @@ use Exception;
 
 class TransaksiPenyewaan
 {
-    public function buatTransaksi(string $idPengguna, string $idBarang, int $jumlah, string $tglPinjam, string $tglKembali, string $metodePembayaran = 'Transfer Bank'): bool
-    {
-        return $this->buatTransaksiKeranjang($idPengguna, [$idBarang => $jumlah], $tglPinjam, $tglKembali, $metodePembayaran);
+    public function buatTransaksi(
+        string $idPengguna,
+        string $idBarang,
+        int $jumlah,
+        string $tglSewa,
+        string $tglKembali,
+        string $metodePembayaran = 'Transfer Bank'
+    ): bool {
+        return $this->buatTransaksiKeranjang($idPengguna, [$idBarang => $jumlah], $tglSewa, $tglKembali, $metodePembayaran);
     }
 
     /**
      * Menghitung subtotal per item (harga_sewa * jumlah * lama_hari) dan total_biaya transaksi.
      * @param array<string, int> $itemsKeranjang
      */
-    public function buatTransaksiKeranjang(string $idPengguna, array $itemsKeranjang, string $tglPinjam, string $tglKembali, string $metodePembayaran = 'Transfer Bank'): bool
-    {
+    public function buatTransaksiKeranjang(
+        string $idPengguna,
+        array $itemsKeranjang,
+        string $tglSewa,
+        string $tglKembali,
+        string $metodePembayaran = 'Transfer Bank'
+    ): bool {
         if (empty($itemsKeranjang)) {
             return false;
         }
 
-        $dtPinjam  = new DateTime($tglPinjam);
+        $dtSewa    = new DateTime($tglSewa);
         $dtKembali = new DateTime($tglKembali);
-        $lamaHari  = max(1, (int)$dtPinjam->diff($dtKembali)->days);
+        $lamaHari  = max(1, (int)$dtSewa->diff($dtKembali)->days);
         $metode    = trim($metodePembayaran) !== '' ? trim($metodePembayaran) : 'Transfer Bank';
 
         $pdo = Database::getConnection();
         try {
             $pdo->beginTransaction();
-            $idTransaksi = Database::generateId('penyewaan', 'id_penyewaan', 'PJM');
+            $idTransaksi = Database::generateId('penyewaan', 'id_penyewaan', 'SWA');
             $inventaris  = new BarangInventaris();
             $detailList  = [];
             $totalBiaya  = 0.0;
@@ -56,13 +67,13 @@ class TransaksiPenyewaan
             }
 
             Database::exec(
-                "INSERT INTO penyewaan (id_penyewaan, id_pengguna, tgl_pengajuan, tgl_rencana_pinjam, tgl_rencana_kembali, status_penyewaan, total_biaya, status_pembayaran, metode_pembayaran, bukti_pembayaran)
-                 VALUES (:id, :uid, :ajukan, :pinjam, :kembali, 'Menunggu', :total, 'Belum dibayar', :metode, NULL)",
+                "INSERT INTO penyewaan (id_penyewaan, id_pengguna, tgl_pengajuan, tgl_rencana_sewa, tgl_rencana_kembali, status_penyewaan, total_biaya, status_pembayaran, metode_pembayaran, bukti_pembayaran)
+                 VALUES (:id, :uid, :ajukan, :sewa, :kembali, 'Menunggu', :total, 'Belum dibayar', :metode, NULL)",
                 [
                     ':id'      => $idTransaksi,
                     ':uid'     => $idPengguna,
                     ':ajukan'  => date('Y-m-d'),
-                    ':pinjam'  => $tglPinjam,
+                    ':sewa'    => $tglSewa,
                     ':kembali' => $tglKembali,
                     ':total'   => $totalBiaya,
                     ':metode'  => $metode,
@@ -78,14 +89,13 @@ class TransaksiPenyewaan
             AlgoritmaDAA::clearMemo();
             return true;
         } catch (Exception $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             return false;
         }
     }
 
-    /**
-     * Penyewa mengunggah bukti transfer bank/e-wallet -> status menjadi 'Menunggu Verifikasi'.
-     */
     public function uploadBuktiPembayaran(string $idTransaksi, string $idPengguna, string $metodePembayaran, ?array $file): bool
     {
         if (!$file || empty($file['name']) || ($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
@@ -131,7 +141,7 @@ class TransaksiPenyewaan
         if (!is_dir($dir)) {
             mkdir($dir, 0755, true);
         }
-        $namaFile = uniqid('fine_', true) . '.' . $ext;
+        $namaFile = uniqid('bukti_', true) . '.' . $ext;
         if (!move_uploaded_file((string)$file['tmp_name'], $dir . $namaFile)) {
             return false;
         }
@@ -153,9 +163,6 @@ class TransaksiPenyewaan
         return $ok;
     }
 
-    /**
-     * Admin memverifikasi bukti transfer ('Lunas' atau 'Tolak' -> kembali ke 'Belum dibayar').
-     */
     public function verifikasiPembayaran(string $idTransaksi, string $keputusan): bool
     {
         if ($keputusan === 'Lunas') {
@@ -180,7 +187,7 @@ class TransaksiPenyewaan
 
     public function updateStatus(string $idTransaksi, string $statusBaru): bool
     {
-        if (!in_array($statusBaru, ['Disetujui', 'Dipinjam', 'Ditolak', 'Selesai'], true)) {
+        if (!in_array($statusBaru, ['Disetujui', 'Disewa', 'Ditolak', 'Selesai'], true)) {
             return false;
         }
 
@@ -190,7 +197,7 @@ class TransaksiPenyewaan
 
             if ($statusBaru === 'Disetujui') {
                 $daftarItem = Database::fetchAll(
-                    "SELECT dp.id_barang, dp.jml_dipinjam, u.jumlah_tersedia
+                    "SELECT dp.id_barang, dp.jml_disewa, u.jumlah_tersedia
                      FROM detail_penyewaan dp
                      JOIN unit_barang u ON dp.id_barang = u.id_barang
                      WHERE dp.id_penyewaan = :id",
@@ -200,19 +207,19 @@ class TransaksiPenyewaan
                     throw new Exception('Detail barang penyewaan tidak ditemukan.');
                 }
                 foreach ($daftarItem as $dtl) {
-                    if ((int)$dtl['jumlah_tersedia'] < (int)$dtl['jml_dipinjam']) {
+                    if ((int)$dtl['jumlah_tersedia'] < (int)$dtl['jml_disewa']) {
                         throw new Exception('Stok salah satu barang tidak mencukupi.');
                     }
                 }
                 foreach ($daftarItem as $dtl) {
                     Database::exec(
                         "UPDATE unit_barang SET jumlah_tersedia = jumlah_tersedia - :jml WHERE id_barang = :bid",
-                        [':jml' => (int)$dtl['jml_dipinjam'], ':bid' => $dtl['id_barang']]
+                        [':jml' => (int)$dtl['jml_disewa'], ':bid' => $dtl['id_barang']]
                     );
                 }
             }
 
-            if ($statusBaru === 'Dipinjam') {
+            if ($statusBaru === 'Disewa') {
                 $cek = Database::fetchOne("SELECT status_penyewaan FROM penyewaan WHERE id_penyewaan = :id", [':id' => $idTransaksi]);
                 if (!$cek || $cek['status_penyewaan'] !== 'Disetujui') {
                     throw new Exception('Barang hanya dapat diserahkan jika permohonan berstatus Disetujui.');
@@ -228,7 +235,9 @@ class TransaksiPenyewaan
             AlgoritmaDAA::clearMemo();
             return true;
         } catch (Exception $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             return false;
         }
     }
@@ -245,66 +254,137 @@ class TransaksiPenyewaan
         $where  = ['1=1'];
         $params = [];
         if ($idPengguna !== null) {
-            $where[] = 'id_pengguna = :uid';
+            $where[]        = 'id_pengguna = :uid';
             $params[':uid'] = $idPengguna;
         }
         if ($status !== '') {
-            $where[] = 'status_penyewaan = :st';
+            $where[]       = 'status_penyewaan = :st';
             $params[':st'] = $status;
         }
 
-        $subPeminjaman = "SELECT * FROM penyewaan WHERE " . implode(' AND ', $where);
+        $subPenyewaan = "SELECT * FROM penyewaan WHERE " . implode(' AND ', $where);
 
         return Database::fetchAll(
-            "SELECT p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_pinjam, p.tgl_rencana_kembali,
+            "SELECT p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
                     p.status_penyewaan, p.total_biaya, p.status_pembayaran, p.metode_pembayaran, p.bukti_pembayaran,
-                    pg.nama AS nama_peminjam,
-                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_dipinjam, 'x - Rp ', FORMAT(dp.subtotal, 0), ')') SEPARATOR '\n'), '-') AS nama_barang,
-                    COALESCE(SUM(CAST(dp.jml_dipinjam AS UNSIGNED)), 0) AS jml_dipinjam
-             FROM ({$subPeminjaman}) p
+                    pg.nama AS nama_penyewa,
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x - Rp ', FORMAT(dp.subtotal, 0), ')') SEPARATOR '\n'), '-') AS nama_barang,
+                    COALESCE(SUM(CAST(dp.jml_disewa AS UNSIGNED)), 0) AS jml_disewa
+             FROM ({$subPenyewaan}) p
              JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
              LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
-             GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_pinjam, p.tgl_rencana_kembali,
+             GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
                       p.status_penyewaan, p.total_biaya, p.status_pembayaran, p.metode_pembayaran, p.bukti_pembayaran, pg.nama
              ORDER BY p.id_penyewaan DESC",
             $params
         );
     }
 
-    public function getTerbaru(int $limit = 5): array
+    public function getTerbaru(int $limit = 6): array
     {
+        $limit = max(1, min(20, $limit));
         return Database::fetchAll(
-            "SELECT p.id_penyewaan, p.tgl_rencana_pinjam, p.status_penyewaan, pg.nama AS nama_peminjam,
-                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_dipinjam, ')') SEPARATOR ', '), '-') AS nama_barang
+            "SELECT p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
+                    p.status_penyewaan, p.status_pembayaran, p.total_biaya,
+                    pg.nama AS nama_penyewa,
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x)') SEPARATOR ', '), '-') AS nama_barang
              FROM (SELECT * FROM penyewaan ORDER BY tgl_pengajuan DESC, id_penyewaan DESC LIMIT {$limit}) p
              JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
              LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
-             GROUP BY p.id_penyewaan, p.tgl_rencana_pinjam, p.status_penyewaan, pg.nama
+             GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
+                      p.status_penyewaan, p.status_pembayaran, p.total_biaya, pg.nama
              ORDER BY p.tgl_pengajuan DESC, p.id_penyewaan DESC"
         );
     }
 
-    public function getStatistikPeminjam(string $idPengguna): array
+    public function countMenunggu(): int
+    {
+        $row = Database::fetchOne("SELECT COUNT(*) AS c FROM penyewaan WHERE status_penyewaan = 'Menunggu'");
+        return (int)($row['c'] ?? 0);
+    }
+
+    /**
+     * Menghasilkan data tren penyewaan 6 bulan terakhir untuk grafik dashboard admin.
+     */
+    public function getTrenBulanan(int $jumlahBulan = 6): array
+    {
+        return AlgoritmaDAA::memoize("tren_bulanan_{$jumlahBulan}", function () use ($jumlahBulan) {
+            $namaBulan = [
+                '01' => 'Jan',
+                '02' => 'Feb',
+                '03' => 'Mar',
+                '04' => 'Apr',
+                '05' => 'Mei',
+                '06' => 'Jun',
+                '07' => 'Jul',
+                '08' => 'Agu',
+                '09' => 'Sep',
+                '10' => 'Okt',
+                '11' => 'Nov',
+                '12' => 'Des',
+            ];
+
+            $rows = Database::fetchAll(
+                "SELECT DATE_FORMAT(tgl_rencana_sewa, '%Y-%m') AS ym,
+                        COUNT(*) AS jumlah,
+                        COALESCE(SUM(total_biaya), 0) AS pendapatan
+                 FROM penyewaan
+                 WHERE status_penyewaan != 'Ditolak'
+                   AND tgl_rencana_sewa >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL :bln MONTH), '%Y-%m-01')
+                 GROUP BY ym
+                 ORDER BY ym ASC",
+                [':bln' => max(1, $jumlahBulan - 1)]
+            );
+
+            $map = [];
+            foreach ($rows as $r) {
+                $map[$r['ym']] = [
+                    'jumlah'     => (int)$r['jumlah'],
+                    'pendapatan' => (float)$r['pendapatan'],
+                ];
+            }
+
+            $hasil = [];
+            for ($i = $jumlahBulan - 1; $i >= 0; $i--) {
+                $ts    = strtotime("-{$i} months");
+                $ym    = date('Y-m', $ts);
+                $mm    = date('m', $ts);
+                $hasil[] = [
+                    'ym'         => $ym,
+                    'label'      => $namaBulan[$mm] ?? date('M', $ts),
+                    'jumlah'     => $map[$ym]['jumlah'] ?? 0,
+                    'pendapatan' => $map[$ym]['pendapatan'] ?? 0.0,
+                ];
+            }
+            return $hasil;
+        });
+    }
+
+    public function getStatistikPenyewa(string $idPengguna): array
     {
         $row = Database::fetchOne(
-            "SELECT SUM(status_penyewaan IN ('Disetujui', 'Dipinjam')) AS aktif,
+            "SELECT SUM(status_penyewaan IN ('Disetujui', 'Disewa')) AS aktif,
                     SUM(status_penyewaan = 'Menunggu') AS menunggu,
                     COUNT(*) AS riwayat
              FROM penyewaan WHERE id_pengguna = :id",
             [':id' => $idPengguna]
         );
-        return ['aktif' => (int)($row['aktif'] ?? 0), 'menunggu' => (int)($row['menunggu'] ?? 0), 'riwayat' => (int)($row['riwayat'] ?? 0)];
+        return [
+            'aktif'    => (int)($row['aktif'] ?? 0),
+            'menunggu' => (int)($row['menunggu'] ?? 0),
+            'riwayat'  => (int)($row['riwayat'] ?? 0),
+        ];
     }
 
-    public function getPeminjamanAktif(): array
+    public function getPenyewaanAktif(): array
     {
         return Database::fetchAll(
-            "SELECT p.id_penyewaan, p.tgl_rencana_kembali, p.status_penyewaan, pg.nama AS nama_peminjam,
-                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_dipinjam, ')') SEPARATOR ', '), '-') AS nama_barang,
-                    COALESCE(SUM(CAST(dp.jml_dipinjam AS UNSIGNED)), 0) AS jml_dipinjam
-             FROM (SELECT * FROM penyewaan WHERE status_penyewaan IN ('Disetujui', 'Dipinjam')) p
+            "SELECT p.id_penyewaan, p.tgl_rencana_kembali, p.status_penyewaan, pg.nama AS nama_penyewa,
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, ')') SEPARATOR ', '), '-') AS nama_barang,
+                    COALESCE(SUM(CAST(dp.jml_disewa AS UNSIGNED)), 0) AS jml_disewa
+             FROM (SELECT * FROM penyewaan WHERE status_penyewaan IN ('Disetujui', 'Disewa')) p
              JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
              LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
@@ -315,7 +395,7 @@ class TransaksiPenyewaan
 
     public function getLaporan(string $mulai = '', string $selesai = ''): array
     {
-        $filter = ($mulai !== '' && $selesai !== '') ? ' AND p.tgl_rencana_pinjam BETWEEN :mulai AND :selesai' : '';
+        $filter = ($mulai !== '' && $selesai !== '') ? ' AND p.tgl_rencana_sewa BETWEEN :mulai AND :selesai' : '';
         $params = ($filter !== '') ? [':mulai' => $mulai, ':selesai' => $selesai] : [];
 
         return Database::fetchAll(
@@ -335,6 +415,48 @@ class TransaksiPenyewaan
              GROUP BY b.id_barang, u.nama_barang, k.nama_kategori, u.jumlah_tersedia, b.jumlah_stok, b.kondisi
              ORDER BY total_penyewaan DESC",
             $params
+        );
+    }
+    public function getRingkasanOperasional(): array
+    {
+        return AlgoritmaDAA::memoize('ringkasan_operasional_admin', function () {
+            $row = Database::fetchOne(
+                "SELECT
+                    SUM(status_penyewaan = 'Menunggu') AS menunggu_persetujuan,
+                    SUM(status_pembayaran = 'Menunggu Verifikasi') AS menunggu_bayar,
+                    SUM(status_penyewaan IN ('Disetujui', 'Disewa')) AS transaksi_aktif,
+                    COALESCE(SUM(CASE WHEN status_pembayaran = 'Lunas' THEN total_biaya ELSE 0 END), 0) AS pendapatan_lunas
+                 FROM penyewaan"
+            );
+            return [
+                'menunggu_persetujuan' => (int)($row['menunggu_persetujuan'] ?? 0),
+                'menunggu_bayar'       => (int)($row['menunggu_bayar'] ?? 0),
+                'transaksi_aktif'      => (int)($row['transaksi_aktif'] ?? 0),
+                'pendapatan_lunas'     => (float)($row['pendapatan_lunas'] ?? 0),
+            ];
+        });
+    }
+
+    public function getPerluTindakan(int $limit = 6): array
+    {
+        $limit = max(1, min(20, $limit));
+        return Database::fetchAll(
+            "SELECT p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
+                    p.status_penyewaan, p.status_pembayaran, p.metode_pembayaran, p.bukti_pembayaran, p.total_biaya,
+                    pg.nama AS nama_penyewa,
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x)') SEPARATOR ', '), '-') AS nama_barang
+             FROM (
+                 SELECT * FROM penyewaan
+                 WHERE status_penyewaan = 'Menunggu' OR status_pembayaran = 'Menunggu Verifikasi'
+                 ORDER BY tgl_pengajuan ASC, id_penyewaan ASC
+                 LIMIT {$limit}
+             ) p
+             JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
+             LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
+             LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
+             GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
+                      p.status_penyewaan, p.status_pembayaran, p.metode_pembayaran, p.bukti_pembayaran, p.total_biaya, pg.nama
+             ORDER BY p.tgl_pengajuan ASC, p.id_penyewaan ASC"
         );
     }
 }

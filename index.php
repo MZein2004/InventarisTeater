@@ -83,10 +83,7 @@ try {
             'keranjang-checkout'    => (new PenyewaanController())->keranjangCheckout(),
             'cek-email-reset'       => (new AuthController())->cekEmailReset(),
             'reset-password'        => (new AuthController())->prosesResetPassword(),
-            'penyewaan-bukti'      => (new PenyewaanController())->uploadBukti(),
             'penyewaan-verifikasi-bayar' => (new PenyewaanController())->verifikasiBayar(),
-            'denda-bukti'           => (new PenyewaanController())->dendaUploadBukti(),
-            'upload-bukti'          => (new PenyewaanController())->uploadBukti(),
         };
         exit;
     }
@@ -102,27 +99,29 @@ try {
         'register'          => (new AuthController())->showRegister(),
         'dashboard'         => (new DashboardController())->index(),
         'inventaris'        => (new InventarisController())->index(),
-        'inventaris-detail' => (new InventarisController())->detail(),
+        'inventaris-detail',
+        'detail'            => (new InventarisController())->detail(),
         'inventaris-create' => (new InventarisController())->create(),
         'inventaris-edit'   => (new InventarisController())->edit(),
         'kategori'          => (new InventarisController())->kategori(),
         'katalog'           => (new InventarisController())->katalog(),
         'keranjang'         => (new PenyewaanController())->keranjang(),
-        ,
-        'penyewaan-saya'   => (new PenyewaanController())->index(),
-        'penyewaan-create' => (new PenyewaanController())->create(),
+        'penyewaan',
+        'penyewaan-saya'    => (new PenyewaanController())->index(),
+        'penyewaan-create'  => (new PenyewaanController())->create(),
         'pengembalian'      => (new PenyewaanController())->pengembalian(),
+        'denda'             => (new PenyewaanController())->denda(),
         'laporan'           => (new PenyewaanController())->laporan(),
         'pengguna'          => (new UserController())->index(),
         'user-create'       => (new UserController())->create(),
         'user-edit'         => (new UserController())->edit(),
         'profil'            => (new UserController())->profil(),
-        default             => (($_SESSION['role'] ?? '') === 'admin')
-            ? (new DashboardController())->index()
-            : (new InventarisController())->home(),
         'lupa-password'     => (new AuthController())->showLupaPassword(),
         'reset-password'    => (new AuthController())->showResetPassword(),
         'pembayaran'        => (new PenyewaanController())->showPembayaran(),
+        default             => (($_SESSION['role'] ?? '') === 'admin')
+            ? (new DashboardController())->index()
+            : (new InventarisController())->home(),
     };
 } catch (\Error $e) {
     if (str_contains($e->getMessage(), 'not found')) {

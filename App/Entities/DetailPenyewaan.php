@@ -13,13 +13,13 @@ class DetailPenyewaan
     public function simpanDetail(string $idTransaksi, string $idBarang, int $jumlah, float $subtotal = 0.0): bool
     {
         return Database::exec(
-            "INSERT INTO detail_penyewaan (id_detail, id_penyewaan, id_barang, jml_dipinjam, subtotal)
-             VALUES (:dtl, :pjm, :brg, :jml, :sub)",
+            "INSERT INTO detail_penyewaan (id_detail, id_penyewaan, id_barang, jml_disewa, subtotal)
+             VALUES (:dtl, :swa, :brg, :jml, :sub)",
             [
                 ':dtl' => Database::generateId('detail_penyewaan', 'id_detail', 'DTL'),
-                ':pjm' => $idTransaksi,
+                ':swa' => $idTransaksi,
                 ':brg' => $idBarang,
-                ':jml' => (string)$jumlah,
+                ':jml' => $jumlah,
                 ':sub' => $subtotal,
             ]
         );
@@ -27,7 +27,7 @@ class DetailPenyewaan
 
     public function catatKondisiPengembalian(array $data, string $idAdmin = ''): bool
     {
-        $idPjm   = trim($data['id_penyewaan'] ?? '');
+        $idSewa  = trim($data['id_penyewaan'] ?? '');
         $kondisi = trim($data['kondisi_barang'] ?? 'Baik');
         $catatan = trim($data['catatan_kondisi'] ?? '');
         $tglKmb  = trim($data['tgl_kembali'] ?? date('Y-m-d'));
@@ -38,37 +38,36 @@ class DetailPenyewaan
         try {
             $pdo->beginTransaction();
 
-            $pjm = Database::fetchOne(
-                "SELECT p.id_pengguna, p.tgl_rencana_kembali, pg.nama AS nama_peminjam
+            $sewa = Database::fetchOne(
+                "SELECT p.id_pengguna, p.tgl_rencana_kembali, pg.nama AS nama_penyewa
                  FROM penyewaan p
                  JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
-                 WHERE p.id_penyewaan = :id AND p.status_penyewaan IN ('Disetujui', 'Dipinjam')",
-                [':id' => $idPjm]
+                 WHERE p.id_penyewaan = :id AND p.status_penyewaan IN ('Disetujui', 'Disewa')",
+                [':id' => $idSewa]
             );
             $items = Database::fetchAll(
-                "SELECT id_barang, jml_dipinjam FROM detail_penyewaan WHERE id_penyewaan = :id",
-                [':id' => $idPjm]
+                "SELECT id_barang, jml_disewa FROM detail_penyewaan WHERE id_penyewaan = :id",
+                [':id' => $idSewa]
             );
-            if (!$pjm || empty($items)) {
-                throw new Exception('Peminjaman aktif tidak ditemukan.');
+            if (!$sewa || empty($items)) {
+                throw new Exception('Penyewaan aktif tidak ditemukan.');
             }
 
             $auditAdmin = $idAdmin !== '' ? " (Petugas: {$idAdmin})" : '';
             Database::exec(
                 "INSERT INTO pengembalian (id_pengembalian, id_penyewaan, id_pengguna, tgl_pengembalian_aktual, catatan_kondisi)
-                 VALUES (:kid, :pid, :uid, :tgl, :cat)",
+                 VALUES (:kid, :sid, :uid, :tgl, :cat)",
                 [
                     ':kid' => Database::generateId('pengembalian', 'id_pengembalian', 'KMB'),
-                    ':pid' => $idPjm,
-                    ':uid' => $pjm['id_pengguna'],
+                    ':sid' => $idSewa,
+                    ':uid' => $sewa['id_pengguna'],
                     ':tgl' => date('Y-m-d H:i:s'),
                     ':cat' => "[{$kondisi}] {$catatan}{$auditAdmin}",
                 ]
             );
 
-            // Perbarui stok untuk seluruh item dalam transaksi ini
             foreach ($items as $item) {
-                $jml = (int)$item['jml_dipinjam'];
+                $jml = (int)$item['jml_disewa'];
                 $bid = $item['id_barang'];
 
                 if (strcasecmp($kondisi, 'Hilang') === 0) {
@@ -92,14 +91,14 @@ class DetailPenyewaan
                 }
             }
 
-            Database::exec("UPDATE penyewaan SET status_penyewaan = 'Selesai' WHERE id_penyewaan = :id", [':id' => $idPjm]);
+            Database::exec("UPDATE penyewaan SET status_penyewaan = 'Selesai' WHERE id_penyewaan = :id", [':id' => $idSewa]);
 
-            $telat = (new TransaksiPenyewaan())->hitungKeterlambatan($pjm['tgl_rencana_kembali'], $tglKmb);
+            $telat = (new TransaksiPenyewaan())->hitungKeterlambatan($sewa['tgl_rencana_kembali'], $tglKmb);
             $denda = new Denda();
             $total = $denda->hitungDenda($telat, 10000.0, $manual);
             if ($total > 0) {
                 $dasarKet = $alasan !== '' ? $alasan : ($telat > 0 ? "Terlambat {$telat} hari" : "Barang {$kondisi}");
-                $ket      = "{$dasarKet} [{$idPjm} | {$pjm['nama_peminjam']} - {$pjm['id_pengguna']}]";
+                $ket      = "{$dasarKet} [{$idSewa} | {$sewa['nama_penyewa']} - {$sewa['id_pengguna']}]";
                 $denda->simpanDenda($items[0]['id_barang'], $ket, $total);
             }
 
@@ -107,7 +106,9 @@ class DetailPenyewaan
             AlgoritmaDAA::clearMemo();
             return true;
         } catch (Exception $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             return false;
         }
     }

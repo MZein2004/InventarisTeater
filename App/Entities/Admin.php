@@ -15,7 +15,7 @@ class Admin extends Pengguna
         return $barang->simpanBaru($file);
     }
 
-    public function verifikasiPeminjaman(string $idTransaksi, string $keputusan): bool
+    public function verifikasipenyewaan(string $idTransaksi, string $keputusan): bool
     {
         return (new TransaksiPenyewaan())->updateStatus($idTransaksi, $keputusan);
     }
