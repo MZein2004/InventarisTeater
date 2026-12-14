@@ -230,6 +230,7 @@ class BarangInventaris
         }
     }
 
+    // Di App/Entities/BarangInventaris.php -> hapus()
     public function hapus(string $idBarang): void
     {
         $cek = Database::fetchOne(
@@ -243,9 +244,20 @@ class BarangInventaris
             );
         }
 
-        Database::exec('DELETE FROM barang_inventaris WHERE id_barang = :id', [':id' => $idBarang]);
+        $pdo = Database::getConnection();
+        try {
+            $pdo->beginTransaction();
+            Database::exec('DELETE FROM unit_barang WHERE id_barang = :id', [':id' => $idBarang]);
+            Database::exec('DELETE FROM barang_inventaris WHERE id_barang = :id', [':id' => $idBarang]);
+            $pdo->commit();
+            AlgoritmaDAA::clearMemo();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
-
     public function findRowById(string $idBarang): ?array
     {
         return AlgoritmaDAA::memoize("barang_{$idBarang}", function () use ($idBarang) {
@@ -355,14 +367,30 @@ class BarangInventaris
 
     /* ================= CRUD KATEGORI (FR-03) ================= */
 
+    private function hasKategoriStatusColumn(): bool
+    {
+        return AlgoritmaDAA::memoize('kategori_has_status_col', function (): bool {
+            $col = Database::fetchOne("SHOW COLUMNS FROM kategori LIKE 'status'");
+            return $col !== null;
+        });
+    }
+
     public function getAllKategori(): array
     {
         return AlgoritmaDAA::memoize('all_kategori', function () {
+            $hasStatus = $this->hasKategoriStatusColumn();
+            $statusSelect = $hasStatus ? "COALESCE(k.status, 'Aktif') AS status" : "'Aktif' AS status";
+            $groupBy = $hasStatus
+                ? "k.id_kategori, k.nama_kategori, k.deskripsi, k.status"
+                : "k.id_kategori, k.nama_kategori, k.deskripsi";
+
             return Database::fetchAll(
-                "SELECT k.id_kategori, k.nama_kategori, k.deskripsi, COUNT(b.id_barang) AS jumlah_barang
+                "SELECT k.id_kategori, k.nama_kategori, k.deskripsi, {$statusSelect},
+                        COUNT(DISTINCT b.id_barang) AS jumlah_barang,
+                        COALESCE(SUM(b.jumlah_stok), 0) AS total_unit
                  FROM kategori k
                  LEFT JOIN barang_inventaris b ON k.id_kategori = b.id_kategori
-                 GROUP BY k.id_kategori, k.nama_kategori, k.deskripsi
+                 GROUP BY {$groupBy}
                  ORDER BY k.id_kategori ASC"
             );
         });
@@ -389,41 +417,62 @@ class BarangInventaris
         return $ok;
     }
 
-    public function updateKategori(string $idKategori, string $namaKategori, string $deskripsi = ''): bool
+    public function updateKategori(string $idKategori, string $namaKategori, string $deskripsi = '', string $status = 'Aktif'): bool
     {
         $nama = trim($namaKategori);
         if ($idKategori === '' || $nama === '') {
             return false;
         }
 
-        $ok = Database::exec(
-            "UPDATE kategori SET nama_kategori = :nama, deskripsi = :desc WHERE id_kategori = :id",
-            [
-                ':nama' => $nama,
-                ':desc' => trim($deskripsi),
-                ':id'   => $idKategori,
-            ]
-        );
+        $statusValid = in_array($status, ['Aktif', 'Diarsipkan'], true) ? $status : 'Aktif';
+
+        if ($this->hasKategoriStatusColumn()) {
+            $ok = Database::exec(
+                "UPDATE kategori SET nama_kategori = :nama, deskripsi = :desc, status = :status WHERE id_kategori = :id",
+                [
+                    ':nama'   => $nama,
+                    ':desc'   => trim($deskripsi),
+                    ':status' => $statusValid,
+                    ':id'     => $idKategori,
+                ]
+            );
+        } else {
+            $ok = Database::exec(
+                "UPDATE kategori SET nama_kategori = :nama, deskripsi = :desc WHERE id_kategori = :id",
+                [
+                    ':nama' => $nama,
+                    ':desc' => trim($deskripsi),
+                    ':id'   => $idKategori,
+                ]
+            );
+        }
+
         if ($ok) {
             AlgoritmaDAA::clearMemo();
         }
         return $ok;
     }
 
-    public function hapusKategori(string $idKategori): void
+    public function hapusKategori(string $idKategori): bool
     {
+        if ($idKategori === '') {
+            return false;
+        }
+
         $cek = Database::fetchOne(
             'SELECT COUNT(*) AS total FROM barang_inventaris WHERE id_kategori = :id',
             [':id' => $idKategori]
         );
 
         if ((int)($cek['total'] ?? 0) > 0) {
-            throw new \RuntimeException(
-                'Kategori tidak dapat dihapus karena masih digunakan oleh data barang inventaris.'
-            );
+            return false;
         }
 
-        Database::exec('DELETE FROM kategori WHERE id_kategori = :id', [':id' => $idKategori]);
+        $ok = Database::exec('DELETE FROM kategori WHERE id_kategori = :id', [':id' => $idKategori]);
+        if ($ok) {
+            AlgoritmaDAA::clearMemo();
+        }
+        return $ok;
     }
 
     public function getStatistikDashboard(): array

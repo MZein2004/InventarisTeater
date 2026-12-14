@@ -39,10 +39,7 @@ ob_start(function (string $buffer): string {
     );
 });
 
-// ... lanjutkan dengan autoloader dan blok routing $page / $action Anda yang sudah ada ...
-
-
-require_once __DIR__ . '/app/autoload.php';
+require_once __DIR__ . '/App/autoload.php';
 
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
@@ -66,8 +63,9 @@ try {
             'kategori-store'        => (new InventarisController())->kategoriStore(),
             'kategori-update'       => (new InventarisController())->kategoriUpdate(),
             'kategori-delete'       => (new InventarisController())->kategoriDelete(),
-            'penyewaan-store'      => (new PenyewaanController())->store(),
-            'penyewaan-verifikasi' => (new PenyewaanController())->verifikasi(),
+            'penyewaan-store'       => (new PenyewaanController())->store(),
+            'penyewaan-admin-store' => (new PenyewaanController())->adminStore(),
+            'penyewaan-verifikasi'  => (new PenyewaanController())->verifikasi(),
             'penyewaan-serahkan'   => (new PenyewaanController())->serahkan(),
             'pengembalian-store'    => (new PenyewaanController())->pengembalianStore(),
             'user-store'            => (new UserController())->store(),

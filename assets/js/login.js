@@ -1,10 +1,9 @@
-
 (function () {
-    const alertDanger = document.querySelector('.alert-danger');
-    const btnSubmit   = document.querySelector('#formLogin button[type="submit"]');
-    if (!alertDanger) return;
+    const alertError = document.querySelector('.rp-alert.rp-alert-error');
+    const btnSubmit  = document.querySelector('.rp-auth-box form button[type="submit"]');
+    if (!alertError) return;
 
-    const match = alertDanger.textContent.match(/dalam\s+(\d+)\s+detik/i);
+    const match = alertError.textContent.match(/dalam\s+(\d+)\s+detik/i);
     if (!match) return;
 
     let sisa = parseInt(match[1], 10);
@@ -13,11 +12,11 @@
     const timer = setInterval(() => {
         sisa--;
         if (sisa > 0) {
-            alertDanger.textContent = `Terlalu banyak percobaan login gagal. Silakan coba lagi dalam ${sisa} detik.`;
+            alertError.textContent = `Terlalu banyak percobaan login gagal. Silakan coba lagi dalam ${sisa} detik.`;
         } else {
             clearInterval(timer);
-            alertDanger.className = 'alert alert-info';
-            alertDanger.textContent = 'Waktu tunggu selesai. Silakan coba login kembali.';
+            alertError.className = 'rp-alert rp-alert-success';
+            alertError.textContent = 'Waktu tunggu selesai. Silakan coba login kembali.';
             if (btnSubmit) btnSubmit.disabled = false;
         }
     }, 1000);

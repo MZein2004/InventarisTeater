@@ -1,3 +1,7 @@
+<footer class="rp-admin-bottom-bar">
+    <strong>RUANG PERAN / OPERASIONAL TEATER</strong>
+    <span>Sistem Inventaris Teater &bull; <?= date('d F Y') ?></span>
+</footer>
 </main>
 </div>
 </div>
@@ -18,6 +22,13 @@
         if (openBtn) openBtn.addEventListener('click', () => toggleSidebar(true));
         if (closeBtn) closeBtn.addEventListener('click', () => toggleSidebar(false));
         if (backdrop) backdrop.addEventListener('click', () => toggleSidebar(false));
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.rp-topbar-user-wrap')) {
+                const topMenu = document.getElementById('rpTopUserMenu');
+                if (topMenu) topMenu.classList.remove('is-open');
+            }
+        });
     })();
 </script>
 </body>

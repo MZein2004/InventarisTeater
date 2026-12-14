@@ -1,5 +1,5 @@
 <?php
-// app/Controllers/UserController.php
+
 declare(strict_types=1);
 
 namespace App\Controllers;
@@ -13,7 +13,9 @@ class UserController extends BaseController
     public function index(): void
     {
         AuthMiddleware::check(true);
-        $this->render('user/index', ['users' => (new Admin())->getAllPengguna()]);
+        $this->render('user/index', [
+            'users' => (new Admin())->getAllPengguna(),
+        ]);
     }
 
     public function create(): void
@@ -26,17 +28,33 @@ class UserController extends BaseController
     {
         AuthMiddleware::check(true);
         $this->requirePost();
+
         $admin = new Admin();
-        if ($err = $admin->validate($_POST, true)) exit(implode(' ', $err));
-        $admin->simpanPengguna($_POST);
-        $this->redirect('page=pengguna');
+        if ($err = $admin->validate($_POST, true)) {
+            $this->redirect('page=pengguna&error=' . urlencode(implode(' ', $err)));
+        }
+
+        $dup = $admin->isDuplicateEmailOrNoId(
+            (string)($_POST['email'] ?? ''),
+            (string)($_POST['no_id'] ?? '')
+        );
+        if ($dup !== null) {
+            $this->redirect('page=pengguna&error=' . urlencode($dup));
+        }
+
+        $ok = $admin->simpanPengguna($_POST);
+        $this->redirect($ok
+            ? 'page=pengguna&success=added'
+            : 'page=pengguna&error=' . urlencode('Gagal menambahkan akun pengguna baru.'));
     }
 
     public function edit(): void
     {
         AuthMiddleware::check(true);
         $user = (new Admin())->findById(trim($_GET['id'] ?? ''));
-        if (!$user) exit('Pengguna tidak ditemukan.');
+        if (!$user) {
+            $this->redirect('page=pengguna&error=' . urlencode('Pengguna tidak ditemukan.'));
+        }
         $this->render('user/form', ['user' => $user]);
     }
 
@@ -44,19 +62,50 @@ class UserController extends BaseController
     {
         AuthMiddleware::check(true);
         $this->requirePost();
+
         $admin = new Admin();
-        $id    = trim($_POST['id_pengguna'] ?? '');
-        if ($id === '' || $admin->validate($_POST, false)) exit('Data tidak valid.');
-        $admin->updatePengguna($id, $_POST);
-        $this->redirect('page=pengguna');
+        $id    = trim((string)($_POST['id_pengguna'] ?? ''));
+        if ($id === '') {
+            $this->redirect('page=pengguna&error=' . urlencode('ID pengguna tidak valid.'));
+        }
+
+        if ($err = $admin->validate($_POST, false)) {
+            $this->redirect('page=pengguna&error=' . urlencode(implode(' ', $err)));
+        }
+
+        $dup = $admin->isDuplicateEmailOrNoId(
+            (string)($_POST['email'] ?? ''),
+            (string)($_POST['no_id'] ?? ''),
+            $id
+        );
+        if ($dup !== null) {
+            $this->redirect('page=pengguna&error=' . urlencode($dup));
+        }
+
+        $ok = $admin->updatePengguna($id, $_POST);
+        $this->redirect($ok
+            ? 'page=pengguna&success=updated'
+            : 'page=pengguna&error=' . urlencode('Gagal memperbarui data pengguna.'));
     }
 
     public function delete(): void
     {
         AuthMiddleware::check(true);
-        $id = trim($_GET['id'] ?? '');
-        if ($id !== '' && $id !== ($_SESSION['id_pengguna'] ?? '')) (new Admin())->hapusPengguna($id);
-        $this->redirect('page=pengguna');
+        $id = trim((string)($_POST['id_pengguna'] ?? $_GET['id'] ?? ''));
+
+        if ($id === '') {
+            $this->redirect('page=pengguna&error=' . urlencode('ID pengguna tidak valid.'));
+        }
+        if ($id === (string)($_SESSION['id_pengguna'] ?? '')) {
+            $this->redirect('page=pengguna&error=' . urlencode('Akun yang sedang digunakan tidak dapat dihapus.'));
+        }
+
+        try {
+            (new Admin())->hapusPengguna($id);
+            $this->redirect('page=pengguna&success=deleted');
+        } catch (\Throwable $e) {
+            $this->redirect('page=pengguna&error=' . urlencode($e->getMessage()));
+        }
     }
 
     public function profil(): void
@@ -70,7 +119,9 @@ class UserController extends BaseController
         AuthMiddleware::check();
         $this->requirePost();
         $pengguna = new Pengguna();
-        if ($err = $pengguna->validate($_POST, false)) exit(implode(' ', $err));
+        if ($err = $pengguna->validate($_POST, false)) {
+            exit(implode(' ', $err));
+        }
         $pengguna->updateProfil((string)$_SESSION['id_pengguna'], $_POST);
         $_SESSION['nama'] = trim($_POST['nama']);
         $this->redirect('page=profil');

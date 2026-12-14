@@ -46,7 +46,7 @@ if (!empty($_SESSION['keranjang']) && is_array($_SESSION['keranjang'])) {
                     <?php if ($userRole === 'admin'): ?>
                         <li><a href="<?= $baseUrl ?>/index.php?page=dashboard" class="<?= $activeMenu === 'dashboard' ? 'active' : '' ?>">Dashboard</a></li>
                         <li><a href="<?= $baseUrl ?>/index.php?page=inventaris" class="<?= $activeMenu === 'inventaris' ? 'active' : '' ?>">Inventaris</a></li>
-                        <li><a href="<?= $baseUrl ?>/index.php?page=peminjaman" class="<?= $activeMenu === 'peminjaman' ? 'active' : '' ?>">Peminjaman</a></li>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=penyewaan" class="<?= $activeMenu === 'penyewaan' ? 'active' : '' ?>">Penyewaanan</a></li>
                         <li><a href="<?= $baseUrl ?>/index.php?page=pengembalian" class="<?= $activeMenu === 'pengembalian' ? 'active' : '' ?>">Pengembalian</a></li>
                         <li><a href="<?= $baseUrl ?>/index.php?page=denda" class="<?= $activeMenu === 'denda' ? 'active' : '' ?>">Denda</a></li>
                         <li><a href="<?= $baseUrl ?>/index.php?page=laporan" class="<?= $activeMenu === 'laporan' ? 'active' : '' ?>">Laporan</a></li>

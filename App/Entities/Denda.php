@@ -37,7 +37,7 @@ class Denda
     }
 
     /**
-     * Pembayaran denda otomatis oleh peminjam tanpa unggah bukti fisik.
+     * Pembayaran denda otomatis oleh penyewa tanpa unggah bukti fisik.
      * Status langsung berubah menjadi 'Menunggu verifikasi' untuk diputuskan Admin.
      */
     public function bayarDendaOtomatis(string $idDenda, ?string $idPengguna = null): bool
@@ -127,9 +127,9 @@ class Denda
         return AlgoritmaDAA::memoize('ringkasan_denda', function () {
             $row = Database::fetchOne(
                 "SELECT
-                    COALESCE(SUM(CASE WHEN status_pembayaran IN ('Belum dibayar', 'Menunggu verifikasi') THEN jml_biaya ELSE 0 END), 0) AS total_belum,
+                    COALESCE(SUM(CASE WHEN status_pembayaran IN ('Belum dibayar', 'Menunggu Verifikasi') THEN jml_biaya ELSE 0 END), 0) AS total_belum,
                     COALESCE(SUM(CASE WHEN status_pembayaran = 'Dibayar' THEN jml_biaya ELSE 0 END), 0) AS total_lunas,
-                    SUM(status_pembayaran IN ('Belum dibayar', 'Menunggu verifikasi')) AS kasus_aktif
+                    SUM(status_pembayaran IN ('Belum dibayar', 'Menunggu Verifikasi')) AS kasus_aktif
                  FROM denda"
             );
             return [

@@ -105,9 +105,9 @@ class AuthController extends BaseController
     public function register(): void
     {
         $this->requirePost();
-        $peminjam = new Penyewa();
+        $penyewa = new Penyewa();
 
-        if ($err = $peminjam->validate($_POST, true)) {
+        if ($err = $penyewa->validate($_POST, true)) {
             $this->redirect('page=register&error=' . urlencode(implode(' ', $err)));
         }
         if (($_POST['password'] ?? '') !== ($_POST['konfirmasi_password'] ?? '')) {
@@ -116,11 +116,11 @@ class AuthController extends BaseController
         if (trim((string)($_POST['no_id'] ?? '')) === '') {
             $this->redirect('page=register&error=' . urlencode('NIM / NIK / Nomor Identitas wajib diisi.'));
         }
-        if ($peminjam->findByEmail((string)$_POST['email'])) {
+        if ($penyewa->findByEmail((string)$_POST['email'])) {
             $this->redirect('page=register&error=' . urlencode('Email sudah terdaftar. Silakan gunakan email lain.'));
         }
 
-        $peminjam->registrasi($_POST);
+        $penyewa->registrasi($_POST);
         $this->redirect('page=login&registered=1');
     }
 

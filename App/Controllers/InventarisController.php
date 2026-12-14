@@ -127,10 +127,20 @@ class InventarisController extends BaseController
     public function delete(): void
     {
         AuthMiddleware::check(true);
-        if (($id = trim($_GET['id'] ?? '')) !== '') $this->inventaris->hapus($id);
-        $this->redirect('page=inventaris');
-    }
+        $this->requirePost();
 
+        $id = trim((string)($_POST['id_barang'] ?? $_GET['id'] ?? ''));
+        if ($id === '') {
+            $this->redirect('page=inventaris&error=' . urlencode('ID barang tidak valid.'));
+        }
+
+        try {
+            $this->inventaris->hapus($id);
+            $this->redirect('page=inventaris');
+        } catch (\Throwable $e) {
+            $this->redirect('page=inventaris&error=' . urlencode($e->getMessage()));
+        }
+    }
     public function selesaiPerbaikan(): void
     {
         AuthMiddleware::check(true);
@@ -172,7 +182,8 @@ class InventarisController extends BaseController
         $this->inventaris->updateKategori(
             trim($_POST['id_kategori'] ?? ''),
             (string)($_POST['nama_kategori'] ?? ''),
-            (string)($_POST['deskripsi'] ?? '')
+            (string)($_POST['deskripsi'] ?? ''),
+            (string)($_POST['status'] ?? 'Aktif')
         );
         $this->redirect('page=kategori');
     }
@@ -180,7 +191,9 @@ class InventarisController extends BaseController
     public function kategoriDelete(): void
     {
         AuthMiddleware::check(true);
-        $ok = $this->inventaris->hapusKategori(trim($_GET['id'] ?? ''));
+        $this->requirePost();
+        $id = trim($_POST['id_kategori'] ?? $_GET['id'] ?? '');
+        $ok = $this->inventaris->hapusKategori($id);
         $this->redirect($ok ? 'page=kategori' : 'page=kategori&error=1');
     }
 }

@@ -417,6 +417,259 @@ class TransaksiPenyewaan
             $params
         );
     }
+    /**
+     * Menghasilkan ringkasan kinerja penyewaan, tren 4 bulan terakhir, dan rekap per kategori per periode (YYYY-MM).
+     */
+    public function getLaporanBulanan(string $periodeYm = ''): array
+    {
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $periodeYm)) {
+            $periodeYm = date('Y-m');
+        }
+
+        $namaBulanLengkap = [
+            '01' => 'Januari',
+            '02' => 'Februari',
+            '03' => 'Maret',
+            '04' => 'April',
+            '05' => 'Mei',
+            '06' => 'Juni',
+            '07' => 'Juli',
+            '08' => 'Agustus',
+            '09' => 'September',
+            '10' => 'Oktober',
+            '11' => 'November',
+            '12' => 'Desember',
+        ];
+
+        $formatPeriodeLabel = static function (string $ym) use ($namaBulanLengkap): string {
+            [$tahun, $bulan] = explode('-', $ym);
+            return ($namaBulanLengkap[$bulan] ?? $bulan) . ' ' . $tahun;
+        };
+
+        // Daftar periode (6 bulan terakhir + seluruh bulan yang memiliki transaksi)
+        $periodeSet = [$periodeYm => true, date('Y-m') => true];
+        for ($i = 1; $i <= 5; $i++) {
+            $periodeSet[date('Y-m', strtotime("-{$i} months"))] = true;
+        }
+        $dbMonths = Database::fetchAll(
+            "SELECT DISTINCT DATE_FORMAT(COALESCE(tgl_rencana_sewa, tgl_pengajuan), '%Y-%m') AS ym
+             FROM penyewaan
+             WHERE COALESCE(tgl_rencana_sewa, tgl_pengajuan) IS NOT NULL"
+        );
+        foreach ($dbMonths as $m) {
+            if (!empty($m['ym'])) {
+                $periodeSet[(string)$m['ym']] = true;
+            }
+        }
+        $daftarPeriode = array_keys($periodeSet);
+        rsort($daftarPeriode);
+
+        // 1. Kartu: Penyewaan baru pada periode terpilih
+        $rowSewaBaru = Database::fetchOne(
+            "SELECT COUNT(*) AS total
+             FROM penyewaan
+             WHERE status_penyewaan != 'Ditolak'
+               AND DATE_FORMAT(COALESCE(tgl_rencana_sewa, tgl_pengajuan), '%Y-%m') = :ym",
+            [':ym' => $periodeYm]
+        );
+        $penyewaanBaru = (int)($rowSewaBaru['total'] ?? 0);
+
+        // 2. Kartu: Pengembalian selesai pada periode terpilih
+        $rowKmbSelesai = Database::fetchOne(
+            "SELECT COUNT(*) AS total
+             FROM penyewaan p
+             LEFT JOIN (
+                 SELECT id_penyewaan, MAX(tgl_pengembalian_aktual) AS tgl_kmb
+                 FROM pengembalian
+                 GROUP BY id_penyewaan
+             ) k ON p.id_penyewaan = k.id_penyewaan
+             WHERE p.status_penyewaan = 'Selesai'
+               AND DATE_FORMAT(COALESCE(k.tgl_kmb, p.tgl_rencana_kembali), '%Y-%m') = :ym",
+            [':ym' => $periodeYm]
+        );
+        $pengembalianSelesai = (int)($rowKmbSelesai['total'] ?? 0);
+
+        // 3. Kartu: Denda tertagih (Dibayar) pada periode terpilih
+        $rowDenda = Database::fetchOne(
+            "SELECT COALESCE(SUM(d.jml_biaya), 0) AS total
+             FROM denda d
+             LEFT JOIN penyewaan p ON d.alasan LIKE CONCAT('%[', p.id_penyewaan, '%')
+             LEFT JOIN (
+                 SELECT id_penyewaan, MAX(tgl_pengembalian_aktual) AS tgl_kmb
+                 FROM pengembalian
+                 GROUP BY id_penyewaan
+             ) k ON p.id_penyewaan = k.id_penyewaan
+             WHERE d.status_pembayaran = 'Dibayar'
+               AND (
+                   p.id_penyewaan IS NULL
+                   OR DATE_FORMAT(COALESCE(k.tgl_kmb, p.tgl_rencana_kembali, p.tgl_rencana_sewa), '%Y-%m') = :ym
+               )",
+            [':ym' => $periodeYm]
+        );
+        $dendaTertagih = (float)($rowDenda['total'] ?? 0);
+
+        // 4. Kartu: Tingkat ketersediaan unit inventaris saat ini
+        $rowUnit = Database::fetchOne(
+            "SELECT COALESCE(SUM(jumlah_stok), 0) AS total_unit,
+                    COALESCE(SUM(jumlah_tersedia), 0) AS unit_tersedia
+             FROM unit_barang"
+        );
+        $totalUnit         = (int)($rowUnit['total_unit'] ?? 0);
+        $unitTersedia      = (int)($rowUnit['unit_tersedia'] ?? 0);
+        $persenTersedia    = $totalUnit > 0 ? round(($unitTersedia / $totalUnit) * 100, 1) : 0.0;
+
+        // 5. Tren 4 bulan terakhir berakhir pada $periodeYm
+        $baseTs     = strtotime($periodeYm . '-01');
+        $targetYms  = [];
+        for ($i = 3; $i >= 0; $i--) {
+            $targetYms[] = date('Y-m', strtotime("-{$i} months", $baseTs));
+        }
+        $minYm = $targetYms[0];
+        $maxYm = $targetYms[3];
+
+        $trenSewaRows = Database::fetchAll(
+            "SELECT DATE_FORMAT(COALESCE(tgl_rencana_sewa, tgl_pengajuan), '%Y-%m') AS ym,
+                    COUNT(*) AS total
+             FROM penyewaan
+             WHERE status_penyewaan != 'Ditolak'
+               AND DATE_FORMAT(COALESCE(tgl_rencana_sewa, tgl_pengajuan), '%Y-%m') BETWEEN :minYm AND :maxYm
+             GROUP BY ym",
+            [':minYm' => $minYm, ':maxYm' => $maxYm]
+        );
+        $mapSewaTren = [];
+        foreach ($trenSewaRows as $r) {
+            $mapSewaTren[$r['ym']] = (int)$r['total'];
+        }
+
+        $trenKmbRows = Database::fetchAll(
+            "SELECT DATE_FORMAT(COALESCE(k.tgl_kmb, p.tgl_rencana_kembali), '%Y-%m') AS ym,
+                    COUNT(*) AS total
+             FROM penyewaan p
+             LEFT JOIN (
+                 SELECT id_penyewaan, MAX(tgl_pengembalian_aktual) AS tgl_kmb
+                 FROM pengembalian
+                 GROUP BY id_penyewaan
+             ) k ON p.id_penyewaan = k.id_penyewaan
+             WHERE p.status_penyewaan = 'Selesai'
+               AND DATE_FORMAT(COALESCE(k.tgl_kmb, p.tgl_rencana_kembali), '%Y-%m') BETWEEN :minYm AND :maxYm
+             GROUP BY ym",
+            [':minYm' => $minYm, ':maxYm' => $maxYm]
+        );
+        $mapKmbTren = [];
+        foreach ($trenKmbRows as $r) {
+            $mapKmbTren[$r['ym']] = (int)$r['total'];
+        }
+
+        $trenBulanan = [];
+        foreach ($targetYms as $ym) {
+            $mm = substr($ym, 5, 2);
+            $trenBulanan[] = [
+                'ym'           => $ym,
+                'bulan'        => $namaBulanLengkap[$mm] ?? $mm,
+                'penyewaan'    => $mapSewaTren[$ym] ?? 0,
+                'pengembalian' => $mapKmbTren[$ym] ?? 0,
+                'is_selected'  => ($ym === $periodeYm),
+            ];
+        }
+
+        // 6. Rekap per kategori pada periode terpilih
+        $kategoriRows = Database::fetchAll(
+            "SELECT id_kategori, nama_kategori FROM kategori ORDER BY id_kategori ASC"
+        );
+
+        $sewaKatRows = Database::fetchAll(
+            "SELECT b.id_kategori, COUNT(DISTINCT p.id_penyewaan) AS total
+             FROM penyewaan p
+             JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
+             JOIN barang_inventaris b ON dp.id_barang = b.id_barang
+             WHERE p.status_penyewaan != 'Ditolak'
+               AND DATE_FORMAT(COALESCE(p.tgl_rencana_sewa, p.tgl_pengajuan), '%Y-%m') = :ym
+             GROUP BY b.id_kategori",
+            [':ym' => $periodeYm]
+        );
+        $mapSewaKat = [];
+        foreach ($sewaKatRows as $r) {
+            $mapSewaKat[$r['id_kategori']] = (int)$r['total'];
+        }
+
+        $kmbKatRows = Database::fetchAll(
+            "SELECT b.id_kategori, COUNT(DISTINCT p.id_penyewaan) AS total
+             FROM penyewaan p
+             JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
+             JOIN barang_inventaris b ON dp.id_barang = b.id_barang
+             LEFT JOIN (
+                 SELECT id_penyewaan, MAX(tgl_pengembalian_aktual) AS tgl_kmb
+                 FROM pengembalian
+                 GROUP BY id_penyewaan
+             ) k ON p.id_penyewaan = k.id_penyewaan
+             WHERE p.status_penyewaan = 'Selesai'
+               AND DATE_FORMAT(COALESCE(k.tgl_kmb, p.tgl_rencana_kembali), '%Y-%m') = :ym
+             GROUP BY b.id_kategori",
+            [':ym' => $periodeYm]
+        );
+        $mapKmbKat = [];
+        foreach ($kmbKatRows as $r) {
+            $mapKmbKat[$r['id_kategori']] = (int)$r['total'];
+        }
+
+        $dendaKatRows = Database::fetchAll(
+            "SELECT b.id_kategori, COALESCE(SUM(d.jml_biaya), 0) AS total
+             FROM denda d
+             JOIN barang_inventaris b ON d.id_barang = b.id_barang
+             LEFT JOIN penyewaan p ON d.alasan LIKE CONCAT('%[', p.id_penyewaan, '%')
+             LEFT JOIN (
+                 SELECT id_penyewaan, MAX(tgl_pengembalian_aktual) AS tgl_kmb
+                 FROM pengembalian
+                 GROUP BY id_penyewaan
+             ) k ON p.id_penyewaan = k.id_penyewaan
+             WHERE d.status_pembayaran = 'Dibayar'
+               AND (
+                   p.id_penyewaan IS NULL
+                   OR DATE_FORMAT(COALESCE(k.tgl_kmb, p.tgl_rencana_kembali, p.tgl_rencana_sewa), '%Y-%m') = :ym
+               )
+             GROUP BY b.id_kategori",
+            [':ym' => $periodeYm]
+        );
+        $mapDendaKat = [];
+        foreach ($dendaKatRows as $r) {
+            $mapDendaKat[$r['id_kategori']] = (float)$r['total'];
+        }
+
+        $rekapKategori = [];
+        foreach ($kategoriRows as $kat) {
+            $kid      = (string)$kat['id_kategori'];
+            $jmlSewa  = $mapSewaKat[$kid] ?? 0;
+            $jmlKmb   = $mapKmbKat[$kid] ?? 0;
+            $jmlDenda = $mapDendaKat[$kid] ?? 0.0;
+            $adaData  = ($jmlSewa > 0 || $jmlKmb > 0 || $jmlDenda > 0);
+
+            $rekapKategori[] = [
+                'id_kategori'    => $kid,
+                'nama_kategori'  => (string)$kat['nama_kategori'],
+                'penyewaan_baru' => $jmlSewa,
+                'pengembalian'   => $jmlKmb,
+                'denda_dibayar'  => $jmlDenda,
+                'status'         => $adaData ? 'Tercatat' : 'Belum ada',
+            ];
+        }
+
+        return [
+            'periode_ym'           => $periodeYm,
+            'periode_label'        => $formatPeriodeLabel($periodeYm),
+            'daftar_periode'       => array_map(fn(string $ym): array => [
+                'ym'    => $ym,
+                'label' => $formatPeriodeLabel($ym),
+            ], $daftarPeriode),
+            'penyewaan_baru'       => $penyewaanBaru,
+            'pengembalian_selesai' => $pengembalianSelesai,
+            'denda_tertagih'       => $dendaTertagih,
+            'total_unit'           => $totalUnit,
+            'unit_tersedia'        => $unitTersedia,
+            'persen_tersedia'      => $persenTersedia,
+            'tren_bulanan'         => $trenBulanan,
+            'rekap_kategori'       => $rekapKategori,
+        ];
+    }
     public function getRingkasanOperasional(): array
     {
         return AlgoritmaDAA::memoize('ringkasan_operasional_admin', function () {

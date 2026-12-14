@@ -14,7 +14,7 @@ class Pengguna implements AutentikasiInterface
     protected string $email = '';
     protected string $no_telp = '';
     protected string $no_id = '';
-    protected string $role = 'peminjam';
+    protected string $role = 'penyewa';
 
     public function login(string $email, string $password): ?array
     {

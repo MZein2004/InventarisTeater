@@ -1,144 +1,729 @@
 <?php
 $isAdmin      = ($_SESSION['role'] ?? 'admin') === 'admin';
-$pageTitle    = $isAdmin ? 'Data penyewaan' : 'penyewaan Saya';
-$pageSubtitle = $isAdmin ? 'Verifikasi permohonan, bukti pembayaran transfer, dan penyerahan barang.' : 'Daftar pengajuan, rincian tagihan, dan unggah bukti transfer Anda.';
-$activeMenu   = $isAdmin ? 'penyewaan' : 'penyewaan-saya';
 $activeStatus = $activeStatus ?? '';
 $loans        = $loans ?? [];
+$penyewaList  = $penyewaList ?? [];
+$barangList   = $barangList ?? [];
+$errorMsg     = trim((string)($_GET['error'] ?? ''));
+$successMsg   = isset($_GET['success']) ? 'Transaksi penyewaan baru berhasil ditambahkan.' : '';
 
-require __DIR__ . '/../layouts/header.php';
+if ($isAdmin):
+    $pageTitle  = 'Penyewaan - Ruang Peran';
+    $activeMenu = 'penyewaan';
+
+    $filterQ      = trim((string)($_GET['q'] ?? ''));
+    $filterStatus = trim((string)($_GET['status'] ?? $activeStatus));
+    $hasFilter    = ($filterQ !== '' || $filterStatus !== '');
+
+    $hariIni    = date('Y-m-d');
+    $bulanIniYm = date('Y-m');
+    $namaBulanId = [
+        '01' => 'Januari',
+        '02' => 'Februari',
+        '03' => 'Maret',
+        '04' => 'April',
+        '05' => 'Mei',
+        '06' => 'Juni',
+        '07' => 'Juli',
+        '08' => 'Agustus',
+        '09' => 'September',
+        '10' => 'Oktober',
+        '11' => 'November',
+        '12' => 'Desember',
+    ];
+    $labelBulanIni = ($namaBulanId[date('m')] ?? date('F')) . ' ' . date('Y');
+
+    $formatTanggalId = static function (?string $tgl) use ($namaBulanId): string {
+        if (!$tgl || trim($tgl) === '') return '-';
+        $ts = strtotime($tgl);
+        if ($ts === false) return $tgl;
+        $blnSingkat = substr($namaBulanId[date('m', $ts)] ?? date('M', $ts), 0, 3);
+        return date('d', $ts) . ' ' . $blnSingkat . ' ' . date('Y', $ts);
+    };
+
+    $statBulanIni  = 0;
+    $statAktif     = 0;
+    $statMenunggu  = 0;
+    $statTerlambat = 0;
+
+    foreach ($loans as $row) {
+        $st         = (string)($row['status_penyewaan'] ?? '');
+        $tglAjukan  = (string)($row['tgl_pengajuan'] ?? '');
+        $tglSewa    = (string)($row['tgl_rencana_sewa'] ?? '');
+        $tglTenggat = (string)($row['tgl_rencana_kembali'] ?? '');
+
+        if (str_starts_with($tglAjukan, $bulanIniYm) || str_starts_with($tglSewa, $bulanIniYm)) {
+            $statBulanIni++;
+        }
+        if (in_array($st, ['Disetujui', 'Disewa'], true)) {
+            $statAktif++;
+            if ($tglTenggat !== '' && $tglTenggat < $hariIni) {
+                $statTerlambat++;
+            }
+        }
+        if ($st === 'Menunggu') {
+            $statMenunggu++;
+        }
+    }
+
+    $filteredLoans = array_values(array_filter($loans, function (array $row) use ($filterQ, $filterStatus, $hariIni): bool {
+        $st          = (string)($row['status_penyewaan'] ?? '');
+        $tglTenggat  = (string)($row['tgl_rencana_kembali'] ?? '');
+        $isTerlambat = in_array($st, ['Disetujui', 'Disewa'], true) && $tglTenggat !== '' && $tglTenggat < $hariIni;
+
+        if ($filterStatus !== '') {
+            if ($filterStatus === 'Terlambat') {
+                if (!$isTerlambat) return false;
+            } elseif (strcasecmp($st, $filterStatus) !== 0) {
+                return false;
+            }
+        }
+
+        if ($filterQ !== '') {
+            $cocokId     = stripos((string)($row['id_penyewaan'] ?? ''), $filterQ) !== false;
+            $cocokNama   = stripos((string)($row['nama_penyewa'] ?? ''), $filterQ) !== false;
+            $cocokBarang = stripos((string)($row['nama_barang'] ?? ''), $filterQ) !== false;
+            if (!$cocokId && !$cocokNama && !$cocokBarang) {
+                return false;
+            }
+        }
+        return true;
+    }));
+
+    $jumlahTampil = count($filteredLoans);
+
+    require __DIR__ . '/../layouts/admin_header.php';
 ?>
 
-<section class="section-block">
-    <?php if (!$isAdmin): ?>
-        <div class="card" style="padding: 1rem; margin-bottom: 1rem;">
-            <strong>Rekening & E-Wallet Resmi Pembayaran Sewa:</strong>
-            <ul style="margin: 0.5rem 0 0 1.25rem;">
+    <!-- Header Konten Penyewaan -->
+    <div class="rp-inv-page-head">
+        <div>
+            <div class="rp-inv-eyebrow">OPERASIONAL TEATER</div>
+            <h1 class="rp-inv-heading">Penyewaan</h1>
+            <p class="rp-inv-sub">Tinjau permintaan dan pantau barang yang sedang disewa.</p>
+        </div>
+
+        <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="bukaModalPenyewaanBaru()">
+            + Penyewaan baru
+        </button>
+    </div>
+
+    <?php if ($errorMsg !== ''): ?>
+        <div class="rp-alert rp-alert-error">
+            <?= htmlspecialchars($errorMsg, ENT_QUOTES, 'UTF-8') ?>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($successMsg !== ''): ?>
+        <div class="rp-alert rp-alert-success">
+            <?= htmlspecialchars($successMsg, ENT_QUOTES, 'UTF-8') ?>
+        </div>
+    <?php endif; ?>
+
+    <!-- 4 Kartu Ringkasan Sesuai Desain -->
+    <section class="rp-sewa-stats-4" aria-label="Ringkasan Data Penyewaan">
+        <article class="rp-inv-stat-card is-featured">
+            <div class="rp-inv-stat-top">
+                <span>Transaksi bulan ini</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                    <rect x="9" y="3" width="6" height="4" rx="1" />
+                    <path d="M9 12h6M9 16h4" />
+                </svg>
+            </div>
+            <strong class="rp-inv-stat-num"><?= number_format($statBulanIni, 0, ',', '.') ?></strong>
+            <span class="rp-inv-stat-hint"><?= htmlspecialchars($labelBulanIni, ENT_QUOTES, 'UTF-8') ?></span>
+        </article>
+
+        <article class="rp-inv-stat-card">
+            <div class="rp-inv-stat-top">
+                <span>Penyewaan aktif</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                    <polyline points="20 6 9 17 4 12" />
+                </svg>
+            </div>
+            <strong class="rp-inv-stat-num"><?= number_format($statAktif, 0, ',', '.') ?></strong>
+            <span class="rp-inv-stat-hint">Termasuk yang terlambat</span>
+        </article>
+
+        <article class="rp-inv-stat-card">
+            <div class="rp-inv-stat-top">
+                <span>Menunggu persetujuan</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M18 20V10M12 20V4M6 20v-6" />
+                </svg>
+            </div>
+            <strong class="rp-inv-stat-num"><?= number_format($statMenunggu, 0, ',', '.') ?></strong>
+            <span class="rp-inv-stat-hint">Perlu ditinjau admin</span>
+        </article>
+
+        <article class="rp-inv-stat-card">
+            <div class="rp-inv-stat-top">
+                <span>Terlambat</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="12 7 12 12 15 14" />
+                </svg>
+            </div>
+            <strong class="rp-inv-stat-num"><?= number_format($statTerlambat, 0, ',', '.') ?></strong>
+            <span class="rp-inv-stat-hint">Melewati tenggat</span>
+        </article>
+    </section>
+
+    <!-- Panel Utama Daftar Penyewaan -->
+    <section class="rp-inv-panel">
+        <div class="rp-inv-panel-head">
+            <div>
+                <h2 class="rp-inv-panel-title">Daftar penyewaan</h2>
+                <p class="rp-inv-panel-sub">Urutkan transaksi berdasarkan aktivitas terakhir.</p>
+            </div>
+
+            <button type="button" class="rp-inv-export-btn" onclick="eksporPenyewaanCSV()">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                Ekspor
+            </button>
+        </div>
+
+        <!-- Toolbar Tab Status, Pencarian & Filter Status -->
+        <form method="get" action="<?= $baseUrl ?>/index.php" class="rp-inv-toolbar">
+            <input type="hidden" name="page" value="penyewaan">
+
+            <div class="rp-inv-status-tabs" role="tablist">
+                <button type="submit" name="status" value=""
+                    class="rp-inv-tab <?= $filterStatus === '' ? 'is-active' : '' ?>">
+                    Semua transaksi
+                </button>
+                <button type="submit" name="status" value="Menunggu"
+                    class="rp-inv-tab <?= $filterStatus === 'Menunggu' ? 'is-active' : '' ?>">
+                    Menunggu
+                </button>
+                <button type="submit" name="status" value="Disewa"
+                    class="rp-inv-tab <?= $filterStatus === 'Disewa' ? 'is-active' : '' ?>">
+                    Disewa
+                </button>
+                <button type="submit" name="status" value="Selesai"
+                    class="rp-inv-tab <?= $filterStatus === 'Selesai' ? 'is-active' : '' ?>">
+                    Dikembalikan
+                </button>
+            </div>
+
+            <div class="rp-inv-search-filters">
+                <div class="rp-inv-search-wrap">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <label for="searchSewa" class="rp-sr-only">Cari ID transaksi atau penyewa</label>
+                    <input type="search" id="searchSewa" name="q" class="rp-inv-search-input"
+                        value="<?= htmlspecialchars($filterQ, ENT_QUOTES, 'UTF-8') ?>"
+                        placeholder="Cari ID transaksi atau penyewa">
+                </div>
+
+                <label for="filterStatusSewa" class="rp-sr-only">Semua status</label>
+                <select id="filterStatusSewa" name="status" class="rp-inv-cat-select" onchange="this.form.submit()">
+                    <option value="" <?= $filterStatus === '' ? 'selected' : '' ?>>Semua status</option>
+                    <option value="Menunggu" <?= $filterStatus === 'Menunggu' ? 'selected' : '' ?>>Menunggu</option>
+                    <option value="Disetujui" <?= $filterStatus === 'Disetujui' ? 'selected' : '' ?>>Disetujui</option>
+                    <option value="Disewa" <?= $filterStatus === 'Disewa' ? 'selected' : '' ?>>Disewa</option>
+                    <option value="Terlambat" <?= $filterStatus === 'Terlambat' ? 'selected' : '' ?>>Terlambat</option>
+                    <option value="Selesai" <?= $filterStatus === 'Selesai' ? 'selected' : '' ?>>Dikembalikan</option>
+                    <option value="Ditolak" <?= $filterStatus === 'Ditolak' ? 'selected' : '' ?>>Ditolak</option>
+                </select>
+
+                <?php if ($hasFilter): ?>
+                    <a href="<?= $baseUrl ?>/index.php?page=penyewaan" class="rp-inv-reset-link">Reset</a>
+                <?php endif; ?>
+            </div>
+        </form>
+
+        <!-- Tabel Penyewaan -->
+        <div class="rp-table-wrap">
+            <table class="rp-inv-table" id="tabelPenyewaan">
+                <thead>
+                    <tr>
+                        <th>ID transaksi</th>
+                        <th>Penyewa</th>
+                        <th>Barang utama</th>
+                        <th>Mulai</th>
+                        <th>Tenggat</th>
+                        <th>Status</th>
+                        <th class="rp-th-actions"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($filteredLoans)): ?>
+                        <tr>
+                            <td colspan="7" class="rp-table-empty">
+                                <p class="rp-table-empty-title">Data transaksi penyewaan tidak ditemukan.</p>
+                                <p class="rp-table-empty-sub">
+                                    <?= $hasFilter ? 'Tidak ada transaksi yang cocok dengan filter pencarian saat ini.' : 'Belum ada pengajuan penyewaan yang tercatat.' ?>
+                                </p>
+                                <?php if ($hasFilter): ?>
+                                    <a href="<?= $baseUrl ?>/index.php?page=penyewaan" class="rp-btn-outline">Tampilkan Semua Transaksi</a>
+                                <?php else: ?>
+                                    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="bukaModalPenyewaanBaru()">
+                                        + Catat Penyewaan Pertama
+                                    </button>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($filteredLoans as $row): ?>
+                            <?php
+                            $idTrx            = (string)($row['id_penyewaan'] ?? '');
+                            $namaPenyewa      = (string)($row['nama_penyewa'] ?? '-');
+                            $rawBarang        = (string)($row['nama_barang'] ?? '-');
+                            $barisBarang      = array_values(array_filter(array_map('trim', explode("\n", $rawBarang))));
+                            $barangUtama      = $barisBarang[0] ?? '-';
+                            $barangUtamaClean = preg_replace('/\s*\(\d+x\s*-\s*Rp\s*[\d.,]+\)$/', '', $barangUtama);
+                            $sisaItem         = count($barisBarang) - 1;
+
+                            $tglMulai      = $formatTanggalId((string)($row['tgl_rencana_sewa'] ?? ''));
+                            $tglTenggatRaw = (string)($row['tgl_rencana_kembali'] ?? '');
+                            $tglTenggat    = $formatTanggalId($tglTenggatRaw);
+
+                            $status      = (string)($row['status_penyewaan'] ?? '');
+                            $statusBayar = (string)($row['status_pembayaran'] ?? 'Belum dibayar');
+                            $metodeBayar = (string)($row['metode_pembayaran'] ?? '-');
+                            $buktiBayar  = (string)($row['bukti_pembayaran'] ?? '');
+                            $totalBiaya  = 'Rp ' . number_format((float)($row['total_biaya'] ?? 0), 0, ',', '.');
+                            $isTerlambat = in_array($status, ['Disetujui', 'Disewa'], true) && $tglTenggatRaw !== '' && $tglTenggatRaw < $hariIni;
+                            ?>
+                            <tr>
+                                <td class="rp-inv-td-code">
+                                    <?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>
+                                </td>
+                                <td>
+                                    <strong class="rp-text-strong">
+                                        <?= htmlspecialchars($namaPenyewa, ENT_QUOTES, 'UTF-8') ?>
+                                    </strong>
+                                </td>
+                                <td>
+                                    <span><?= htmlspecialchars((string)$barangUtamaClean, ENT_QUOTES, 'UTF-8') ?></span>
+                                    <?php if ($sisaItem > 0): ?>
+                                        <span class="rp-sub-note">+<?= $sisaItem ?> barang lainnya</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td><?= htmlspecialchars($tglMulai, ENT_QUOTES, 'UTF-8') ?></td>
+                                <td><?= htmlspecialchars($tglTenggat, ENT_QUOTES, 'UTF-8') ?></td>
+                                <td>
+                                    <div class="rp-stack-xs">
+                                        <?php if ($isTerlambat): ?>
+                                            <span class="rp-badge rp-badge-danger">Terlambat</span>
+                                        <?php elseif ($status === 'Disewa'): ?>
+                                            <span class="rp-badge rp-badge-warning">Disewa</span>
+                                        <?php elseif ($status === 'Selesai'): ?>
+                                            <span class="rp-badge rp-badge-success">Dikembalikan</span>
+                                        <?php elseif ($status === 'Menunggu'): ?>
+                                            <span class="rp-badge rp-badge-pending">Menunggu</span>
+                                        <?php elseif ($status === 'Disetujui'): ?>
+                                            <span class="rp-badge rp-badge-info">Disetujui</span>
+                                        <?php else: ?>
+                                            <span class="rp-badge rp-badge-muted"><?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?></span>
+                                        <?php endif; ?>
+
+                                        <?php if ($statusBayar === 'Menunggu Verifikasi'): ?>
+                                            <span class="rp-badge rp-badge-pending rp-badge-xs">Verifikasi Bayar</span>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                                <td class="rp-inv-act-cell">
+                                    <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi transaksi" onclick="toggleSewaActionMenu(this)">
+                                        &bull;&bull;&bull;
+                                    </button>
+
+                                    <div class="rp-inv-dropdown rp-inv-dropdown-wide">
+                                        <button type="button" class="rp-inv-drop-btn"
+                                            data-id="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-penyewa="<?= htmlspecialchars($namaPenyewa, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-barang="<?= htmlspecialchars($rawBarang, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-jadwal="<?= htmlspecialchars($tglMulai . ' s.d. ' . $tglTenggat, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-total="<?= htmlspecialchars($totalBiaya, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-metode="<?= htmlspecialchars($metodeBayar, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-statusbayar="<?= htmlspecialchars($statusBayar, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-bukti="<?= $buktiBayar !== '' ? htmlspecialchars($baseUrl . '/assets/uploads/bukti/' . rawurlencode($buktiBayar), ENT_QUOTES, 'UTF-8') : '' ?>"
+                                            onclick="bukaModalDetailSewa(this)">
+                                            Detail &amp; Pembayaran
+                                        </button>
+
+                                        <?php if ($status === 'Menunggu'): ?>
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="aksi" value="Disetujui">
+                                                <button type="submit" class="rp-inv-drop-btn is-success">Setujui Sewa</button>
+                                            </form>
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi"
+                                                onsubmit="return confirm('Tolak permohonan penyewaan ini?');">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="aksi" value="Ditolak">
+                                                <button type="submit" class="rp-inv-drop-btn is-danger">Tolak</button>
+                                            </form>
+                                        <?php endif; ?>
+
+                                        <?php if ($statusBayar === 'Menunggu Verifikasi'): ?>
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="aksi" value="Lunas">
+                                                <button type="submit" class="rp-inv-drop-btn is-success">Konfirmasi Lunas</button>
+                                            </form>
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar"
+                                                onsubmit="return confirm('Tolak bukti pembayaran untuk transaksi ini?');">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="aksi" value="Tolak">
+                                                <button type="submit" class="rp-inv-drop-btn is-danger">Tolak Bukti Bayar</button>
+                                            </form>
+                                        <?php endif; ?>
+
+                                        <?php if ($status === 'Disetujui'): ?>
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-serahkan">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
+                                                <button type="submit" class="rp-inv-drop-btn is-success">Serahkan Barang</button>
+                                            </form>
+                                        <?php endif; ?>
+
+                                        <?php if (in_array($status, ['Disetujui', 'Disewa'], true)): ?>
+                                            <a href="<?= $baseUrl ?>/index.php?page=pengembalian">Catat Pengembalian</a>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Footer Tabel -->
+        <div class="rp-inv-panel-foot">
+            <span>Menampilkan <?= $jumlahTampil > 0 ? '1–' . $jumlahTampil : '0' ?> dari <?= $jumlahTampil ?> hasil</span>
+            <div class="rp-inv-pagination">
+                <span class="rp-inv-page-num">&lsaquo;</span>
+                <span class="rp-inv-page-num is-active">1</span>
+                <span class="rp-inv-page-num">&rsaquo;</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- MODAL DETAIL TRANSAKSI & PEMBAYARAN -->
+    <div class="rp-modal-backdrop" id="modalDetailSewa" aria-hidden="true">
+        <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalDetailSewa">
+            <div class="rp-modal-head">
+                <div>
+                    <h3 id="judulModalDetailSewa">Rincian transaksi penyewaan</h3>
+                    <p id="detailSewaSub">-</p>
+                </div>
+                <button type="button" class="rp-modal-close" onclick="tutupSemuaModalSewa()" aria-label="Tutup">&times;</button>
+            </div>
+
+            <div class="rp-modal-form rp-modal-detail-body">
+                <div>
+                    <span class="rp-detail-label">Daftar barang &amp; subtotal</span>
+                    <pre id="detailSewaBarang" class="rp-detail-box">-</pre>
+                </div>
+
+                <div class="rp-grid-2">
+                    <div>
+                        <span class="rp-detail-label">Total biaya sewa</span>
+                        <strong id="detailSewaTotal" class="rp-detail-value-lg">-</strong>
+                    </div>
+                    <div>
+                        <span class="rp-detail-label">Status pembayaran</span>
+                        <strong id="detailSewaStatusBayar">-</strong>
+                    </div>
+                </div>
+
+                <div>
+                    <span class="rp-detail-label">Metode pembayaran</span>
+                    <span id="detailSewaMetode">-</span>
+                </div>
+
+                <div id="detailSewaBuktiWrap" class="rp-hidden">
+                    <a id="detailSewaBuktiLink" href="#" target="_blank" class="rp-btn-outline rp-inline-block">
+                        Lihat Bukti Transfer &nearr;
+                    </a>
+                </div>
+
+                <div class="rp-modal-actions">
+                    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="tutupSemuaModalSewa()">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PENYEWAAN BARU (ADMIN) -->
+    <div class="rp-modal-backdrop" id="modalPenyewaanBaru" aria-hidden="true">
+        <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalSewaBaru">
+            <div class="rp-modal-head">
+                <div>
+                    <h3 id="judulModalSewaBaru">Catat penyewaan baru</h3>
+                    <p>Buat pengajuan penyewaan langsung atas nama pengguna terdaftar.</p>
+                </div>
+                <button type="button" class="rp-modal-close" onclick="tutupSemuaModalSewa()" aria-label="Tutup">&times;</button>
+            </div>
+
+            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-admin-store" class="rp-modal-form">
+                <div class="rp-modal-field">
+                    <label for="adminSewaPengguna">Penyewa *</label>
+                    <select id="adminSewaPengguna" name="id_pengguna" class="rp-input" required>
+                        <option value="">-- Pilih Penyewa --</option>
+                        <?php foreach ($penyewaList as $usr): ?>
+                            <?php if (($usr['role'] ?? '') === 'penyewa'): ?>
+                                <option value="<?= htmlspecialchars((string)$usr['id_pengguna'], ENT_QUOTES, 'UTF-8') ?>">
+                                    <?= htmlspecialchars((string)$usr['nama'] . ' (' . ($usr['id_pengguna'] ?? '') . ')', ENT_QUOTES, 'UTF-8') ?>
+                                </option>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="rp-modal-field">
+                    <label for="adminSewaBarang">Barang inventaris *</label>
+                    <select id="adminSewaBarang" name="id_barang" class="rp-input" required>
+                        <option value="">-- Pilih Barang Tersedia --</option>
+                        <?php foreach ($barangList as $brg): ?>
+                            <option value="<?= htmlspecialchars((string)$brg['id_barang'], ENT_QUOTES, 'UTF-8') ?>">
+                                <?= htmlspecialchars((string)$brg['nama_barang'] . ' (Tersedia: ' . ($brg['jumlah_tersedia'] ?? 0) . ')', ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="rp-grid-2">
+                    <div class="rp-modal-field">
+                        <label for="adminSewaJumlah">Jumlah unit *</label>
+                        <input type="number" id="adminSewaJumlah" name="jml_disewa" class="rp-input" min="1" value="1" required>
+                    </div>
+                    <div class="rp-modal-field">
+                        <label for="adminSewaMetode">Metode bayar</label>
+                        <select id="adminSewaMetode" name="metode_pembayaran" class="rp-input">
+                            <option value="Tunai di Tempat">Tunai di Tempat</option>
+                            <option value="Transfer Bank BCA">Transfer Bank BCA</option>
+                            <option value="Transfer Bank BRI">Transfer Bank BRI</option>
+                            <option value="QRIS">QRIS</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="rp-grid-2">
+                    <div class="rp-modal-field">
+                        <label for="adminSewaMulai">Tanggal mulai *</label>
+                        <input type="date" id="adminSewaMulai" name="tgl_rencana_sewa" class="rp-input" value="<?= date('Y-m-d') ?>" required>
+                    </div>
+                    <div class="rp-modal-field">
+                        <label for="adminSewaTenggat">Tanggal tenggat *</label>
+                        <input type="date" id="adminSewaTenggat" name="tgl_rencana_kembali" class="rp-input" value="<?= date('Y-m-d', strtotime('+3 days')) ?>" required>
+                    </div>
+                </div>
+
+                <div class="rp-modal-actions">
+                    <button type="button" class="rp-btn-outline" onclick="tutupSemuaModalSewa()">Batal</button>
+                    <button type="submit" class="rp-btn-primary rp-btn-pill-crimson">Simpan transaksi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function toggleSewaActionMenu(btn) {
+            const menu = btn.nextElementSibling;
+            const isOpen = menu.classList.contains('is-open');
+            document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
+            if (!isOpen) menu.classList.add('is-open');
+        }
+
+        function bukaModalPenyewaanBaru() {
+            tutupSemuaModalSewa();
+            const modal = document.getElementById('modalPenyewaanBaru');
+            if (modal) modal.classList.add('is-open');
+        }
+
+        function bukaModalDetailSewa(btn) {
+            tutupSemuaModalSewa();
+            document.getElementById('detailSewaSub').textContent = (btn.dataset.id || '') + ' • ' + (btn.dataset.penyewa || '') + ' (' + (btn.dataset.jadwal || '') + ')';
+            document.getElementById('detailSewaBarang').textContent = btn.dataset.barang || '-';
+            document.getElementById('detailSewaTotal').textContent = btn.dataset.total || '-';
+            document.getElementById('detailSewaStatusBayar').textContent = btn.dataset.statusbayar || '-';
+            document.getElementById('detailSewaMetode').textContent = btn.dataset.metode || '-';
+
+            const buktiWrap = document.getElementById('detailSewaBuktiWrap');
+            const buktiLink = document.getElementById('detailSewaBuktiLink');
+            if (btn.dataset.bukti) {
+                buktiLink.href = btn.dataset.bukti;
+                buktiWrap.classList.remove('rp-hidden');
+            } else {
+                buktiWrap.classList.add('rp-hidden');
+            }
+
+            const modal = document.getElementById('modalDetailSewa');
+            if (modal) modal.classList.add('is-open');
+        }
+
+        function tutupSemuaModalSewa() {
+            document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
+            document.querySelectorAll('.rp-modal-backdrop.is-open').forEach(el => el.classList.remove('is-open'));
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.rp-inv-act-cell')) {
+                document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
+            }
+            if (e.target.classList.contains('rp-modal-backdrop')) {
+                tutupSemuaModalSewa();
+            }
+        });
+
+        function eksporPenyewaanCSV() {
+            const rows = document.querySelectorAll('#tabelPenyewaan tr');
+            const csv = [];
+            rows.forEach(row => {
+                const cols = Array.from(row.querySelectorAll('th, td')).slice(0, 6).map(col =>
+                    '"' + col.innerText.trim().replace(/\s+/g, ' ').replace(/"/g, '""') + '"'
+                );
+                if (cols.length) csv.push(cols.join(','));
+            });
+            const blob = new Blob([csv.join('\n')], {
+                type: 'text/csv;charset=utf-8;'
+            });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'daftar-penyewaan-ruang-peran.csv';
+            link.click();
+        }
+    </script>
+
+<?php
+    require __DIR__ . '/../layouts/admin_footer.php';
+else:
+    $pageTitle  = 'Penyewaan Saya - Ruang Peran';
+    $activeMenu = 'penyewaan-saya';
+    require __DIR__ . '/../layouts/header.php';
+?>
+
+    <div class="rp-container rp-user-page">
+        <div class="rp-user-head">
+            <div>
+                <div class="rp-inv-eyebrow">RIWAYAT TRANSAKSI</div>
+                <h1 class="rp-user-title">Penyewaan Saya</h1>
+                <p class="rp-user-sub">Daftar pengajuan, rincian tagihan, dan status pembayaran sewa Anda.</p>
+            </div>
+            <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-btn-primary rp-btn-pill-crimson">
+                + Ajukan Sewa Baru
+            </a>
+        </div>
+
+        <div class="rp-payment-info-box">
+            <strong>Rekening &amp; E-Wallet Resmi Pembayaran Sewa:</strong>
+            <ul>
                 <li><strong>BCA:</strong> 1234567890 a.n. Bendahara Teater</li>
                 <li><strong>BRI:</strong> 0987654321 a.n. Bendahara Teater</li>
                 <li><strong>DANA / GoPay / ShopeePay:</strong> 081234567890 a.n. Bendahara Teater</li>
             </ul>
         </div>
-    <?php endif; ?>
 
-    <nav class="status-tabs" aria-label="Filter Status penyewaan">
-        <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>&status=Menunggu" class="tab-pill <?= $activeStatus === 'Menunggu' ? 'is-active' : '' ?>">Menunggu</a>
-        <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>&status=Disetujui" class="tab-pill <?= $activeStatus === 'Disetujui' ? 'is-active' : '' ?>">Disetujui</a>
-        <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>&status=Disewa" class="tab-pill <?= $activeStatus === 'Disewa' ? 'is-active' : '' ?>">Disewa</a>
-        <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>&status=Selesai" class="tab-pill <?= $activeStatus === 'Selesai' ? 'is-active' : '' ?>">Selesai</a>
-        <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>&status=Ditolak" class="tab-pill <?= $activeStatus === 'Ditolak' ? 'is-active' : '' ?>">Ditolak</a>
-        <a href="<?= $baseUrl ?>/index.php?page=<?= $activeMenu ?>" class="tab-pill <?= $activeStatus === '' ? 'is-active' : '' ?>">Semua</a>
-    </nav>
+        <nav class="rp-user-tabs" aria-label="Filter Status Penyewaan">
+            <a href="<?= $baseUrl ?>/index.php?page=penyewaan-saya" class="rp-user-tab <?= $activeStatus === '' ? 'is-active' : '' ?>">Semua</a>
+            <a href="<?= $baseUrl ?>/index.php?page=penyewaan-saya&status=Menunggu" class="rp-user-tab <?= $activeStatus === 'Menunggu' ? 'is-active' : '' ?>">Menunggu</a>
+            <a href="<?= $baseUrl ?>/index.php?page=penyewaan-saya&status=Disetujui" class="rp-user-tab <?= $activeStatus === 'Disetujui' ? 'is-active' : '' ?>">Disetujui</a>
+            <a href="<?= $baseUrl ?>/index.php?page=penyewaan-saya&status=Disewa" class="rp-user-tab <?= $activeStatus === 'Disewa' ? 'is-active' : '' ?>">Disewa</a>
+            <a href="<?= $baseUrl ?>/index.php?page=penyewaan-saya&status=Selesai" class="rp-user-tab <?= $activeStatus === 'Selesai' ? 'is-active' : '' ?>">Selesai</a>
+            <a href="<?= $baseUrl ?>/index.php?page=penyewaan-saya&status=Ditolak" class="rp-user-tab <?= $activeStatus === 'Ditolak' ? 'is-active' : '' ?>">Ditolak</a>
+        </nav>
 
-    <div class="card table-card">
-        <div class="table-responsive">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>No</th>
-                        <?php if ($isAdmin): ?>
-                            <th>Nama Penyewa</th>
-                        <?php endif; ?>
-                        <th>Rincian Barang & Subtotal</th>
-                        <th>Jadwal Sewa</th>
-                        <th>Total & Pembayaran</th>
-                        <th>Status Sewa</th>
-                        <th>Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php $no = 1;
-                    foreach ($loans as $row): ?>
-                        <?php
-                        $status      = $row['status_penyewaan'] ?? '';
-                        $statusBayar = $row['status_pembayaran'] ?? 'Belum dibayar';
-                        $bukti       = $row['bukti_pembayaran'] ?? '';
-                        ?>
+        <section class="rp-inv-panel">
+            <div class="rp-table-wrap">
+                <table class="rp-inv-table">
+                    <thead>
                         <tr>
-                            <td><?= $no++ ?></td>
-                            <?php if ($isAdmin): ?>
-                                <td><?= htmlspecialchars($row['nama_peminjam'], ENT_QUOTES, 'UTF-8') ?></td>
-                            <?php endif; ?>
-                            <td><?= nl2br(htmlspecialchars($row['nama_barang'], ENT_QUOTES, 'UTF-8')) ?></td>
-                            <td>
-                                <?= htmlspecialchars($row['tgl_rencana_sewa'], ENT_QUOTES, 'UTF-8') ?><br>
-                                s.d. <?= htmlspecialchars($row['tgl_rencana_kembali'], ENT_QUOTES, 'UTF-8') ?>
-                            </td>
-                            <td>
-                                <strong>Rp <?= number_format((float)($row['total_biaya'] ?? 0), 0, ',', '.') ?></strong><br>
-                                <small><?= htmlspecialchars((string)($row['metode_pembayaran'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></small><br>
-                                <span class="badge <?= $statusBayar === 'Lunas' ? 'badge-success' : ($statusBayar === 'Menunggu Verifikasi' ? 'badge-warning' : 'badge-danger') ?>">
-                                    <?= htmlspecialchars($statusBayar, ENT_QUOTES, 'UTF-8') ?>
-                                </span>
-                                <?php if ($bukti !== ''): ?>
-                                    <br><a href="<?= $baseUrl ?>/assets/uploads/bukti/<?= urlencode($bukti) ?>" target="_blank" style="font-size: 0.85rem;">Lihat Bukti Transfer</a>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <span class="badge badge-status"><?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?></span>
-                            </td>
-                            <td>
-                                <div class="action-group" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                    <?php if ($isAdmin): ?>
-                                        <?php if ($status === 'Menunggu'): ?>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi" style="display:inline;">
-                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($row['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="aksi" value="Disetujui">
-                                                <button type="submit" class="btn-icon btn-icon-primary">Setujui</button>
-                                            </form>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi" style="display:inline;">
-                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($row['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="aksi" value="Ditolak">
-                                                <button type="submit" class="btn-icon btn-icon-danger" onclick="return confirm('Tolak permohonan ini?')">Tolak</button>
-                                            </form>
-                                        <?php endif; ?>
-
-                                        <?php if ($statusBayar === 'Menunggu Verifikasi'): ?>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar" style="display:inline;">
-                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($row['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="aksi" value="Lunas">
-                                                <button type="submit" class="btn-icon btn-icon-primary">Konfirmasi Lunas</button>
-                                            </form>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar" style="display:inline;">
-                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($row['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="aksi" value="Tolak">
-                                                <button type="submit" class="btn-icon btn-icon-danger">Tolak Bukti</button>
-                                            </form>
-                                        <?php endif; ?>
-
-                                        <?php if ($status === 'Disetujui'): ?>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-serahkan" style="display:inline;">
-                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($row['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
-                                                <button type="submit" class="btn-icon btn-icon-primary">Serahkan Barang</button>
-                                            </form>
-                                        <?php endif; ?>
-                                    <?php else: ?>
-                                        <?php if ($status === 'Disetujui' && $statusBayar === 'Belum dibayar'): ?>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-bukti" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 0.3rem;">
-                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($row['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
-                                                <select name="metode_pembayaran" class="form-control" style="font-size: 0.85rem;">
-                                                    <option value="Transfer Bank BCA" <?= ($row['metode_pembayaran'] ?? '') === 'Transfer Bank BCA' ? 'selected' : '' ?>>Transfer BCA</option>
-                                                    <option value="Transfer Bank BRI" <?= ($row['metode_pembayaran'] ?? '') === 'Transfer Bank BRI' ? 'selected' : '' ?>>Transfer BRI</option>
-                                                    <option value="E-Wallet DANA / GoPay" <?= ($row['metode_pembayaran'] ?? '') === 'E-Wallet DANA / GoPay' ? 'selected' : '' ?>>DANA / GoPay</option>
-                                                    <option value="QRIS" <?= ($row['metode_pembayaran'] ?? '') === 'QRIS' ? 'selected' : '' ?>>QRIS</option>
-                                                </select>
-                                                <input type="file" name="bukti_pembayaran" accept=".jpg,.jpeg,.png,.webp,.pdf" required style="font-size: 0.8rem;">
-                                                <button type="submit" class="btn-icon btn-icon-primary">Kirim Bukti Bayar</button>
-                                            </form>
-                                        <?php elseif ($status === 'Menunggu'): ?>
-                                            <small class="text-muted">Menunggu persetujuan stok</small>
-                                        <?php else: ?>
-                                            <span class="text-muted">-</span>
-                                        <?php endif; ?>
-                                    <?php endif; ?>
-                                </div>
-                            </td>
+                            <th>No</th>
+                            <th>Rincian Barang &amp; Subtotal</th>
+                            <th>Jadwal Sewa</th>
+                            <th>Total &amp; Pembayaran</th>
+                            <th>Status Sewa</th>
+                            <th>Aksi</th>
                         </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-</section>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($loans)): ?>
+                            <tr>
+                                <td colspan="6" class="rp-table-empty">
+                                    <p class="rp-table-empty-title">Belum ada data penyewaan.</p>
+                                    <p class="rp-table-empty-sub">
+                                        <?= $activeStatus !== '' ? 'Tidak ada transaksi dengan status "' . htmlspecialchars($activeStatus, ENT_QUOTES, 'UTF-8') . '".' : 'Anda belum memiliki riwayat pengajuan penyewaan.' ?>
+                                    </p>
+                                    <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-btn-outline">Jelajahi Katalog</a>
+                                </td>
+                            </tr>
+                        <?php else: ?>
+                            <?php $no = 1; ?>
+                            <?php foreach ($loans as $row): ?>
+                                <?php
+                                $status      = (string)($row['status_penyewaan'] ?? '');
+                                $statusBayar = (string)($row['status_pembayaran'] ?? 'Belum dibayar');
+                                $bukti       = (string)($row['bukti_pembayaran'] ?? '');
 
-<?php require __DIR__ . '/../layouts/footer.php'; ?>
+                                $badgeBayarClass = match ($statusBayar) {
+                                    'Lunas'               => 'rp-badge-success',
+                                    'Menunggu Verifikasi' => 'rp-badge-pending',
+                                    default               => 'rp-badge-danger',
+                                };
+
+                                $badgeSewaClass = match ($status) {
+                                    'Selesai'   => 'rp-badge-success',
+                                    'Disewa'    => 'rp-badge-warning',
+                                    'Disetujui' => 'rp-badge-info',
+                                    'Menunggu'  => 'rp-badge-pending',
+                                    'Ditolak'   => 'rp-badge-danger',
+                                    default     => 'rp-badge-muted',
+                                };
+                                ?>
+                                <tr>
+                                    <td class="rp-inv-td-code"><?= $no++ ?></td>
+                                    <td><?= nl2br(htmlspecialchars((string)($row['nama_barang'] ?? '-'), ENT_QUOTES, 'UTF-8')) ?></td>
+                                    <td>
+                                        <?= htmlspecialchars((string)($row['tgl_rencana_sewa'] ?? '-'), ENT_QUOTES, 'UTF-8') ?><br>
+                                        <span class="rp-sub-meta">s.d. <?= htmlspecialchars((string)($row['tgl_rencana_kembali'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></span>
+                                    </td>
+                                    <td>
+                                        <strong>Rp <?= number_format((float)($row['total_biaya'] ?? 0), 0, ',', '.') ?></strong><br>
+                                        <span class="rp-sub-meta-block">
+                                            <?= htmlspecialchars((string)($row['metode_pembayaran'] ?? '-'), ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                        <span class="rp-badge <?= $badgeBayarClass ?>">
+                                            <?= htmlspecialchars($statusBayar, ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                        <?php if ($bukti !== ''): ?>
+                                            <br><a href="<?= $baseUrl ?>/assets/uploads/bukti/<?= rawurlencode($bukti) ?>" target="_blank" class="rp-link-bukti">Lihat Bukti Transfer &nearr;</a>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <span class="rp-badge <?= $badgeSewaClass ?>">
+                                            <?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <?php if (in_array($status, ['Menunggu', 'Disetujui'], true) && $statusBayar === 'Belum dibayar'): ?>
+                                            <a href="<?= $baseUrl ?>/index.php?page=pembayaran&id=<?= urlencode((string)$row['id_penyewaan']) ?>" class="rp-btn-sm-primary">
+                                                Bayar / Unggah Bukti
+                                            </a>
+                                        <?php elseif ($status === 'Menunggu'): ?>
+                                            <span class="rp-sub-meta">Menunggu verifikasi</span>
+                                        <?php else: ?>
+                                            <span class="rp-text-muted">-</span>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+<?php
+    require __DIR__ . '/../layouts/footer.php';
+endif;

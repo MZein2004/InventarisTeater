@@ -1,128 +1,334 @@
 <?php
-$isAdmin      = ($_SESSION['role'] ?? '') === 'admin';
-$pageTitle    = $isAdmin ? 'Manajemen Denda' : 'Denda Saya';
-$pageSubtitle = $isAdmin ? 'Pantau tagihan denda dan verifikasi bukti transfer pelunasan.' : 'Daftar rincian denda dan unggah bukti transfer pelunasan.';
-$activeMenu   = 'denda';
-$fines        = $fines ?? [];
-$ringkasan    = $ringkasan ?? ['total_belum' => 0, 'total_lunas' => 0, 'kasus_aktif' => 0];
-$activeStatus = $activeStatus ?? '';
-$items        = $items ?? [];
+$isAdmin       = ($_SESSION['role'] ?? 'admin') === 'admin';
+$fines         = $fines ?? [];
+$ringkasan     = $ringkasan ?? ['total_belum' => 0, 'total_lunas' => 0, 'kasus_aktif' => 0];
+$activeStatus  = $activeStatus ?? '';
+$items         = $items ?? [];
+$recentRentals = $recentRentals ?? [];
 
-require __DIR__ . '/../layouts/header.php';
+if ($isAdmin):
+    $pageTitle  = 'Denda - Ruang Peran';
+    $activeMenu = 'denda';
+
+    $filterQ      = trim((string)($_GET['q'] ?? ''));
+    $filterStatus = trim((string)($_GET['status'] ?? $activeStatus));
+    $hasFilter    = ($filterQ !== '' || $filterStatus !== '');
+
+    $totalTertagih  = 0.0;
+    $totalBelum     = 0.0;
+    $tagihanLunas   = 0;
+    $tagihanTerbuka = 0;
+
+    $enrichedFines = [];
+    $unpaidFines   = [];
+
+    foreach ($fines as $fine) {
+        $st     = trim((string)($fine['status_pembayaran'] ?? 'Belum dibayar'));
+        $biaya  = (float)($fine['jml_biaya'] ?? 0);
+        $rawAls = trim((string)($fine['alasan'] ?? '-'));
+
+        // Ekstrak alasan bersih, ID transaksi, dan nama penyewa dari format:
+        // "Alasan [SWA00001 | Nama Penyewa - USR00001]"
+        $alasanBersih = $rawAls;
+        $idTransaksi  = '-';
+        $namaPenyewa  = '-';
+
+        if (preg_match('/^(.*?)\s*\[([^|\]]+)\|\s*([^-\]]+?)(?:\s*-\s*([^\]]+))?\]$/', $rawAls, $m)) {
+            $alasanBersih = trim($m[1]) !== '' ? trim($m[1]) : '-';
+            $idTransaksi  = trim($m[2]);
+            $namaPenyewa  = trim($m[3]);
+        } elseif (preg_match('/^(.*?)\s*-\s*([A-Za-z\s.]+)$/', $rawAls, $m2)) {
+            $alasanBersih = trim($m2[1]);
+            $namaPenyewa  = trim($m2[2]);
+        }
+
+        if ($st === 'Dibayar') {
+            $totalTertagih += $biaya;
+            $tagihanLunas++;
+        } else {
+            $totalBelum += $biaya;
+            $tagihanTerbuka++;
+        }
+
+        $fine['_alasan_bersih'] = $alasanBersih;
+        $fine['_id_transaksi']  = $idTransaksi;
+        $fine['_nama_penyewa']  = $namaPenyewa;
+        $enrichedFines[]        = $fine;
+
+        if ($st !== 'Dibayar') {
+            $unpaidFines[] = $fine;
+        }
+    }
+
+    $filteredFines = array_values(array_filter($enrichedFines, function (array $fine) use ($filterQ, $filterStatus): bool {
+        $st = trim((string)($fine['status_pembayaran'] ?? 'Belum dibayar'));
+
+        if ($filterStatus !== '') {
+            if (strcasecmp($filterStatus, 'Lunas') === 0 || strcasecmp($filterStatus, 'Dibayar') === 0) {
+                if ($st !== 'Dibayar') return false;
+            } elseif (strcasecmp($st, $filterStatus) !== 0) {
+                return false;
+            }
+        }
+
+        if ($filterQ !== '') {
+            $cocokId      = stripos((string)($fine['id_denda'] ?? ''), $filterQ) !== false;
+            $cocokPenyewa = stripos((string)($fine['_nama_penyewa'] ?? ''), $filterQ) !== false;
+            $cocokTrx     = stripos((string)($fine['_id_transaksi'] ?? ''), $filterQ) !== false;
+            $cocokAlasan  = stripos((string)($fine['alasan'] ?? ''), $filterQ) !== false;
+            $cocokBarang  = stripos((string)($fine['nama_barang'] ?? ''), $filterQ) !== false;
+            if (!$cocokId && !$cocokPenyewa && !$cocokTrx && !$cocokAlasan && !$cocokBarang) {
+                return false;
+            }
+        }
+
+        return true;
+    }));
+
+    $jumlahTampil = count($filteredFines);
+
+    require __DIR__ . '/../layouts/admin_header.php';
 ?>
 
-<section class="section-block">
-    <?php if ($isAdmin): ?>
-        <div class="stats-grid" style="margin-bottom: 1.5rem;">
-            <article class="card stat-card">
-                <span class="stat-label">Kasus Aktif / Verifikasi</span>
-                <strong class="stat-value"><?= (int)$ringkasan['kasus_aktif'] ?></strong>
-            </article>
-            <article class="card stat-card">
-                <span class="stat-label">Total Tagihan Belum Lunas</span>
-                <strong class="stat-value">Rp <?= number_format((float)$ringkasan['total_belum'], 0, ',', '.') ?></strong>
-            </article>
-            <article class="card stat-card">
-                <span class="stat-label">Total Denda Dibayar</span>
-                <strong class="stat-value">Rp <?= number_format((float)$ringkasan['total_lunas'], 0, ',', '.') ?></strong>
-            </article>
+    <!-- Header Konten Denda -->
+    <div class="rp-inv-page-head">
+        <div>
+            <div class="rp-inv-eyebrow">OPERASIONAL TEATER</div>
+            <h1 class="rp-inv-heading">Denda</h1>
+            <p class="rp-inv-sub">Pantau tagihan, pembayaran, dan riwayat denda penyewaan.</p>
         </div>
 
-        <div class="card" style="padding: 1.25rem; margin-bottom: 1.5rem;">
-            <h3 style="margin-bottom: 0.75rem;">Catat Denda Manual</h3>
-            <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-store" style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;">
-                <select name="id_barang" class="form-control" style="flex: 1; min-width: 200px;" required>
-                    <option value="">-- Pilih Barang --</option>
-                    <?php foreach ($items as $item): ?>
-                        <option value="<?= htmlspecialchars($item['id_barang'], ENT_QUOTES, 'UTF-8') ?>">
-                            <?= htmlspecialchars($item['nama_barang'] . ' (' . $item['id_barang'] . ')', ENT_QUOTES, 'UTF-8') ?>
-                        </option>
-                    <?php endforeach; ?>
+        <div class="rp-flex-wrap-gap">
+            <button type="button" class="rp-btn-outline rp-btn-pill" onclick="bukaModalTambahDenda()">
+                + Tambah denda
+            </button>
+
+            <button type="button" class="rp-btn-primary rp-btn-pill-crimson rp-btn-icon-gap" onclick="bukaModalCatatPembayaran('')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <polyline points="20 6 9 17 4 12" />
+                </svg>
+                Catat pembayaran
+            </button>
+        </div>
+    </div>
+
+    <!-- 4 Kartu Ringkasan Sesuai Desain -->
+    <section class="rp-sewa-stats-4" aria-label="Ringkasan Data Denda">
+        <article class="rp-inv-stat-card is-featured">
+            <div class="rp-inv-stat-top">
+                <span>Denda tertagih</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 8v4M12 16h.01" />
+                </svg>
+            </div>
+            <strong class="rp-inv-stat-num">Rp<?= number_format($totalTertagih, 0, ',', '.') ?></strong>
+            <span class="rp-inv-stat-hint">Dari <?= number_format($tagihanLunas, 0, ',', '.') ?> tagihan lunas</span>
+        </article>
+
+        <article class="rp-inv-stat-card">
+            <div class="rp-inv-stat-top">
+                <span>Belum dibayar</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                    <polyline points="20 6 9 17 4 12" />
+                </svg>
+            </div>
+            <strong class="rp-inv-stat-num">Rp<?= number_format($totalBelum, 0, ',', '.') ?></strong>
+            <span class="rp-inv-stat-hint">Dari <?= number_format($tagihanTerbuka, 0, ',', '.') ?> tagihan terbuka</span>
+        </article>
+
+        <article class="rp-inv-stat-card">
+            <div class="rp-inv-stat-top">
+                <span>Tagihan lunas</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M18 20V10M12 20V4M6 20v-6" />
+                </svg>
+            </div>
+            <strong class="rp-inv-stat-num"><?= number_format($tagihanLunas, 0, ',', '.') ?></strong>
+            <span class="rp-inv-stat-hint">Pembayaran tercatat</span>
+        </article>
+
+        <article class="rp-inv-stat-card">
+            <div class="rp-inv-stat-top">
+                <span>Tagihan terbuka</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="12 7 12 12 15 14" />
+                </svg>
+            </div>
+            <strong class="rp-inv-stat-num"><?= number_format($tagihanTerbuka, 0, ',', '.') ?></strong>
+            <span class="rp-inv-stat-hint">Belum dibayar</span>
+        </article>
+    </section>
+
+    <!-- Panel Utama Daftar Denda -->
+    <section class="rp-inv-panel">
+        <div class="rp-inv-panel-head">
+            <div>
+                <h2 class="rp-inv-panel-title">Daftar denda</h2>
+                <p class="rp-inv-panel-sub">Tinjau nominal tagihan dan status pembayaran tiap transaksi.</p>
+            </div>
+
+            <button type="button" class="rp-inv-export-btn" onclick="eksporDendaCSV()">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                Ekspor
+            </button>
+        </div>
+
+        <!-- Toolbar Tab Status, Pencarian & Filter Status -->
+        <form method="get" action="<?= $baseUrl ?>/index.php" class="rp-inv-toolbar">
+            <input type="hidden" name="page" value="denda">
+
+            <div class="rp-inv-status-tabs" role="tablist">
+                <button type="submit" name="status" value=""
+                    class="rp-inv-tab <?= $filterStatus === '' ? 'is-active' : '' ?>">
+                    Semua denda
+                </button>
+                <button type="submit" name="status" value="Belum dibayar"
+                    class="rp-inv-tab <?= strcasecmp($filterStatus, 'Belum dibayar') === 0 ? 'is-active' : '' ?>">
+                    Belum dibayar
+                </button>
+                <button type="submit" name="status" value="Dibayar"
+                    class="rp-inv-tab <?= (strcasecmp($filterStatus, 'Dibayar') === 0 || strcasecmp($filterStatus, 'Lunas') === 0) ? 'is-active' : '' ?>">
+                    Lunas
+                </button>
+            </div>
+
+            <div class="rp-inv-search-filters">
+                <div class="rp-inv-search-wrap">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                    <label for="searchDenda" class="rp-sr-only">Cari ID denda atau penyewa</label>
+                    <input type="search" id="searchDenda" name="q" class="rp-inv-search-input"
+                        value="<?= htmlspecialchars($filterQ, ENT_QUOTES, 'UTF-8') ?>"
+                        placeholder="Cari ID denda atau penyewa">
+                </div>
+
+                <label for="filterStatusDenda" class="rp-sr-only">Semua status</label>
+                <select id="filterStatusDenda" name="status" class="rp-inv-cat-select" onchange="this.form.submit()">
+                    <option value="" <?= $filterStatus === '' ? 'selected' : '' ?>>Semua status</option>
+                    <option value="Belum dibayar" <?= strcasecmp($filterStatus, 'Belum dibayar') === 0 ? 'selected' : '' ?>>Belum dibayar</option>
+                    <option value="Menunggu verifikasi" <?= strcasecmp($filterStatus, 'Menunggu verifikasi') === 0 ? 'selected' : '' ?>>Menunggu verifikasi</option>
+                    <option value="Dibayar" <?= (strcasecmp($filterStatus, 'Dibayar') === 0 || strcasecmp($filterStatus, 'Lunas') === 0) ? 'selected' : '' ?>>Lunas</option>
                 </select>
-                <input type="text" name="alasan" class="form-control" style="flex: 2; min-width: 220px;" placeholder="Alasan & nama peminjam (mis. Kostum sobek - Budi)" required>
-                <input type="number" name="jml_biaya" class="form-control" style="width: 160px;" min="1000" step="500" placeholder="Nominal (Rp)" required>
-                <button type="submit" class="btn btn-primary">Simpan Denda</button>
-            </form>
-        </div>
-    <?php endif; ?>
 
-    <nav class="status-tabs" aria-label="Filter Status Denda">
-        <a href="<?= $baseUrl ?>/index.php?page=denda&status=<?= urlencode('Belum dibayar') ?>"
-            class="tab-pill <?= $activeStatus === 'Belum dibayar' ? 'is-active' : '' ?>">Belum Dibayar</a>
-        <a href="<?= $baseUrl ?>/index.php?page=denda&status=<?= urlencode('Menunggu verifikasi') ?>"
-            class="tab-pill <?= $activeStatus === 'Menunggu verifikasi' ? 'is-active' : '' ?>">Menunggu Verifikasi</a>
-        <a href="<?= $baseUrl ?>/index.php?page=denda&status=<?= urlencode('Dibayar') ?>"
-            class="tab-pill <?= $activeStatus === 'Dibayar' ? 'is-active' : '' ?>">Dibayar</a>
-        <a href="<?= $baseUrl ?>/index.php?page=denda"
-            class="tab-pill <?= $activeStatus === '' ? 'is-active' : '' ?>">Semua</a>
-    </nav>
+                <?php if ($hasFilter): ?>
+                    <a href="<?= $baseUrl ?>/index.php?page=denda" class="rp-inv-reset-link">Reset</a>
+                <?php endif; ?>
+            </div>
+        </form>
 
-    <div class="card table-card">
-        <div class="table-responsive">
-            <table class="data-table">
+        <!-- Tabel Denda -->
+        <div class="rp-table-wrap">
+            <table class="rp-inv-table" id="tabelDenda">
                 <thead>
                     <tr>
-                        <th>ID Denda</th>
-                        <th>Nama Barang</th>
-                        <th>Keterangan / Alasan</th>
-                        <th>Jumlah Biaya</th>
-                        <th>Status & Bukti</th>
-                        <th>Aksi</th>
+                        <th>ID denda</th>
+                        <th>Penyewa</th>
+                        <th>Alasan</th>
+                        <th>Transaksi</th>
+                        <th>Nominal</th>
+                        <th>Status</th>
+                        <th class="rp-th-actions"></th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if (empty($fines)): ?>
+                    <?php if (empty($filteredFines)): ?>
                         <tr>
-                            <td colspan="6" style="text-align: center;">Tidak ada data denda.</td>
+                            <td colspan="7" class="rp-table-empty">
+                                <p class="rp-table-empty-title">Data denda tidak ditemukan.</p>
+                                <p class="rp-table-empty-sub <?= $hasFilter ? '' : 'is-flush' ?>">
+                                    <?= $hasFilter ? 'Tidak ada tagihan denda yang cocok dengan filter pencarian saat ini.' : 'Belum ada catatan denda keterlambatan atau kerusakan barang.' ?>
+                                </p>
+                                <?php if ($hasFilter): ?>
+                                    <a href="<?= $baseUrl ?>/index.php?page=denda" class="rp-btn-outline">Tampilkan Semua Denda</a>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php else: ?>
-                        <?php foreach ($fines as $fine): ?>
+                        <?php foreach ($filteredFines as $fine): ?>
                             <?php
-                            $st    = $fine['status_pembayaran'] ?? 'Belum dibayar';
-                            $bukti = $fine['bukti_pembayaran'] ?? '';
+                            $idDenda      = (string)($fine['id_denda'] ?? '');
+                            $namaPenyewa  = (string)($fine['_nama_penyewa'] ?? '-');
+                            $alasanBersih = (string)($fine['_alasan_bersih'] ?? '-');
+                            $idTransaksi  = (string)($fine['_id_transaksi'] ?? '-');
+                            $namaBarang   = (string)($fine['nama_barang'] ?? '-');
+                            $alasanFull   = (string)($fine['alasan'] ?? '-');
+                            $nominalNum   = (float)($fine['jml_biaya'] ?? 0);
+                            $nominalText  = 'Rp' . number_format($nominalNum, 0, ',', '.');
+                            $st           = trim((string)($fine['status_pembayaran'] ?? 'Belum dibayar'));
+                            $bukti        = trim((string)($fine['bukti_pembayaran'] ?? ''));
                             ?>
                             <tr>
-                                <td><?= htmlspecialchars($fine['id_denda'], ENT_QUOTES, 'UTF-8') ?></td>
-                                <td><?= htmlspecialchars($fine['nama_barang'], ENT_QUOTES, 'UTF-8') ?></td>
-                                <td><?= htmlspecialchars($fine['alasan'], ENT_QUOTES, 'UTF-8') ?></td>
-                                <td>Rp <?= number_format((float)$fine['jml_biaya'], 0, ',', '.') ?></td>
-                                <td>
-                                    <span class="badge <?= $st === 'Dibayar' ? 'badge-success' : ($st === 'Menunggu verifikasi' ? 'badge-warning' : 'badge-danger') ?>">
-                                        <?= htmlspecialchars($st, ENT_QUOTES, 'UTF-8') ?>
-                                    </span>
-                                    <?php if ($bukti !== ''): ?>
-                                        <br><a href="<?= $baseUrl ?>/assets/uploads/bukti/<?= urlencode($bukti) ?>" target="_blank" style="font-size: 0.85rem;">Lihat Bukti</a>
-                                    <?php endif; ?>
+                                <td class="rp-inv-td-code">
+                                    <?= htmlspecialchars($idDenda, ENT_QUOTES, 'UTF-8') ?>
                                 </td>
                                 <td>
-                                    <?php if ($isAdmin): ?>
+                                    <strong class="rp-text-strong">
+                                        <?= htmlspecialchars($namaPenyewa, ENT_QUOTES, 'UTF-8') ?>
+                                    </strong>
+                                </td>
+                                <td>
+                                    <?= htmlspecialchars($alasanBersih, ENT_QUOTES, 'UTF-8') ?>
+                                </td>
+                                <td>
+                                    <?= htmlspecialchars($idTransaksi, ENT_QUOTES, 'UTF-8') ?>
+                                </td>
+                                <td>
+                                    <?= htmlspecialchars($nominalText, ENT_QUOTES, 'UTF-8') ?>
+                                </td>
+                                <td>
+                                    <?php if ($st === 'Dibayar'): ?>
+                                        <span class="rp-badge rp-badge-success">Lunas</span>
+                                    <?php elseif ($st === 'Menunggu verifikasi'): ?>
+                                        <span class="rp-badge rp-badge-pending">Menunggu verifikasi</span>
+                                    <?php else: ?>
+                                        <span class="rp-badge rp-badge-danger">Belum dibayar</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="rp-inv-act-cell">
+                                    <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi denda" onclick="toggleDendaActionMenu(this)">
+                                        &bull;&bull;&bull;
+                                    </button>
+
+                                    <div class="rp-inv-dropdown rp-inv-dropdown-wide">
+                                        <button type="button" class="rp-inv-drop-btn"
+                                            data-id="<?= htmlspecialchars($idDenda, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-penyewa="<?= htmlspecialchars($namaPenyewa, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-barang="<?= htmlspecialchars($namaBarang, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-transaksi="<?= htmlspecialchars($idTransaksi, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-nominal="<?= htmlspecialchars($nominalText, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-status="<?= htmlspecialchars($st === 'Dibayar' ? 'Lunas' : $st, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-keterangan="<?= htmlspecialchars($alasanFull, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-bukti="<?= htmlspecialchars($bukti, ENT_QUOTES, 'UTF-8') ?>"
+                                            onclick="bukaModalDetailDenda(this)">
+                                            Detail Tagihan
+                                        </button>
+
                                         <?php if ($st !== 'Dibayar'): ?>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-lunasi" style="display:inline;">
-                                                <input type="hidden" name="id_denda" value="<?= htmlspecialchars($fine['id_denda'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-lunasi"
+                                                onsubmit="return confirm('Tandai tagihan <?= htmlspecialchars(addslashes($idDenda), ENT_QUOTES, 'UTF-8') ?> sebagai lunas?');">
+                                                <input type="hidden" name="id_denda" value="<?= htmlspecialchars($idDenda, ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="aksi" value="Dibayar">
-                                                <button type="submit" class="btn-icon btn-icon-primary" onclick="return confirm('Konfirmasi denda ini sudah dibayar?')">Konfirmasi Dibayar</button>
+                                                <button type="submit" class="rp-inv-drop-btn is-success">Tandai Lunas</button>
                                             </form>
+
                                             <?php if ($st === 'Menunggu verifikasi'): ?>
-                                                <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-lunasi" style="display:inline;">
-                                                    <input type="hidden" name="id_denda" value="<?= htmlspecialchars($fine['id_denda'], ENT_QUOTES, 'UTF-8') ?>">
+                                                <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-lunasi"
+                                                    onsubmit="return confirm('Tolak bukti verifikasi pembayaran denda <?= htmlspecialchars(addslashes($idDenda), ENT_QUOTES, 'UTF-8') ?>?');">
+                                                    <input type="hidden" name="id_denda" value="<?= htmlspecialchars($idDenda, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="aksi" value="Tolak">
-                                                    <button type="submit" class="btn-icon btn-icon-danger">Tolak Bukti</button>
+                                                    <button type="submit" class="rp-inv-drop-btn is-danger">Tolak Verifikasi</button>
                                                 </form>
                                             <?php endif; ?>
-                                        <?php else: ?>
-                                            <span class="text-muted">Lunas</span>
                                         <?php endif; ?>
-                                    <?php else: ?>
-                                        <?php if ($st === 'Belum dibayar'): ?>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-bukti" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 0.3rem;">
-                                                <input type="hidden" name="id_denda" value="<?= htmlspecialchars($fine['id_denda'], ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="file" name="bukti_pembayaran" accept=".jpg,.jpeg,.png,.webp,.pdf" required style="font-size: 0.8rem;">
-                                                <button type="submit" class="btn-icon btn-icon-primary">Kirim Bukti Transfer</button>
-                                            </form>
-                                        <?php else: ?>
-                                            <span class="text-muted">-</span>
-                                        <?php endif; ?>
-                                    <?php endif; ?>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -130,7 +336,344 @@ require __DIR__ . '/../layouts/header.php';
                 </tbody>
             </table>
         </div>
-    </div>
-</section>
 
-<?php require __DIR__ . '/../layouts/footer.php'; ?>
+        <!-- Footer Tabel -->
+        <div class="rp-inv-panel-foot">
+            <span>Menampilkan <?= $jumlahTampil > 0 ? '1–' . $jumlahTampil : '0' ?> dari <?= $jumlahTampil ?> hasil</span>
+            <div class="rp-inv-pagination">
+                <span class="rp-inv-page-num">&lsaquo;</span>
+                <span class="rp-inv-page-num is-active">1</span>
+                <span class="rp-inv-page-num">&rsaquo;</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- MODAL CATAT PEMBAYARAN DENDA -->
+    <div class="rp-modal-backdrop" id="modalCatatPembayaran" aria-hidden="true">
+        <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalBayarDenda">
+            <div class="rp-modal-head">
+                <div>
+                    <h3 id="judulModalBayarDenda">Catat pembayaran denda</h3>
+                    <p>Konfirmasi pelunasan tagihan denda penyewaan yang masih terbuka.</p>
+                </div>
+                <button type="button" class="rp-modal-close" onclick="tutupSemuaModalDenda()" aria-label="Tutup">&times;</button>
+            </div>
+
+            <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-lunasi" class="rp-modal-form">
+                <input type="hidden" name="aksi" value="Dibayar">
+
+                <div class="rp-modal-field">
+                    <label for="pilihIdDendaLunas">Pilih tagihan denda terbuka *</label>
+                    <select id="pilihIdDendaLunas" name="id_denda" class="rp-input" required>
+                        <option value="">-- Pilih Tagihan Belum Dibayar --</option>
+                        <?php foreach ($unpaidFines as $uf): ?>
+                            <option value="<?= htmlspecialchars((string)$uf['id_denda'], ENT_QUOTES, 'UTF-8') ?>">
+                                <?= htmlspecialchars(
+                                    $uf['id_denda'] . ' - ' . ($uf['_nama_penyewa'] ?? '-') . ' (' . ($uf['_alasan_bersih'] ?? '-') . ' • Rp' . number_format((float)$uf['jml_biaya'], 0, ',', '.') . ')',
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <?php if (empty($unpaidFines)): ?>
+                    <p class="rp-modal-note">
+                        Seluruh tagihan denda saat ini sudah berstatus lunas.
+                    </p>
+                <?php endif; ?>
+
+                <div class="rp-modal-actions">
+                    <button type="button" class="rp-btn-outline" onclick="tutupSemuaModalDenda()">Batal</button>
+                    <button type="submit" class="rp-btn-primary rp-btn-pill-crimson" <?= empty($unpaidFines) ? 'disabled' : '' ?>>
+                        Konfirmasi lunas
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL TAMBAH DENDA MANUAL -->
+    <div class="rp-modal-backdrop" id="modalTambahDenda" aria-hidden="true">
+        <div class="rp-modal-card rp-modal-card-md" role="dialog" aria-modal="true" aria-labelledby="judulModalTambahDenda">
+            <div class="rp-modal-head">
+                <div>
+                    <h3 id="judulModalTambahDenda">Catat tagihan denda baru</h3>
+                    <p>Tambahkan tagihan denda manual untuk keterlambatan atau kerusakan barang.</p>
+                </div>
+                <button type="button" class="rp-modal-close" onclick="tutupSemuaModalDenda()" aria-label="Tutup">&times;</button>
+            </div>
+
+            <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-store" class="rp-modal-form" onsubmit="gabungkanInfoTransaksiDenda()">
+                <div class="rp-modal-field">
+                    <label for="dendaIdBarang">Barang terkait *</label>
+                    <select id="dendaIdBarang" name="id_barang" class="rp-input" required>
+                        <option value="">-- Pilih Barang Inventaris --</option>
+                        <?php foreach ($items as $item): ?>
+                            <option value="<?= htmlspecialchars((string)$item['id_barang'], ENT_QUOTES, 'UTF-8') ?>">
+                                <?= htmlspecialchars((string)$item['nama_barang'] . ' (' . ($item['id_barang'] ?? '') . ')', ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="rp-modal-field">
+                    <label for="dendaRefTransaksi">Tautkan transaksi penyewaan (opsional)</label>
+                    <select id="dendaRefTransaksi" class="rp-input">
+                        <option value="">-- Tanpa tautan transaksi --</option>
+                        <?php foreach ($recentRentals as $rt): ?>
+                            <option value="<?= htmlspecialchars((string)$rt['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>"
+                                data-penyewa="<?= htmlspecialchars((string)$rt['nama_penyewa'], ENT_QUOTES, 'UTF-8') ?>">
+                                <?= htmlspecialchars($rt['id_penyewaan'] . ' - ' . $rt['nama_penyewa'], ENT_QUOTES, 'UTF-8') ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="rp-modal-field">
+                    <label for="dendaAlasanInput">Alasan &amp; keterangan denda *</label>
+                    <input type="text" id="dendaAlasanInput" name="alasan" class="rp-input"
+                        placeholder="Contoh: Kerusakan ringan pada jahitan kostum" required>
+                </div>
+
+                <div class="rp-modal-field">
+                    <label for="dendaNominal">Nominal denda (Rp) *</label>
+                    <input type="number" id="dendaNominal" name="jml_biaya" class="rp-input" min="1000" step="500" placeholder="50000" required>
+                </div>
+
+                <div class="rp-modal-actions">
+                    <button type="button" class="rp-btn-outline" onclick="tutupSemuaModalDenda()">Batal</button>
+                    <button type="submit" class="rp-btn-primary rp-btn-pill-crimson">Simpan denda</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DETAIL TAGIHAN DENDA -->
+    <div class="rp-modal-backdrop" id="modalDetailDenda" aria-hidden="true">
+        <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalDetailDenda">
+            <div class="rp-modal-head">
+                <div>
+                    <h3 id="judulModalDetailDenda">Rincian tagihan denda</h3>
+                    <p id="detailDendaSub">-</p>
+                </div>
+                <button type="button" class="rp-modal-close" onclick="tutupSemuaModalDenda()" aria-label="Tutup">&times;</button>
+            </div>
+
+            <div class="rp-modal-form rp-modal-detail-body">
+                <div class="rp-grid-2">
+                    <div>
+                        <span class="rp-detail-label">Nominal tagihan</span>
+                        <strong id="detailDendaNominal" class="rp-detail-value-lg">-</strong>
+                    </div>
+                    <div>
+                        <span class="rp-detail-label">Status pembayaran</span>
+                        <strong id="detailDendaStatus">-</strong>
+                    </div>
+                </div>
+
+                <div class="rp-grid-2">
+                    <div>
+                        <span class="rp-detail-label">Barang terkait</span>
+                        <span id="detailDendaBarang">-</span>
+                    </div>
+                    <div>
+                        <span class="rp-detail-label">ID transaksi</span>
+                        <span id="detailDendaTransaksi">-</span>
+                    </div>
+                </div>
+
+                <div>
+                    <span class="rp-detail-label">Keterangan lengkap</span>
+                    <p id="detailDendaKeterangan" class="rp-detail-box">-</p>
+                </div>
+
+                <div id="detailDendaRefWrap" class="rp-hidden">
+                    <span class="rp-detail-label">Kode referensi / bukti pembayaran</span>
+                    <strong id="detailDendaRef">-</strong>
+                </div>
+
+                <div class="rp-modal-actions">
+                    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="tutupSemuaModalDenda()">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleDendaActionMenu(btn) {
+            const menu = btn.nextElementSibling;
+            const isOpen = menu.classList.contains('is-open');
+            document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
+            if (!isOpen) menu.classList.add('is-open');
+        }
+
+        function bukaModalCatatPembayaran(idDenda) {
+            tutupSemuaModalDenda();
+            const select = document.getElementById('pilihIdDendaLunas');
+            if (select && idDenda) {
+                select.value = idDenda;
+            }
+            const modal = document.getElementById('modalCatatPembayaran');
+            if (modal) modal.classList.add('is-open');
+        }
+
+        function bukaModalTambahDenda() {
+            tutupSemuaModalDenda();
+            const modal = document.getElementById('modalTambahDenda');
+            if (modal) modal.classList.add('is-open');
+        }
+
+        function bukaModalDetailDenda(btn) {
+            tutupSemuaModalDenda();
+            document.getElementById('detailDendaSub').textContent = (btn.dataset.id || '') + ' • ' + (btn.dataset.penyewa || '-');
+            document.getElementById('detailDendaNominal').textContent = btn.dataset.nominal || '-';
+            document.getElementById('detailDendaStatus').textContent = btn.dataset.status || '-';
+            document.getElementById('detailDendaBarang').textContent = btn.dataset.barang || '-';
+            document.getElementById('detailDendaTransaksi').textContent = btn.dataset.transaksi || '-';
+            document.getElementById('detailDendaKeterangan').textContent = btn.dataset.keterangan || '-';
+
+            const refWrap = document.getElementById('detailDendaRefWrap');
+            const refVal = document.getElementById('detailDendaRef');
+            if (btn.dataset.bukti) {
+                refVal.textContent = btn.dataset.bukti;
+                refWrap.classList.remove('rp-hidden');
+            } else {
+                refWrap.classList.add('rp-hidden');
+            }
+
+            const modal = document.getElementById('modalDetailDenda');
+            if (modal) modal.classList.add('is-open');
+        }
+
+        function tutupSemuaModalDenda() {
+            document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
+            document.querySelectorAll('.rp-modal-backdrop.is-open').forEach(el => el.classList.remove('is-open'));
+        }
+
+        function gabungkanInfoTransaksiDenda() {
+            const refSelect = document.getElementById('dendaRefTransaksi');
+            const alasanInput = document.getElementById('dendaAlasanInput');
+            if (!refSelect || !alasanInput) return;
+
+            const idTrx = refSelect.value;
+            const opt = refSelect.options[refSelect.selectedIndex];
+            const penyewa = opt ? (opt.dataset.penyewa || '') : '';
+            const teks = alasanInput.value.trim();
+
+            if (idTrx && penyewa && !teks.includes('[')) {
+                alasanInput.value = teks + ' [' + idTrx + ' | ' + penyewa + ']';
+            }
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.rp-inv-act-cell')) {
+                document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
+            }
+            if (e.target.classList.contains('rp-modal-backdrop')) {
+                tutupSemuaModalDenda();
+            }
+        });
+
+        function eksporDendaCSV() {
+            const rows = document.querySelectorAll('#tabelDenda tr');
+            const csv = [];
+            rows.forEach(row => {
+                const cols = Array.from(row.querySelectorAll('th, td')).slice(0, 6).map(col =>
+                    '"' + col.innerText.trim().replace(/\s+/g, ' ').replace(/"/g, '""') + '"'
+                );
+                if (cols.length) csv.push(cols.join(','));
+            });
+            const blob = new Blob([csv.join('\n')], {
+                type: 'text/csv;charset=utf-8;'
+            });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'daftar-denda-ruang-peran.csv';
+            link.click();
+        }
+    </script>
+
+<?php
+    require __DIR__ . '/../layouts/admin_footer.php';
+else:
+    $pageTitle  = 'Denda Saya - Ruang Peran';
+    $activeMenu = 'denda';
+    require __DIR__ . '/../layouts/header.php';
+?>
+
+    <div class="rp-container rp-user-page">
+        <div class="rp-user-head">
+            <div>
+                <div class="rp-inv-eyebrow">TAGIHAN &amp; PELUNASAN</div>
+                <h1 class="rp-user-title">Denda Saya</h1>
+                <p class="rp-user-sub">Daftar rincian denda keterlambatan/kerusakan dan status pelunasan tagihan Anda.</p>
+            </div>
+        </div>
+
+        <nav class="rp-user-tabs" aria-label="Filter Status Denda">
+            <a href="<?= $baseUrl ?>/index.php?page=denda"
+                class="rp-user-tab <?= $activeStatus === '' ? 'is-active' : '' ?>">Semua</a>
+            <a href="<?= $baseUrl ?>/index.php?page=denda&status=<?= urlencode('Belum dibayar') ?>"
+                class="rp-user-tab <?= $activeStatus === 'Belum dibayar' ? 'is-active' : '' ?>">Belum Dibayar</a>
+            <a href="<?= $baseUrl ?>/index.php?page=denda&status=<?= urlencode('Menunggu verifikasi') ?>"
+                class="rp-user-tab <?= $activeStatus === 'Menunggu verifikasi' ? 'is-active' : '' ?>">Menunggu Verifikasi</a>
+            <a href="<?= $baseUrl ?>/index.php?page=denda&status=<?= urlencode('Dibayar') ?>"
+                class="rp-user-tab <?= $activeStatus === 'Dibayar' ? 'is-active' : '' ?>">Lunas</a>
+        </nav>
+
+        <section class="rp-inv-panel">
+            <div class="rp-table-wrap">
+                <table class="rp-inv-table">
+                    <thead>
+                        <tr>
+                            <th>ID Denda</th>
+                            <th>Nama Barang</th>
+                            <th>Keterangan / Alasan</th>
+                            <th>Jumlah Biaya</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($fines)): ?>
+                            <tr>
+                                <td colspan="5" class="rp-table-empty">
+                                    <p class="rp-table-empty-title">Tidak ada data denda.</p>
+                                    <p class="rp-table-empty-sub is-flush">
+                                        Anda tidak memiliki catatan tagihan denda pada filter ini.
+                                    </p>
+                                </td>
+                            </tr>
+                        <?php else: ?>
+                            <?php foreach ($fines as $fine): ?>
+                                <?php
+                                $st = (string)($fine['status_pembayaran'] ?? 'Belum dibayar');
+                                $badgeDendaClass = match ($st) {
+                                    'Dibayar'             => 'rp-badge-success',
+                                    'Menunggu verifikasi' => 'rp-badge-pending',
+                                    default               => 'rp-badge-danger',
+                                };
+                                ?>
+                                <tr>
+                                    <td class="rp-inv-td-code"><?= htmlspecialchars((string)($fine['id_denda'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><strong><?= htmlspecialchars((string)($fine['nama_barang'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></strong></td>
+                                    <td><?= htmlspecialchars((string)($fine['alasan'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><strong>Rp <?= number_format((float)($fine['jml_biaya'] ?? 0), 0, ',', '.') ?></strong></td>
+                                    <td>
+                                        <span class="rp-badge <?= $badgeDendaClass ?>">
+                                            <?= htmlspecialchars($st === 'Dibayar' ? 'Lunas' : $st, ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+<?php
+    require __DIR__ . '/../layouts/footer.php';
+endif;

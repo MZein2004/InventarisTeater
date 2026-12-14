@@ -25,6 +25,42 @@ class DetailPenyewaan
         );
     }
 
+    public function getAntreanPengembalian(): array
+    {
+        return Database::fetchAll(
+            "SELECT p.id_penyewaan, p.tgl_rencana_sewa, p.tgl_rencana_kembali, p.status_penyewaan,
+                    pg.nama AS nama_penyewa,
+                    kmb.id_pengembalian, kmb.tgl_pengembalian_aktual, kmb.catatan_kondisi,
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x)') SEPARATOR '\n'), '-') AS nama_barang,
+                    COALESCE(SUM(CAST(dp.jml_disewa AS UNSIGNED)), 0) AS total_unit
+             FROM penyewaan p
+             JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
+             LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
+             LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
+             LEFT JOIN (
+                 SELECT k1.*
+                 FROM pengembalian k1
+                 INNER JOIN (
+                     SELECT id_penyewaan, MAX(id_pengembalian) AS max_id
+                     FROM pengembalian
+                     GROUP BY id_penyewaan
+                 ) k2 ON k1.id_pengembalian = k2.max_id
+             ) kmb ON p.id_penyewaan = kmb.id_penyewaan
+             WHERE p.status_penyewaan IN ('Disetujui', 'Disewa', 'Selesai')
+             GROUP BY p.id_penyewaan, p.tgl_rencana_sewa, p.tgl_rencana_kembali, p.status_penyewaan,
+                      pg.nama, kmb.id_pengembalian, kmb.tgl_pengembalian_aktual, kmb.catatan_kondisi
+             ORDER BY
+                 CASE
+                     WHEN p.status_penyewaan IN ('Disetujui', 'Disewa') AND p.tgl_rencana_kembali < CURDATE() THEN 1
+                     WHEN p.status_penyewaan IN ('Disetujui', 'Disewa') AND p.tgl_rencana_kembali = CURDATE() THEN 2
+                     WHEN p.status_penyewaan IN ('Disetujui', 'Disewa') THEN 3
+                     ELSE 4
+                 END ASC,
+                 p.tgl_rencana_kembali ASC,
+                 p.id_penyewaan DESC"
+        );
+    }
+
     public function catatKondisiPengembalian(array $data, string $idAdmin = ''): bool
     {
         $idSewa  = trim($data['id_penyewaan'] ?? '');
@@ -33,6 +69,10 @@ class DetailPenyewaan
         $tglKmb  = trim($data['tgl_kembali'] ?? date('Y-m-d'));
         $manual  = (float)($data['jml_biaya'] ?? 0);
         $alasan  = trim($data['alasan'] ?? '');
+
+        $tglAktualDb = ($tglKmb !== '' && $tglKmb !== date('Y-m-d'))
+            ? ($tglKmb . ' ' . date('H:i:s'))
+            : date('Y-m-d H:i:s');
 
         $pdo = Database::getConnection();
         try {
@@ -61,7 +101,7 @@ class DetailPenyewaan
                     ':kid' => Database::generateId('pengembalian', 'id_pengembalian', 'KMB'),
                     ':sid' => $idSewa,
                     ':uid' => $sewa['id_pengguna'],
-                    ':tgl' => date('Y-m-d H:i:s'),
+                    ':tgl' => $tglAktualDb,
                     ':cat' => "[{$kondisi}] {$catatan}{$auditAdmin}",
                 ]
             );

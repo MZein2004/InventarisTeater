@@ -20,12 +20,24 @@ class PenyewaanController extends BaseController
         AuthMiddleware::check();
         $isAdmin = ($_SESSION['role'] ?? '') === 'admin';
         $status  = trim($_GET['status'] ?? '');
+        $trx     = new TransaksiPenyewaan();
+
+        if ($isAdmin) {
+            $inventaris = new BarangInventaris();
+            $this->render('penyewaan/index', [
+                'loans'        => $trx->getAll(null, ''),
+                'activeStatus' => $status,
+                'penyewaList'  => (new Admin())->getAllPengguna(),
+                'barangList'   => $inventaris->getAllFiltered('', '', '', null, null, true),
+            ]);
+            return;
+        }
+
         $this->render('penyewaan/index', [
-            'loans'        => (new TransaksiPenyewaan())->getAll($isAdmin ? null : (string)$_SESSION['id_pengguna'], $status),
+            'loans'        => $trx->getAll((string)$_SESSION['id_pengguna'], $status),
             'activeStatus' => $status,
         ]);
     }
-
     public function create(): void
     {
         $idBarang = trim($_GET['id_barang'] ?? '');
@@ -52,6 +64,24 @@ class PenyewaanController extends BaseController
         $this->redirect('page=penyewaan-saya');
     }
 
+    public function adminStore(): void
+    {
+        AuthMiddleware::check(true);
+        $this->requirePost();
+
+        $idPenyewa = trim((string)($_POST['id_pengguna'] ?? ''));
+        if ($idPenyewa === '') {
+            $this->redirect('page=penyewaan&error=' . urlencode('Pilih akun penyewa terlebih dahulu.'));
+        }
+
+        $hasil = (new Penyewa($idPenyewa))->ajukanSewa($_POST);
+        if (!$hasil['success']) {
+            $this->redirect('page=penyewaan&error=' . urlencode($hasil['message']));
+        }
+
+        $this->redirect('page=penyewaan&success=1');
+    }
+
     public function verifikasi(): void
     {
         AuthMiddleware::check(true);
@@ -69,11 +99,14 @@ class PenyewaanController extends BaseController
         $this->redirect('page=penyewaan');
     }
 
-    /** FR-10: Form Pengembalian Barang */
+    /** FR-10: Halaman Antrean & Pencatatan Pengembalian Barang */
     public function pengembalian(): void
     {
         AuthMiddleware::check(true);
-        $this->render('pengembalian/create', ['activeLoans' => (new TransaksiPenyewaan())->getpenyewaanAktif()]);
+        $this->render('pengembalian/create', [
+            'activeLoans' => (new TransaksiPenyewaan())->getPenyewaanAktif(),
+            'returnQueue' => (new DetailPenyewaan())->getAntreanPengembalian(),
+        ]);
     }
 
     /** FR-10, FR-12, FR-14: Proses Simpan Pengembalian & Kondisi Barang */
@@ -81,19 +114,23 @@ class PenyewaanController extends BaseController
     {
         AuthMiddleware::check(true);
         $this->requirePost();
-        (new DetailPenyewaan())->catatKondisiPengembalian($_POST, (string)($_SESSION['id_pengguna'] ?? ''));
-        $this->redirect('page=pengembalian');
+        $ok = (new DetailPenyewaan())->catatKondisiPengembalian($_POST, (string)($_SESSION['id_pengguna'] ?? ''));
+        $this->redirect($ok
+            ? 'page=pengembalian&success=1'
+            : 'page=pengembalian&error=' . urlencode('Gagal mencatat pengembalian barang. Pastikan transaksi masih aktif.'));
     }
 
-    /** FR-13: Laporan Inventaris & penyewaan */
+    /** FR-13: Laporan Inventaris & Penyewaan */
     public function laporan(): void
     {
         AuthMiddleware::check(true);
+        $periode = trim((string)($_GET['periode'] ?? ''));
         $this->render('laporan/index', [
-            'reports' => (new TransaksiPenyewaan())->getLaporan(trim($_GET['mulai'] ?? ''), trim($_GET['selesai'] ?? '')),
+            'laporan' => (new TransaksiPenyewaan())->getLaporanBulanan($periode),
         ]);
     }
 
+    /** Halaman Daftar Denda (Admin melihat semua & pelunasan; Penyewa melihat denda miliknya) */
     /** Halaman Daftar Denda (Admin melihat semua & pelunasan; Penyewa melihat denda miliknya) */
     public function denda(): void
     {
@@ -102,11 +139,22 @@ class PenyewaanController extends BaseController
         $status  = trim($_GET['status'] ?? '');
         $denda   = new Denda();
 
+        if ($isAdmin) {
+            $this->render('denda/index', [
+                'fines'         => $denda->getAll('', null),
+                'ringkasan'     => $denda->getRingkasan(),
+                'activeStatus'  => $status,
+                'items'         => (new BarangInventaris())->getAllSortedById(),
+                'recentRentals' => (new TransaksiPenyewaan())->getAll(null, ''),
+            ]);
+            return;
+        }
+
         $this->render('denda/index', [
-            'fines'        => $denda->getAll($status, $isAdmin ? null : (string)$_SESSION['id_pengguna']),
+            'fines'        => $denda->getAll($status, (string)$_SESSION['id_pengguna']),
             'ringkasan'    => $denda->getRingkasan(),
             'activeStatus' => $status,
-            'items'        => $isAdmin ? (new BarangInventaris())->getAllSortedById() : [],
+            'items'        => [],
         ]);
     }
 
