@@ -1,5 +1,5 @@
 <?php
-$baseUrl = $baseUrl ?? '/PeminjamanKostumdanPropertiTeater';
+$baseUrl = $baseUrl ?? rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
 $errorMessage = $errorMessage ?? '';
 ?>
 <!DOCTYPE html>
@@ -8,66 +8,83 @@ $errorMessage = $errorMessage ?? '';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Registrasi Peminjam - Sistem Inventaris Kostum & Properti Teater</title>
-    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/style.css">
+    <title>Daftar Akun - Ruang Peran</title>
+    <link rel="icon" type="image/png" href="<?= $baseUrl ?>/assets/images/favicon-ruang-peran.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/ruang-peran.css">
 </head>
 
-<body class="auth-body">
-    <main class="auth-container">
-        <div class="auth-card card">
-            <a href="<?= $baseUrl ?>/index.php?page=katalog" style="text-decoration: none; color: inherit;" title="Kembali ke Katalog Barang">
-                <div class="auth-header">
-                    <div class="brand-icon" aria-hidden="true">🎭</div>
-                    <h1>Daftar Akun Peminjam</h1>
-                    <p>Buat akun untuk meminjam kostum dan properti teater</p>
-                </div>
+<body class="rp-auth-body">
+
+    <header class="rp-navbar rp-navbar-glass">
+        <div class="rp-navbar-inner">
+            <a href="<?= $baseUrl ?>/index.php?page=home" class="rp-brand">
+                <img src="<?= $baseUrl ?>/assets/images/logo-ruang-peran.png" alt="Ruang Peran" class="rp-brand-img">
             </a>
+            <a href="<?= $baseUrl ?>/index.php?page=login" class="rp-nav-login-btn">Masuk</a>
+        </div>
+    </header>
+
+    <main class="rp-auth-main">
+        <aside class="rp-auth-poster">
+            <img src="<?= $baseUrl ?>/assets/images/poster-ruang-peran.png" alt="Ruang Peran">
+        </aside>
+
+        <section class="rp-auth-box">
+            <h1>Hallo, Sobat Panggung</h1>
+            <p class="rp-auth-sub">Silakan lengkapi data di bawah ini untuk membuat akun penyewa</p>
 
             <?php if ($errorMessage !== ''): ?>
-                <div class="alert alert-danger" role="alert">
-                    <?= htmlspecialchars($errorMessage, ENT_QUOTES, 'UTF-8') ?>
-                </div>
+                <div class="rp-alert rp-alert-error"><?= htmlspecialchars($errorMessage, ENT_QUOTES, 'UTF-8') ?></div>
             <?php endif; ?>
 
-            <form method="post" action="<?= $baseUrl ?>/index.php?action=register" class="auth-form">
-                <div class="form-group">
-                    <label for="nama">Nama Lengkap</label>
-                    <input type="text" id="nama" name="nama" class="form-control" placeholder="Masukkan nama lengkap" required>
+            <form action="<?= $baseUrl ?>/index.php?action=register" method="post" class="rp-auth-form">
+                <div class="rp-input-group">
+                    <label for="nama">Nama Lengkap *</label>
+                    <input type="text" id="nama" name="nama" class="rp-auth-input" placeholder="Masukkan nama lengkap" required>
                 </div>
 
-                <div class="form-group">
-                    <label for="no_id">NIM / NIK / No. Anggota</label>
-                    <input type="text" id="no_id" name="no_id" class="form-control" placeholder="Contoh: 23416255201001" required>
+                <div class="rp-input-group">
+                    <label for="no_id">NIM / NIK / Nomor Identitas *</label>
+                    <input type="text" id="no_id" name="no_id" class="rp-auth-input" placeholder="Contoh: 25416255201000" required>
                 </div>
 
-                <div class="form-group">
-                    <label for="no_telp">No. Telepon / WhatsApp</label>
-                    <input type="text" id="no_telp" name="no_telp" class="form-control" placeholder="Contoh: 081234567890" required>
+                <div class="rp-date-grid">
+                    <div class="rp-input-group">
+                        <label for="email">Email *</label>
+                        <input type="email" id="email" name="email" class="rp-auth-input" placeholder="nama@email.com" required>
+                    </div>
+                    <div class="rp-input-group">
+                        <label for="no_telp">No. WhatsApp *</label>
+                        <input type="tel" id="no_telp" name="no_telp" class="rp-auth-input" placeholder="0812xxxxxxxx" required>
+                    </div>
                 </div>
 
-                <div class="form-group">
-                    <label for="email">Email</label>
-                    <input type="email" id="email" name="email" class="form-control" placeholder="nama@email.com" required>
+                <div class="rp-date-grid">
+                    <div class="rp-input-group">
+                        <label for="password">Password (min. 6 karakter) *</label>
+                        <div class="rp-pass-wrap">
+                            <input type="password" id="password" name="password" class="rp-auth-input" minlength="6" placeholder="Password" required>
+                            <button type="button" class="rp-pass-toggle" onclick="rpTogglePassword('password', this)" aria-label="Tampilkan password">👁</button>
+                        </div>
+                    </div>
+                    <div class="rp-input-group">
+                        <label for="konfirmasi_password">Konfirmasi Password *</label>
+                        <div class="rp-pass-wrap">
+                            <input type="password" id="konfirmasi_password" name="konfirmasi_password" class="rp-auth-input" minlength="6" placeholder="Ulangi password" required>
+                            <button type="button" class="rp-pass-toggle" onclick="rpTogglePassword('konfirmasi_password', this)" aria-label="Tampilkan password">👁</button>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="form-group">
-                    <label for="password">Password (minimal 6 karakter)</label>
-                    <input type="password" id="password" name="password" class="form-control" minlength="6" placeholder="Buat password" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="konfirmasi_password">Konfirmasi Password</label>
-                    <input type="password" id="konfirmasi_password" name="konfirmasi_password" class="form-control" minlength="6" placeholder="Ulangi password" required>
-                </div>
-
-                <button type="submit" class="btn btn-primary btn-block">Daftar Sekarang</button>
+                <button type="submit" class="rp-btn-primary" style="border-radius:16px; height:52px; margin-top:8px;">Daftar Sekarang</button>
             </form>
-
-            <p class="auth-footer">
-                Sudah punya akun? <a href="<?= $baseUrl ?>/index.php?page=login">Login di sini</a>
-            </p>
-        </div>
+        </section>
     </main>
+
+    <script src="<?= $baseUrl ?>/assets/js/main.js"></script>
 </body>
 
 </html>

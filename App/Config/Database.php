@@ -4,12 +4,25 @@ declare(strict_types=1);
 
 namespace App\Config;
 
+use InvalidArgumentException;
 use PDO;
 use PDOException;
 
 class Database
 {
     private static ?PDO $pdo = null;
+
+    // Whitelist tabel dan kolom yang diizinkan untuk generateId()
+    private const ALLOWED_ID_TARGETS = [
+        'pengguna'          => ['id_pengguna'],
+        'kategori'          => ['id_kategori'],
+        'barang_inventaris' => ['id_barang'],
+        'unit_barang'       => ['id_unit'],
+        'penyewaan'        => ['id_penyewaan'],
+        'detail_penyewaan' => ['id_detail'],
+        'pengembalian'      => ['id_pengembalian'],
+        'denda'             => ['id_denda'],
+    ];
 
     public static function getConnection(): PDO
     {
@@ -26,6 +39,7 @@ class Database
                     ]
                 );
             } catch (PDOException $e) {
+                error_log('[DB Connection Error] ' . $e->getMessage());
                 http_response_code(500);
                 exit('Koneksi database gagal.');
             }
@@ -54,7 +68,22 @@ class Database
 
     public static function generateId(string $table, string $column, string $prefix): string
     {
-        $row  = self::fetchOne("SELECT MAX($column) AS max_id FROM $table WHERE $column LIKE :p", [':p' => $prefix . '%']);
+        $tableNorm  = strtolower(trim($table));
+        $columnNorm = strtolower(trim($column));
+
+        if (
+            !preg_match('/^[a-zA-Z0-9_]+$/', $tableNorm) ||
+            !preg_match('/^[a-zA-Z0-9_]+$/', $columnNorm) ||
+            !isset(self::ALLOWED_ID_TARGETS[$tableNorm]) ||
+            !in_array($columnNorm, self::ALLOWED_ID_TARGETS[$tableNorm], true)
+        ) {
+            throw new InvalidArgumentException('Target tabel atau kolom ID tidak valid.');
+        }
+
+        $row  = self::fetchOne(
+            "SELECT MAX(`$columnNorm`) AS max_id FROM `$tableNorm` WHERE `$columnNorm` LIKE :p",
+            [':p' => $prefix . '%']
+        );
         $next = ($row && !empty($row['max_id'])) ? ((int)substr((string)$row['max_id'], strlen($prefix)) + 1) : 1;
         return $prefix . str_pad((string)$next, 8 - strlen($prefix), '0', STR_PAD_LEFT);
     }

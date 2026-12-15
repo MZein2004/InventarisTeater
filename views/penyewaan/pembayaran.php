@@ -1,14 +1,14 @@
-<!-- views/peminjaman/pembayaran.php -->
+<!-- views/penyewaan/pembayaran.php -->
 <?php
 $pageTitle    = 'Instruksi Pembayaran - Ruang Peran';
-$activeMenu   = 'peminjaman';
+$activeMenu   = 'penyewaan';
 $transaksi    = $transaksi ?? [];
 $errorMessage = $errorMessage ?? '';
 $infoMessage  = $infoMessage ?? '';
 
 require __DIR__ . '/../layouts/header.php';
 
-$idPeminjaman = (string)($transaksi['id_peminjaman'] ?? '');
+$idpenyewaan = (string)($transaksi['id_penyewaan'] ?? '');
 $metode       = (string)($transaksi['metode_pembayaran'] ?? 'QRIS');
 $totalBayar   = (float)($transaksi['total_biaya'] ?? 0);
 $statusBayar  = (string)($transaksi['status_pembayaran'] ?? 'Belum dibayar');
@@ -31,7 +31,7 @@ $statusBayar  = (string)($transaksi['status_pembayaran'] ?? 'Belum dibayar');
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
             <h2 class="rp-section-heading" style="margin:0;">Instruksi Pembayaran</h2>
             <span style="font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; background:#FDF7F7; color:var(--rp-primary); border:1px solid var(--rp-border);">
-                <?= htmlspecialchars($idPeminjaman, ENT_QUOTES, 'UTF-8') ?>
+                <?= htmlspecialchars($idpenyewaan, ENT_QUOTES, 'UTF-8') ?>
             </span>
         </div>
 
@@ -91,7 +91,7 @@ $statusBayar  = (string)($transaksi['status_pembayaran'] ?? 'Belum dibayar');
         <?php if ($statusBayar === 'Belum dibayar'): ?>
             <form method="post" action="<?= $baseUrl ?>/index.php?action=upload-bukti" enctype="multipart/form-data">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                <input type="hidden" name="id_peminjaman" value="<?= htmlspecialchars($idPeminjaman, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idpenyewaan, ENT_QUOTES, 'UTF-8') ?>">
 
                 <div class="rp-input-group">
                     <label for="bukti_pembayaran">Unggah Bukti Pembayaran (JPG/PNG) *</label>

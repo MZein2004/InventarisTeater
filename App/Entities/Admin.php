@@ -15,19 +15,28 @@ class Admin extends Pengguna
         return $barang->simpanBaru($file);
     }
 
-    public function verifikasiPeminjaman(string $idTransaksi, string $keputusan): bool
+    public function verifikasipenyewaan(string $idTransaksi, string $keputusan): bool
     {
-        return (new TransaksiPeminjaman())->updateStatus($idTransaksi, $keputusan);
+        return (new TransaksiPenyewaan())->updateStatus($idTransaksi, $keputusan);
     }
 
     public function getAllPengguna(): array
     {
-        return Database::fetchAll("SELECT id_pengguna, nama, email, no_telp, no_id, role FROM pengguna ORDER BY id_pengguna ASC");
+        return Database::fetchAll(
+            "SELECT u.id_pengguna, u.nama, u.email, u.no_telp, u.no_id, u.role,
+                    CASE WHEN TRIM(COALESCE(u.password, '')) <> '' THEN 'Aktif' ELSE 'Nonaktif' END AS status_akun,
+                    COUNT(p.id_penyewaan) AS total_transaksi,
+                    MAX(p.tgl_pengajuan) AS aktivitas_terakhir
+             FROM pengguna u
+             LEFT JOIN penyewaan p ON u.id_pengguna = p.id_pengguna
+             GROUP BY u.id_pengguna, u.nama, u.email, u.no_telp, u.no_id, u.role, u.password
+             ORDER BY u.id_pengguna DESC"
+        );
     }
 
     public function simpanPengguna(array $data): bool
     {
-        $role = in_array($data['role'] ?? '', ['admin', 'peminjam'], true) ? $data['role'] : 'peminjam';
+        $role = in_array($data['role'] ?? '', ['admin', 'penyewa'], true) ? $data['role'] : 'penyewa';
         $id   = Database::generateId('pengguna', 'id_pengguna', $role === 'admin' ? 'ADM' : 'USR');
 
         return Database::exec(
@@ -47,7 +56,7 @@ class Admin extends Pengguna
 
     public function updatePengguna(string $id, array $data): bool
     {
-        $role = in_array($data['role'] ?? '', ['admin', 'peminjam'], true) ? $data['role'] : 'peminjam';
+        $role = in_array($data['role'] ?? '', ['admin', 'penyewa'], true) ? $data['role'] : 'penyewa';
         $params = [
             ':nama' => trim($data['nama']),
             ':email' => trim($data['email']),
@@ -69,8 +78,44 @@ class Admin extends Pengguna
         );
     }
 
-    public function hapusPengguna(string $id): bool
+    public function isDuplicateEmailOrNoId(string $email, string $noId, ?string $excludeUserId = null): ?string
     {
-        return Database::exec("DELETE FROM pengguna WHERE id_pengguna = :id", [':id' => $id]);
+        $sqlEmail = 'SELECT id_pengguna FROM pengguna WHERE LOWER(email) = :email'
+            . ($excludeUserId !== null ? ' AND id_pengguna != :exclude' : '') . ' LIMIT 1';
+        $paramsEmail = [':email' => strtolower(trim($email))];
+        if ($excludeUserId !== null) {
+            $paramsEmail[':exclude'] = $excludeUserId;
+        }
+        if (Database::fetchOne($sqlEmail, $paramsEmail)) {
+            return 'Alamat email sudah digunakan oleh akun lain.';
+        }
+
+        $sqlNoId = 'SELECT id_pengguna FROM pengguna WHERE no_id = :no_id'
+            . ($excludeUserId !== null ? ' AND id_pengguna != :exclude' : '') . ' LIMIT 1';
+        $paramsNoId = [':no_id' => trim($noId)];
+        if ($excludeUserId !== null) {
+            $paramsNoId[':exclude'] = $excludeUserId;
+        }
+        if (Database::fetchOne($sqlNoId, $paramsNoId)) {
+            return 'Nomor identitas (NIM / NIK) sudah terdaftar pada akun lain.';
+        }
+
+        return null;
+    }
+
+    public function hapusPengguna(string $idPengguna): void
+    {
+        $cek = Database::fetchOne(
+            'SELECT COUNT(*) AS total FROM penyewaan WHERE id_pengguna = :id',
+            [':id' => $idPengguna]
+        );
+
+        if ((int)($cek['total'] ?? 0) > 0) {
+            throw new \RuntimeException(
+                'Pengguna tidak dapat dihapus karena masih memiliki riwayat transaksi penyewaan.'
+            );
+        }
+
+        Database::exec('DELETE FROM pengguna WHERE id_pengguna = :id', [':id' => $idPengguna]);
     }
 }

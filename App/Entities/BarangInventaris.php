@@ -230,25 +230,34 @@ class BarangInventaris
         }
     }
 
-    public function hapus(string $idBarang): bool
+    // Di App/Entities/BarangInventaris.php -> hapus()
+    public function hapus(string $idBarang): void
     {
+        $cek = Database::fetchOne(
+            'SELECT COUNT(*) AS total FROM detail_penyewaan WHERE id_barang = :id',
+            [':id' => $idBarang]
+        );
+
+        if ((int)($cek['total'] ?? 0) > 0) {
+            throw new \RuntimeException(
+                'Barang tidak dapat dihapus karena masih memiliki riwayat atau transaksi penyewaan terkait.'
+            );
+        }
+
         $pdo = Database::getConnection();
         try {
             $pdo->beginTransaction();
-            Database::exec("DELETE FROM unit_barang WHERE id_barang = :id", [':id' => $idBarang]);
-            Database::exec("DELETE FROM barang_inventaris WHERE id_barang = :id", [':id' => $idBarang]);
+            Database::exec('DELETE FROM unit_barang WHERE id_barang = :id', [':id' => $idBarang]);
+            Database::exec('DELETE FROM barang_inventaris WHERE id_barang = :id', [':id' => $idBarang]);
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
-            return true;
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            $this->lastError = $e->getMessage();
-            return false;
+            throw $e;
         }
     }
-
     public function findRowById(string $idBarang): ?array
     {
         return AlgoritmaDAA::memoize("barang_{$idBarang}", function () use ($idBarang) {
@@ -278,17 +287,17 @@ class BarangInventaris
                         u.id_unit, COALESCE(u.nama_barang, b.id_barang) AS nama_barang,
                         COALESCE(u.jumlah_tersedia, b.jumlah_stok) AS jumlah_tersedia,
                         COALESCE(k.nama_kategori, '-') AS nama_kategori,
-                        COALESCE(pjm.sedang_dipinjam, 0) AS jumlah_dipinjam
+                        COALESCE(swa.sedang_disewa, 0) AS jumlah_disewa
                  FROM barang_inventaris b
                  LEFT JOIN unit_barang u ON b.id_barang = u.id_barang
                  LEFT JOIN kategori k ON b.id_kategori = k.id_kategori
                  LEFT JOIN (
-                     SELECT dp.id_barang, SUM(CAST(dp.jml_dipinjam AS UNSIGNED)) AS sedang_dipinjam
-                     FROM detail_peminjaman dp
-                     JOIN peminjaman p ON dp.id_peminjaman = p.id_peminjaman
-                     WHERE p.status_peminjaman IN ('Disetujui', 'Dipinjam')
+                     SELECT dp.id_barang, SUM(CAST(dp.jml_disewa AS UNSIGNED)) AS sedang_disewa
+                     FROM detail_penyewaan dp
+                     JOIN penyewaan p ON dp.id_penyewaan = p.id_penyewaan
+                     WHERE p.status_penyewaan IN ('Disetujui', 'Disewa')
                      GROUP BY dp.id_barang
-                 ) pjm ON b.id_barang = pjm.id_barang
+                 ) swa ON b.id_barang = swa.id_barang
                  ORDER BY b.id_barang ASC"
             );
         });
@@ -310,13 +319,13 @@ class BarangInventaris
             }
 
             $tersedia       = (int)($row['jumlah_tersedia'] ?? 0);
-            $dipinjam       = (int)($row['jumlah_dipinjam'] ?? 0);
+            $disewa         = (int)($row['jumlah_disewa'] ?? 0);
             $harga          = (float)($row['harga_sewa'] ?? 0);
             $dalamPerbaikan = (strcasecmp((string)($row['kondisi'] ?? ''), 'Dalam Perbaikan') === 0);
 
             if ($status === 'perbaikan' && !$dalamPerbaikan) return false;
-            if ($status === 'dipinjam' && ($dalamPerbaikan || $dipinjam <= 0)) return false;
-            if ($status === 'tersedia' && ($dalamPerbaikan || $dipinjam > 0 || $tersedia <= 0)) return false;
+            if ($status === 'disewa' && ($dalamPerbaikan || $disewa <= 0)) return false;
+            if ($status === 'tersedia' && ($dalamPerbaikan || $disewa > 0 || $tersedia <= 0)) return false;
 
             if ($hanyaTersedia && ($dalamPerbaikan || $tersedia <= 0)) {
                 return false;
@@ -358,14 +367,30 @@ class BarangInventaris
 
     /* ================= CRUD KATEGORI (FR-03) ================= */
 
+    private function hasKategoriStatusColumn(): bool
+    {
+        return AlgoritmaDAA::memoize('kategori_has_status_col', function (): bool {
+            $col = Database::fetchOne("SHOW COLUMNS FROM kategori LIKE 'status'");
+            return $col !== null;
+        });
+    }
+
     public function getAllKategori(): array
     {
         return AlgoritmaDAA::memoize('all_kategori', function () {
+            $hasStatus = $this->hasKategoriStatusColumn();
+            $statusSelect = $hasStatus ? "COALESCE(k.status, 'Aktif') AS status" : "'Aktif' AS status";
+            $groupBy = $hasStatus
+                ? "k.id_kategori, k.nama_kategori, k.deskripsi, k.status"
+                : "k.id_kategori, k.nama_kategori, k.deskripsi";
+
             return Database::fetchAll(
-                "SELECT k.id_kategori, k.nama_kategori, k.deskripsi, COUNT(b.id_barang) AS jumlah_barang
+                "SELECT k.id_kategori, k.nama_kategori, k.deskripsi, {$statusSelect},
+                        COUNT(DISTINCT b.id_barang) AS jumlah_barang,
+                        COALESCE(SUM(b.jumlah_stok), 0) AS total_unit
                  FROM kategori k
                  LEFT JOIN barang_inventaris b ON k.id_kategori = b.id_kategori
-                 GROUP BY k.id_kategori, k.nama_kategori, k.deskripsi
+                 GROUP BY {$groupBy}
                  ORDER BY k.id_kategori ASC"
             );
         });
@@ -392,21 +417,36 @@ class BarangInventaris
         return $ok;
     }
 
-    public function updateKategori(string $idKategori, string $namaKategori, string $deskripsi = ''): bool
+    public function updateKategori(string $idKategori, string $namaKategori, string $deskripsi = '', string $status = 'Aktif'): bool
     {
         $nama = trim($namaKategori);
         if ($idKategori === '' || $nama === '') {
             return false;
         }
 
-        $ok = Database::exec(
-            "UPDATE kategori SET nama_kategori = :nama, deskripsi = :desc WHERE id_kategori = :id",
-            [
-                ':nama' => $nama,
-                ':desc' => trim($deskripsi),
-                ':id'   => $idKategori,
-            ]
-        );
+        $statusValid = in_array($status, ['Aktif', 'Diarsipkan'], true) ? $status : 'Aktif';
+
+        if ($this->hasKategoriStatusColumn()) {
+            $ok = Database::exec(
+                "UPDATE kategori SET nama_kategori = :nama, deskripsi = :desc, status = :status WHERE id_kategori = :id",
+                [
+                    ':nama'   => $nama,
+                    ':desc'   => trim($deskripsi),
+                    ':status' => $statusValid,
+                    ':id'     => $idKategori,
+                ]
+            );
+        } else {
+            $ok = Database::exec(
+                "UPDATE kategori SET nama_kategori = :nama, deskripsi = :desc WHERE id_kategori = :id",
+                [
+                    ':nama' => $nama,
+                    ':desc' => trim($deskripsi),
+                    ':id'   => $idKategori,
+                ]
+            );
+        }
+
         if ($ok) {
             AlgoritmaDAA::clearMemo();
         }
@@ -415,11 +455,20 @@ class BarangInventaris
 
     public function hapusKategori(string $idKategori): bool
     {
-        $dipakai = Database::fetchOne("SELECT COUNT(*) AS c FROM barang_inventaris WHERE id_kategori = :id", [':id' => $idKategori]);
-        if ((int)($dipakai['c'] ?? 0) > 0) {
+        if ($idKategori === '') {
             return false;
         }
-        $ok = Database::exec("DELETE FROM kategori WHERE id_kategori = :id", [':id' => $idKategori]);
+
+        $cek = Database::fetchOne(
+            'SELECT COUNT(*) AS total FROM barang_inventaris WHERE id_kategori = :id',
+            [':id' => $idKategori]
+        );
+
+        if ((int)($cek['total'] ?? 0) > 0) {
+            return false;
+        }
+
+        $ok = Database::exec('DELETE FROM kategori WHERE id_kategori = :id', [':id' => $idKategori]);
         if ($ok) {
             AlgoritmaDAA::clearMemo();
         }
@@ -430,15 +479,53 @@ class BarangInventaris
     {
         return AlgoritmaDAA::memoize('stats_dashboard', function () {
             $stok      = Database::fetchOne("SELECT COALESCE(SUM(jumlah_stok), 0) AS t, COALESCE(SUM(jumlah_tersedia), 0) AS s FROM unit_barang");
+            $jenis     = Database::fetchOne("SELECT COUNT(*) AS j FROM barang_inventaris");
             $perhatian = Database::fetchOne("SELECT COUNT(*) AS c FROM unit_barang WHERE kondisi IN ('Dalam Perbaikan', 'Rusak')");
             $total     = (int)($stok['t'] ?? 0);
             $tersedia  = (int)($stok['s'] ?? 0);
             return [
-                'total'     => $total,
-                'tersedia'  => $tersedia,
-                'dipinjam'  => max(0, $total - $tersedia),
-                'perhatian' => (int)($perhatian['c'] ?? 0),
+                'total'        => $total,
+                'jenis_barang' => (int)($jenis['j'] ?? 0),
+                'tersedia'     => $tersedia,
+                'disewa'       => max(0, $total - $tersedia),
+                'perhatian'    => (int)($perhatian['c'] ?? 0),
             ];
         });
+    }
+
+    public function getDistribusiKategori(): array
+    {
+        return AlgoritmaDAA::memoize('distribusi_kategori', function () {
+            return Database::fetchAll(
+                "SELECT k.id_kategori, k.nama_kategori,
+                        COUNT(DISTINCT b.id_barang) AS jumlah_jenis,
+                        COALESCE(SUM(u.jumlah_stok), 0) AS total_unit,
+                        COALESCE(SUM(u.jumlah_tersedia), 0) AS unit_tersedia
+                 FROM kategori k
+                 LEFT JOIN barang_inventaris b ON k.id_kategori = b.id_kategori
+                 LEFT JOIN unit_barang u ON b.id_barang = u.id_barang
+                 GROUP BY k.id_kategori, k.nama_kategori
+                 ORDER BY total_unit DESC, k.id_kategori ASC"
+            );
+        });
+    }
+
+    public function getStokKritisAtauPerbaikan(int $limit = 5): array
+    {
+        $limit = max(1, min(15, $limit));
+        return Database::fetchAll(
+            "SELECT b.id_barang, COALESCE(u.nama_barang, b.id_barang) AS nama_barang,
+                    COALESCE(k.nama_kategori, '-') AS nama_kategori,
+                    COALESCE(u.jumlah_tersedia, b.jumlah_stok) AS jumlah_tersedia,
+                    b.jumlah_stok, b.kondisi, b.foto
+             FROM barang_inventaris b
+             LEFT JOIN unit_barang u ON b.id_barang = u.id_barang
+             LEFT JOIN kategori k ON b.id_kategori = k.id_kategori
+             WHERE b.kondisi IN ('Dalam Perbaikan', 'Rusak')
+                OR COALESCE(u.jumlah_tersedia, b.jumlah_stok) <= 1
+             ORDER BY (b.kondisi IN ('Dalam Perbaikan', 'Rusak')) DESC,
+                      COALESCE(u.jumlah_tersedia, b.jumlah_stok) ASC
+             LIMIT {$limit}"
+        );
     }
 }

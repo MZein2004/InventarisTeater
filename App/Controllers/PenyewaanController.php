@@ -6,37 +6,49 @@ namespace App\Controllers;
 
 use App\Entities\Admin;
 use App\Entities\BarangInventaris;
-use App\Entities\DetailPeminjaman;
-use App\Entities\Peminjam;
-use App\Entities\TransaksiPeminjaman;
+use App\Entities\DetailPenyewaan;
+use App\Entities\Penyewa;
+use App\Entities\TransaksiPenyewaan;
 use App\Middleware\AuthMiddleware;
 use App\Entities\Denda;
 use App\Config\Database;
 
-class PeminjamanController extends BaseController
+class PenyewaanController extends BaseController
 {
     public function index(): void
     {
         AuthMiddleware::check();
         $isAdmin = ($_SESSION['role'] ?? '') === 'admin';
         $status  = trim($_GET['status'] ?? '');
-        $this->render('peminjaman/index', [
-            'loans'        => (new TransaksiPeminjaman())->getAll($isAdmin ? null : (string)$_SESSION['id_pengguna'], $status),
+        $trx     = new TransaksiPenyewaan();
+
+        if ($isAdmin) {
+            $inventaris = new BarangInventaris();
+            $this->render('penyewaan/index', [
+                'loans'        => $trx->getAll(null, ''),
+                'activeStatus' => $status,
+                'penyewaList'  => (new Admin())->getAllPengguna(),
+                'barangList'   => $inventaris->getAllFiltered('', '', '', null, null, true),
+            ]);
+            return;
+        }
+
+        $this->render('penyewaan/index', [
+            'loans'        => $trx->getAll((string)$_SESSION['id_pengguna'], $status),
             'activeStatus' => $status,
         ]);
     }
-
     public function create(): void
     {
         $idBarang = trim($_GET['id_barang'] ?? '');
         if (!isset($_SESSION['id_pengguna'])) {
-            $_SESSION['redirect_after_login'] = 'page=peminjaman-create&id_barang=' . urlencode($idBarang);
+            $_SESSION['redirect_after_login'] = 'page=penyewaan-create&id_barang=' . urlencode($idBarang);
             $this->redirect('page=login&auth_required=1');
         }
 
         $barang = (new BarangInventaris())->findRowById($idBarang);
         if (!$barang || (int)$barang['jumlah_tersedia'] < 1) exit('Barang tidak tersedia.');
-        $this->render('peminjaman/create', ['barang' => $barang]);
+        $this->render('penyewaan/create', ['barang' => $barang]);
     }
 
     public function store(): void
@@ -47,33 +59,54 @@ class PeminjamanController extends BaseController
             $this->redirect('page=login&auth_required=1');
         }
 
-        $hasil = (new Peminjam((string)$_SESSION['id_pengguna']))->ajukanPinjaman($_POST);
+        $hasil = (new Penyewa((string)$_SESSION['id_pengguna']))->ajukanSewa($_POST);
         if (!$hasil['success']) exit(htmlspecialchars($hasil['message'], ENT_QUOTES, 'UTF-8'));
-        $this->redirect('page=peminjaman-saya');
+        $this->redirect('page=penyewaan-saya');
+    }
+
+    public function adminStore(): void
+    {
+        AuthMiddleware::check(true);
+        $this->requirePost();
+
+        $idPenyewa = trim((string)($_POST['id_pengguna'] ?? ''));
+        if ($idPenyewa === '') {
+            $this->redirect('page=penyewaan&error=' . urlencode('Pilih akun penyewa terlebih dahulu.'));
+        }
+
+        $hasil = (new Penyewa($idPenyewa))->ajukanSewa($_POST);
+        if (!$hasil['success']) {
+            $this->redirect('page=penyewaan&error=' . urlencode($hasil['message']));
+        }
+
+        $this->redirect('page=penyewaan&success=1');
     }
 
     public function verifikasi(): void
     {
         AuthMiddleware::check(true);
         $this->requirePost();
-        (new Admin())->verifikasiPeminjaman(trim($_POST['id_peminjaman'] ?? ''), trim($_POST['aksi'] ?? ''));
-        $this->redirect('page=peminjaman');
+        (new Admin())->verifikasiPenyewaan(trim($_POST['id_penyewaan'] ?? ''), trim($_POST['aksi'] ?? ''));
+        $tujuan = (($_POST['redirect_back'] ?? '') === 'dashboard') ? 'page=dashboard' : 'page=penyewaan';
+        $this->redirect($tujuan);
     }
-
-    /** FR-09: Konfirmasi penyerahan fisik barang (Disetujui -> Dipinjam) */
+    /** FR-09: Konfirmasi penyerahan fisik barang (Disetujui -> Disewa) */
     public function serahkan(): void
     {
         AuthMiddleware::check(true);
         $this->requirePost();
-        (new TransaksiPeminjaman())->updateStatus(trim($_POST['id_peminjaman'] ?? ''), 'Dipinjam');
-        $this->redirect('page=peminjaman');
+        (new TransaksiPenyewaan())->updateStatus(trim($_POST['id_penyewaan'] ?? ''), 'Disewa');
+        $this->redirect('page=penyewaan');
     }
 
-    /** FR-10: Form Pengembalian Barang */
+    /** FR-10: Halaman Antrean & Pencatatan Pengembalian Barang */
     public function pengembalian(): void
     {
         AuthMiddleware::check(true);
-        $this->render('pengembalian/create', ['activeLoans' => (new TransaksiPeminjaman())->getPeminjamanAktif()]);
+        $this->render('pengembalian/create', [
+            'activeLoans' => (new TransaksiPenyewaan())->getPenyewaanAktif(),
+            'returnQueue' => (new DetailPenyewaan())->getAntreanPengembalian(),
+        ]);
     }
 
     /** FR-10, FR-12, FR-14: Proses Simpan Pengembalian & Kondisi Barang */
@@ -81,20 +114,24 @@ class PeminjamanController extends BaseController
     {
         AuthMiddleware::check(true);
         $this->requirePost();
-        (new DetailPeminjaman())->catatKondisiPengembalian($_POST, (string)($_SESSION['id_pengguna'] ?? ''));
-        $this->redirect('page=pengembalian');
+        $ok = (new DetailPenyewaan())->catatKondisiPengembalian($_POST, (string)($_SESSION['id_pengguna'] ?? ''));
+        $this->redirect($ok
+            ? 'page=pengembalian&success=1'
+            : 'page=pengembalian&error=' . urlencode('Gagal mencatat pengembalian barang. Pastikan transaksi masih aktif.'));
     }
 
-    /** FR-13: Laporan Inventaris & Peminjaman */
+    /** FR-13: Laporan Inventaris & Penyewaan */
     public function laporan(): void
     {
         AuthMiddleware::check(true);
+        $periode = trim((string)($_GET['periode'] ?? ''));
         $this->render('laporan/index', [
-            'reports' => (new TransaksiPeminjaman())->getLaporan(trim($_GET['mulai'] ?? ''), trim($_GET['selesai'] ?? '')),
+            'laporan' => (new TransaksiPenyewaan())->getLaporanBulanan($periode),
         ]);
     }
 
-    /** Halaman Daftar Denda (Admin melihat semua & pelunasan; Peminjam melihat denda miliknya) */
+    /** Halaman Daftar Denda (Admin melihat semua & pelunasan; Penyewa melihat denda miliknya) */
+    /** Halaman Daftar Denda (Admin melihat semua & pelunasan; Penyewa melihat denda miliknya) */
     public function denda(): void
     {
         AuthMiddleware::check();
@@ -102,11 +139,22 @@ class PeminjamanController extends BaseController
         $status  = trim($_GET['status'] ?? '');
         $denda   = new Denda();
 
+        if ($isAdmin) {
+            $this->render('denda/index', [
+                'fines'         => $denda->getAll('', null),
+                'ringkasan'     => $denda->getRingkasan(),
+                'activeStatus'  => $status,
+                'items'         => (new BarangInventaris())->getAllSortedById(),
+                'recentRentals' => (new TransaksiPenyewaan())->getAll(null, ''),
+            ]);
+            return;
+        }
+
         $this->render('denda/index', [
-            'fines'        => $denda->getAll($status, $isAdmin ? null : (string)$_SESSION['id_pengguna']),
+            'fines'        => $denda->getAll($status, (string)$_SESSION['id_pengguna']),
             'ringkasan'    => $denda->getRingkasan(),
             'activeStatus' => $status,
-            'items'        => $isAdmin ? (new BarangInventaris())->getAllSortedById() : [],
+            'items'        => [],
         ]);
     }
 
@@ -126,7 +174,7 @@ class PeminjamanController extends BaseController
         $this->redirect('page=denda');
     }
 
-    /** Halaman Keranjang Peminjaman Multi-Barang */
+    /** Halaman Keranjang penyewaan Multi-Barang */
     public function keranjang(): void
     {
         $keranjang  = $_SESSION['keranjang'] ?? [];
@@ -153,7 +201,7 @@ class PeminjamanController extends BaseController
             );
         }
 
-        $this->render('peminjaman/keranjang', [
+        $this->render('penyewaan/keranjang', [
             'cartItems'    => $cartItems,
             'userProfile'  => $userProfile,
             'errorMessage' => $_GET['error'] ?? '',
@@ -167,7 +215,7 @@ class PeminjamanController extends BaseController
         $this->requirePost();
 
         $idBarang = trim((string)($_POST['id_barang'] ?? ''));
-        $jumlah   = max(1, (int)($_POST['jml_dipinjam'] ?? 1));
+        $jumlah   = max(1, (int)($_POST['jml_disewa'] ?? 1));
         $ukuran   = trim((string)($_POST['ukuran'] ?? ''));
         $barang   = (new BarangInventaris())->findRowById($idBarang);
 
@@ -230,7 +278,7 @@ class PeminjamanController extends BaseController
         }
 
         $keranjang = $_SESSION['keranjang'] ?? [];
-        $hasil     = (new Peminjam((string)$_SESSION['id_pengguna']))->ajukanPinjamanKeranjang($keranjang, $_POST);
+        $hasil     = (new Penyewa((string)$_SESSION['id_pengguna']))->ajukanSewaKeranjang($keranjang, $_POST);
 
         if (!$hasil['success']) {
             $this->redirect('page=keranjang&error=' . urlencode($hasil['message']));
@@ -238,55 +286,21 @@ class PeminjamanController extends BaseController
 
         unset($_SESSION['keranjang']);
 
-        $idPeminjaman = (string)($hasil['id_peminjaman'] ?? $hasil['id'] ?? '');
-        if ($idPeminjaman === '') {
+        $idpenyewaan = (string)($hasil['id_penyewaan'] ?? $hasil['id'] ?? '');
+        if ($idpenyewaan === '') {
             $terbaru = Database::fetchOne(
-                "SELECT id_peminjaman FROM peminjaman WHERE id_pengguna = :uid ORDER BY id_peminjaman DESC LIMIT 1",
+                "SELECT id_penyewaan FROM penyewaan WHERE id_pengguna = :uid ORDER BY id_penyewaan DESC LIMIT 1",
                 [':uid' => (string)($_SESSION['id_pengguna'] ?? '')]
             );
-            $idPeminjaman = (string)($terbaru['id_peminjaman'] ?? '');
+            $idpenyewaan = (string)($terbaru['id_penyewaan'] ?? '');
         }
 
-        if ($idPeminjaman !== '') {
-            $this->redirect("page=pembayaran&id={$idPeminjaman}");
+        if ($idpenyewaan !== '') {
+            $this->redirect("page=pembayaran&id={$idpenyewaan}");
         }
-        $this->redirect('page=peminjaman-saya');
+        $this->redirect('page=penyewaan-saya');
     }
-    /** Penyewa mengunggah bukti transfer sewa */
-    public function uploadBukti(): void
-    {
-        $this->requirePost();
-        $idPeminjaman = trim((string)($_POST['id_peminjaman'] ?? ''));
-        $idPengguna   = (string)($_SESSION['id_pengguna'] ?? '');
 
-        if (empty($_FILES['bukti_pembayaran']['name'])) {
-            $this->redirect("page=pembayaran&id={$idPeminjaman}&error=" . urlencode('Pilih file gambar bukti pembayaran terlebih dahulu.'));
-        }
-
-        $ext      = strtolower(pathinfo((string)$_FILES['bukti_pembayaran']['name'], PATHINFO_EXTENSION));
-        $allowed  = ['jpg', 'jpeg', 'png', 'webp'];
-        if (!in_array($ext, $allowed, true)) {
-            $this->redirect("page=pembayaran&id={$idPeminjaman}&error=" . urlencode('Format file harus JPG, PNG, atau WEBP.'));
-        }
-
-        $namaFile = 'bukti_' . $idPeminjaman . '_' . time() . '.' . $ext;
-        $tujuan   = dirname(__DIR__, 2) . '/assets/uploads/' . $namaFile;
-
-        if (move_uploaded_file((string)$_FILES['bukti_pembayaran']['tmp_name'], $tujuan)) {
-            Database::exec(
-                "UPDATE peminjaman
-             SET bukti_pembayaran = :bukti, status_pembayaran = 'Menunggu verifikasi'
-             WHERE id_peminjaman = :id AND id_pengguna = :uid",
-                [
-                    ':bukti' => $namaFile,
-                    ':id'    => $idPeminjaman,
-                    ':uid'   => $idPengguna,
-                ]
-            );
-        }
-
-        $this->redirect("page=pembayaran&id={$idPeminjaman}&uploaded=1");
-    }
 
     /** Admin memverifikasi bukti pembayaran sewa ('Lunas' atau 'Tolak') */
     public function verifikasiBayar(): void
@@ -294,23 +308,12 @@ class PeminjamanController extends BaseController
         AuthMiddleware::check(true);
         $this->requirePost();
 
-        $idPjm = trim((string)($_POST['id_peminjaman'] ?? ''));
+        $idPjm = trim((string)($_POST['id_penyewaan'] ?? ''));
         $aksi  = trim((string)($_POST['aksi'] ?? 'Lunas'));
-        (new TransaksiPeminjaman())->verifikasiPembayaran($idPjm, $aksi);
+        (new TransaksiPenyewaan())->verifikasiPembayaran($idPjm, $aksi);
 
-        $this->redirect('page=peminjaman');
-    }
-
-    /** Penyewa mengunggah bukti transfer denda */
-    public function dendaUploadBukti(): void
-    {
-        AuthMiddleware::check();
-        $this->requirePost();
-
-        $idDenda = trim((string)($_POST['id_denda'] ?? ''));
-        (new Denda())->uploadBuktiDenda($idDenda, $_FILES['bukti_pembayaran'] ?? null);
-
-        $this->redirect('page=denda');
+        $tujuan = (($_POST['redirect_back'] ?? '') === 'dashboard') ? 'page=dashboard' : 'page=penyewaan';
+        $this->redirect($tujuan);
     }
 
     /** Admin memverifikasi bukti pembayaran denda ('Dibayar' atau 'Tolak') */
@@ -328,19 +331,19 @@ class PeminjamanController extends BaseController
     }
     public function showPembayaran(): void
     {
-        $idPeminjaman = trim((string)($_GET['id'] ?? ''));
+        $idpenyewaan = trim((string)($_GET['id'] ?? ''));
         $idPengguna   = (string)($_SESSION['id_pengguna'] ?? '');
 
         $transaksi = Database::fetchOne(
-            "SELECT * FROM peminjaman WHERE id_peminjaman = :id AND id_pengguna = :uid LIMIT 1",
-            [':id' => $idPeminjaman, ':uid' => $idPengguna]
+            "SELECT * FROM penyewaan WHERE id_penyewaan = :id AND id_pengguna = :uid LIMIT 1",
+            [':id' => $idpenyewaan, ':uid' => $idPengguna]
         );
 
         if (!$transaksi) {
             $this->redirect('page=dashboard');
         }
 
-        $this->render('peminjaman/pembayaran', [
+        $this->render('penyewaan/pembayaran', [
             'transaksi'    => $transaksi,
             'errorMessage' => $_GET['error'] ?? '',
             'infoMessage'  => isset($_GET['uploaded']) ? 'Bukti pembayaran berhasil dikirim dan sedang menunggu verifikasi Admin.' : '',

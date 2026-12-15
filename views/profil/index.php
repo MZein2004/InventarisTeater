@@ -1,51 +1,66 @@
 <?php
-$pageTitle    = 'Profil Saya';
-$pageSubtitle = 'Lihat dan ubah data profil.';
-$activeMenu   = 'profil';
-$profil       = $profil ?? [
-    'nama' => 'Raka',
-    'email' => 'raka@contoh.com',
-    'no_telp' => '08123456789',
-    'no_id' => '24416255201001'
+$pageTitle  = 'Profil Saya - Ruang Peran';
+$activeMenu = 'profil';
+$profil     = $profil ?? [
+    'nama'    => '',
+    'email'   => '',
+    'no_telp' => '',
+    'no_id'   => '',
 ];
 
 require __DIR__ . '/../layouts/header.php';
 ?>
 
-<section class="section-block">
-    <form action="<?= $baseUrl ?>/index.php?action=profil-update" method="post" class="card profile-card" id="formProfil">
-        <div class="profile-avatar-wrapper">
-            <div class="profile-avatar" aria-hidden="true">&#128100;</div>
+<div class="rp-container" style="padding-top: 28px;">
+    <div class="rp-admin-form-wrap">
+        <div class="rp-inv-page-head" style="margin-bottom: 18px;">
+            <div>
+                <div class="rp-inv-eyebrow">PENGATURAN AKUN</div>
+                <h1 class="rp-inv-heading">Profil Saya</h1>
+                <p class="rp-inv-sub">Perbarui nama lengkap, alamat email, dan nomor WhatsApp aktif Anda.</p>
+            </div>
+
+            <a href="<?= $baseUrl ?>/index.php?page=dashboard" class="rp-btn-outline">
+                &larr; Kembali ke Dashboard
+            </a>
         </div>
 
-        <div class="form-row">
-            <label for="profil_nama" class="form-label">Nama</label>
-            <input type="text" id="profil_nama" name="nama" class="form-control"
-                value="<?= htmlspecialchars($profil['nama'], ENT_QUOTES, 'UTF-8') ?>" required>
-        </div>
+        <form action="<?= $baseUrl ?>/index.php?action=profil-update" method="post" class="rp-form-section" id="formProfil">
+            <div class="rp-form-grid-2">
+                <div class="rp-input-group">
+                    <label for="profil_nama">Nama Lengkap *</label>
+                    <input type="text" id="profil_nama" name="nama" class="rp-input"
+                        value="<?= htmlspecialchars((string)($profil['nama'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
+                </div>
 
-        <div class="form-row">
-            <label for="profil_email" class="form-label">Email</label>
-            <input type="email" id="profil_email" name="email" class="form-control"
-                value="<?= htmlspecialchars($profil['email'], ENT_QUOTES, 'UTF-8') ?>" required>
-        </div>
+                <div class="rp-input-group">
+                    <label for="profil_noid">Nomor Identitas (NIM / NIK)</label>
+                    <input type="text" id="profil_noid" name="no_id" class="rp-input"
+                        style="background-color:#F3ECE5; color:var(--rp-muted); cursor:not-allowed;"
+                        value="<?= htmlspecialchars((string)($profil['no_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" readonly>
+                </div>
+            </div>
 
-        <div class="form-row">
-            <label for="profil_telp" class="form-label">No. Telepon</label>
-            <input type="tel" id="profil_telp" name="no_telp" class="form-control"
-                value="<?= htmlspecialchars($profil['no_telp'], ENT_QUOTES, 'UTF-8') ?>" required>
-        </div>
+            <div class="rp-form-grid-2">
+                <div class="rp-input-group">
+                    <label for="profil_email">Alamat Email *</label>
+                    <input type="email" id="profil_email" name="email" class="rp-input"
+                        value="<?= htmlspecialchars((string)($profil['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
+                </div>
 
-        <div class="form-row">
-            <label for="profil_noid" class="form-label">No. Identitas</label>
-            <input type="text" id="profil_noid" name="no_id" class="form-control"
-                value="<?= htmlspecialchars($profil['no_id'], ENT_QUOTES, 'UTF-8') ?>" readonly>
-        </div>
+                <div class="rp-input-group">
+                    <label for="profil_telp">No. Telepon / WhatsApp *</label>
+                    <input type="tel" id="profil_telp" name="no_telp" class="rp-input"
+                        value="<?= htmlspecialchars((string)($profil['no_telp'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
+                </div>
+            </div>
 
-        <div class="form-actions">
-            <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
-        </div>
-    </form>
-</section>
+            <div class="rp-form-footer-actions">
+                <a href="<?= $baseUrl ?>/index.php?page=dashboard" class="rp-btn-outline">Batal</a>
+                <button type="submit" class="rp-btn-primary rp-btn-pill-crimson">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <?php require __DIR__ . '/../layouts/footer.php'; ?>
