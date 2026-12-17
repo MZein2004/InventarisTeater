@@ -11,18 +11,18 @@ class Denda
 {
     public function hitungDenda(int $hariTerlambat, float $tarifPerHari = 10000.0, float $biayaTambahan = 0.0): float
     {
-        return ($hariTerlambat * $tarifPerHari) + $biayaTambahan;
+        return (max(0, $hariTerlambat) * max(0.0, $tarifPerHari)) + max(0.0, $biayaTambahan);
     }
 
     public function simpanDenda(string $idBarang, string $alasan, float $jumlahBiaya): bool
     {
-        if ($idBarang === '' || $jumlahBiaya <= 0) {
+        if ($idBarang === '' || !is_finite($jumlahBiaya) || $jumlahBiaya <= 0) {
             return false;
         }
 
         $ok = Database::exec(
             "INSERT INTO denda (id_denda, id_barang, alasan, jml_biaya, status_pembayaran, bukti_pembayaran)
-             VALUES (:did, :bid, :als, :bya, 'Belum dibayar', NULL)",
+         VALUES (:did, :bid, :als, :bya, 'Belum Dibayar', NULL)",
             [
                 ':did' => Database::generateId('denda', 'id_denda', 'DND'),
                 ':bid' => $idBarang,
@@ -46,12 +46,12 @@ class Denda
             return false;
         }
 
-        $whereSql = "id_denda = :id AND status_pembayaran = 'Belum dibayar'";
+        $whereSql = "id_denda = :id AND status_pembayaran = 'Belum Dibayar'";
         $params   = [':id' => $idDenda];
 
         if ($idPengguna !== null && $idPengguna !== '') {
             $whereSql      .= ' AND alasan LIKE :uid';
-            $params[':uid'] = '%' . $idPengguna . '%';
+            $params[':uid'] = '% - ' . $idPengguna . ']';
         }
 
         $cek = Database::fetchOne("SELECT id_denda FROM denda WHERE {$whereSql} LIMIT 1", $params);
@@ -63,8 +63,8 @@ class Denda
 
         $ok = Database::exec(
             "UPDATE denda
-             SET bukti_pembayaran = :ref, status_pembayaran = 'Menunggu verifikasi'
-             WHERE id_denda = :id",
+         SET bukti_pembayaran = :ref, status_pembayaran = 'Menunggu Verifikasi'
+         WHERE id_denda = :id AND status_pembayaran = 'Belum Dibayar'",
             [
                 ':ref' => $kodeRef,
                 ':id'  => $idDenda,
@@ -79,9 +79,19 @@ class Denda
     public function verifikasiDenda(string $idDenda, string $keputusan): bool
     {
         if ($keputusan === 'Dibayar') {
-            $ok = Database::exec("UPDATE denda SET status_pembayaran = 'Dibayar' WHERE id_denda = :id", [':id' => $idDenda]);
+            $ok = Database::exec(
+                "UPDATE denda
+             SET status_pembayaran = 'Dibayar'
+             WHERE id_denda = :id AND status_pembayaran IN ('Belum Dibayar', 'Menunggu Verifikasi')",
+                [':id' => $idDenda]
+            );
         } elseif ($keputusan === 'Tolak') {
-            $ok = Database::exec("UPDATE denda SET status_pembayaran = 'Belum dibayar', bukti_pembayaran = NULL WHERE id_denda = :id", [':id' => $idDenda]);
+            $ok = Database::exec(
+                "UPDATE denda
+             SET status_pembayaran = 'Belum Dibayar', bukti_pembayaran = NULL
+             WHERE id_denda = :id AND status_pembayaran = 'Menunggu Verifikasi'",
+                [':id' => $idDenda]
+            );
         } else {
             return false;
         }
@@ -127,10 +137,10 @@ class Denda
         return AlgoritmaDAA::memoize('ringkasan_denda', function () {
             $row = Database::fetchOne(
                 "SELECT
-                    COALESCE(SUM(CASE WHEN status_pembayaran IN ('Belum dibayar', 'Menunggu Verifikasi') THEN jml_biaya ELSE 0 END), 0) AS total_belum,
-                    COALESCE(SUM(CASE WHEN status_pembayaran = 'Dibayar' THEN jml_biaya ELSE 0 END), 0) AS total_lunas,
-                    SUM(status_pembayaran IN ('Belum dibayar', 'Menunggu Verifikasi')) AS kasus_aktif
-                 FROM denda"
+                COALESCE(SUM(CASE WHEN status_pembayaran IN ('Belum Dibayar', 'Menunggu Verifikasi') THEN jml_biaya ELSE 0 END), 0) AS total_belum,
+                COALESCE(SUM(CASE WHEN status_pembayaran = 'Dibayar' THEN jml_biaya ELSE 0 END), 0) AS total_lunas,
+                COALESCE(SUM(status_pembayaran IN ('Belum Dibayar', 'Menunggu Verifikasi')), 0) AS kasus_aktif
+             FROM denda"
             );
             return [
                 'total_belum' => (float)($row['total_belum'] ?? 0),

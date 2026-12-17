@@ -18,43 +18,84 @@ class Pengguna implements AutentikasiInterface
 
     public function login(string $email, string $password): ?array
     {
-        $user = Database::fetchOne("SELECT * FROM pengguna WHERE email = :email LIMIT 1", [':email' => trim($email)]);
-        if (!$user || !password_verify($password, $user['password'])) {
+        $emailNorm = strtolower(trim($email));
+        $user = Database::fetchOne(
+            'SELECT * FROM pengguna WHERE LOWER(email) = :email LIMIT 1',
+            [':email' => $emailNorm]
+        );
+        if (!$user || empty($user['password']) || !password_verify($password, (string)$user['password'])) {
             return null;
         }
-        $this->id_pengguna  = $user['id_pengguna'];
-        $this->nama_lengkap = $user['nama'];
-        $this->email        = $user['email'];
-        $this->no_telp      = $user['no_telp'];
-        $this->no_id        = $user['no_id'];
-        $this->role         = $user['role'];
+
+        $this->id_pengguna  = (string)$user['id_pengguna'];
+        $this->nama_lengkap = (string)$user['nama'];
+        $this->email        = (string)$user['email'];
+        $this->no_telp      = (string)($user['no_telp'] ?? '');
+        $this->no_id        = (string)($user['no_id'] ?? '');
+        $this->role         = (string)($user['role'] ?? 'penyewa');
+
+        unset($user['password']);
         return $user;
     }
 
     public function logout(): void
     {
         $_SESSION = [];
-        session_destroy();
+        if (ini_get('session.use_cookies')) {
+            $params = session_get_cookie_params();
+            setcookie(
+                session_name(),
+                '',
+                time() - 42000,
+                $params['path'],
+                $params['domain'],
+                (bool)$params['secure'],
+                (bool)$params['httponly']
+            );
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_destroy();
+        }
     }
 
     public function updateProfil(string $idPengguna, array $data): bool
     {
+        $emailNorm = strtolower(trim((string)($data['email'] ?? '')));
+        $duplikat  = Database::fetchOne(
+            'SELECT id_pengguna FROM pengguna WHERE LOWER(email) = :email AND id_pengguna <> :id LIMIT 1',
+            [':email' => $emailNorm, ':id' => $idPengguna]
+        );
+        if ($duplikat) {
+            return false;
+        }
+
         return Database::exec(
-            "UPDATE pengguna SET nama = :nama, email = :email, no_telp = :telp WHERE id_pengguna = :id",
-            [':nama' => trim($data['nama']), ':email' => trim($data['email']), ':telp' => trim($data['no_telp'] ?? ''), ':id' => $idPengguna]
+            'UPDATE pengguna SET nama = :nama, email = :email, no_telp = :telp WHERE id_pengguna = :id',
+            [
+                ':nama'  => trim((string)$data['nama']),
+                ':email' => $emailNorm,
+                ':telp'  => trim((string)($data['no_telp'] ?? '')),
+                ':id'    => $idPengguna,
+            ]
         );
     }
 
-    public function findById(string $id): ?array
+    public function findById(string $noId): ?array
     {
-        return Database::fetchOne("SELECT * FROM pengguna WHERE id_pengguna = :id LIMIT 1", [':id' => $id]);
+        return Database::fetchOne(
+            'SELECT id_pengguna, nama, email, no_telp, no_id, role
+         FROM pengguna
+         WHERE no_id = :no_id
+         LIMIT 1',
+            [':no_id' => trim($noId)]
+        );
     }
 
     public function findByEmail(string $email): ?array
     {
         return Database::fetchOne(
-            "SELECT * FROM pengguna WHERE email = :email LIMIT 1",
-            [':email' => trim($email)]
+            "SELECT * FROM pengguna WHERE LOWER(email) = :email LIMIT 1",
+            [':email' => strtolower(trim($email))]
         );
     }
 
@@ -84,17 +125,6 @@ class Pengguna implements AutentikasiInterface
         if (!filter_var(trim($data['email'] ?? ''), FILTER_VALIDATE_EMAIL)) $err[] = 'Format email tidak valid.';
         if ($requirePass && strlen($data['password'] ?? '') < 6) $err[] = 'Password minimal 6 karakter.';
         return $err;
-    }
-    /**
-     * Menghapus/mengosongkan hash password lama setelah email terverifikasi ada di sistem.
-     */
-    public function hapusPasswordLama(string $idPengguna): bool
-    {
-
-        return Database::exec(
-            "UPDATE pengguna SET password = '' WHERE id_pengguna = :id",
-            [':id' => $idPengguna]
-        );
     }
 
     /**

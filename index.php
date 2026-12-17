@@ -2,44 +2,10 @@
 
 declare(strict_types=1);
 
-// 1. HTTP Security Headers (Anti-Clickjacking & Anti-MIME Sniffing)
-header('X-Frame-Options: DENY');
-header('X-Content-Type-Options: nosniff');
-header('Referrer-Policy: strict-origin-when-cross-origin');
+require_once __DIR__ . '/app/autoload.php';
 
-// 2. Pengamanan Cookie Sesi sebelum session_start()
-if (session_status() === PHP_SESSION_NONE) {
-    ini_set('session.use_strict_mode', '1');
-    ini_set('session.use_only_cookies', '1');
-    session_set_cookie_params([
-        'lifetime' => 0,
-        'path'     => '/',
-        'httponly' => true,
-        'samesite' => 'Lax',
-    ]);
-    session_start();
-}
-
-// 3. Pembuatan Token Anti-CSRF per Sesi
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
-
-// 4. Suntikkan input csrf_token secara otomatis ke setiap form POST
-ob_start(function (string $buffer): string {
-    if (empty($_SESSION['csrf_token'])) {
-        return $buffer;
-    }
-    $token = htmlspecialchars((string)$_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8');
-    $input = '<input type="hidden" name="csrf_token" value="' . $token . '">';
-    return (string)preg_replace(
-        '/(<form\b[^>]*\bmethod=["\']?post["\']?[^>]*>)/i',
-        '$1' . "\n" . $input,
-        $buffer
-    );
-});
-
-require_once __DIR__ . '/App/autoload.php';
+\App\Middleware\ErrorHandler::register(isProduction: true);
+\App\Middleware\SecurityMiddleware::boot();
 
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
@@ -123,11 +89,9 @@ try {
     };
 } catch (\Error $e) {
     if (str_contains($e->getMessage(), 'not found')) {
+        error_log('[Autoload Error] ' . $e->getMessage() . ' | Base path: ' . __DIR__ . '/app/');
         http_response_code(500);
-        echo "<h3>File Class Backend Belum Ditemukan</h3>";
-        echo "<p>Detail: <strong>" . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . "</strong></p>";
-        echo "<p>Path yang dicari: <code>" . htmlspecialchars(__DIR__ . '/app/', ENT_QUOTES, 'UTF-8') . "</code></p>";
-        exit;
+        exit('Terjadi kesalahan sistem. Silakan coba beberapa saat lagi.');
     }
     throw $e;
 }

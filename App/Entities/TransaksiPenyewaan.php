@@ -37,10 +37,18 @@ class TransaksiPenyewaan
             return false;
         }
 
-        $dtSewa    = new DateTime($tglSewa);
-        $dtKembali = new DateTime($tglKembali);
-        $lamaHari  = max(1, (int)$dtSewa->diff($dtKembali)->days);
-        $metode    = trim($metodePembayaran) !== '' ? trim($metodePembayaran) : 'Transfer Bank';
+        $dtSewa    = \DateTimeImmutable::createFromFormat('Y-m-d', $tglSewa);
+        $dtKembali = \DateTimeImmutable::createFromFormat('Y-m-d', $tglKembali);
+        if (
+            !$dtSewa || $dtSewa->format('Y-m-d') !== $tglSewa ||
+            !$dtKembali || $dtKembali->format('Y-m-d') !== $tglKembali ||
+            $dtKembali < $dtSewa
+        ) {
+            return false;
+        }
+
+        $lamaHari = max(1, (int)$dtSewa->diff($dtKembali)->days);
+        $metode   = trim($metodePembayaran) !== '' ? trim($metodePembayaran) : 'Transfer Bank';
 
         $pdo = Database::getConnection();
         try {
@@ -96,73 +104,6 @@ class TransaksiPenyewaan
         }
     }
 
-    public function uploadBuktiPembayaran(string $idTransaksi, string $idPengguna, string $metodePembayaran, ?array $file): bool
-    {
-        if (!$file || empty($file['name']) || ($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
-            return false;
-        }
-
-        $cek = Database::fetchOne(
-            "SELECT id_penyewaan FROM penyewaan WHERE id_penyewaan = :id AND id_pengguna = :uid AND status_penyewaan IN ('Menunggu', 'Disetujui')",
-            [':id' => $idTransaksi, ':uid' => $idPengguna]
-        );
-        if (!$cek) {
-            return false;
-        }
-
-        if (($file['size'] ?? 0) > 5 * 1024 * 1024) {
-            return false;
-        }
-
-        $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
-        $allowedMimes = [
-            'jpg'  => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'png'  => 'image/png',
-            'webp' => 'image/webp',
-            'pdf'  => 'application/pdf',
-        ];
-        if (!isset($allowedMimes[$ext])) {
-            return false;
-        }
-
-        if (function_exists('finfo_open')) {
-            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-            $mime  = $finfo ? (string)finfo_file($finfo, (string)$file['tmp_name']) : '';
-            if ($finfo) {
-                finfo_close($finfo);
-            }
-            if (!in_array($mime, $allowedMimes, true)) {
-                return false;
-            }
-        }
-
-        $dir = __DIR__ . '/../../assets/uploads/bukti/';
-        if (!is_dir($dir)) {
-            mkdir($dir, 0755, true);
-        }
-        $namaFile = uniqid('bukti_', true) . '.' . $ext;
-        if (!move_uploaded_file((string)$file['tmp_name'], $dir . $namaFile)) {
-            return false;
-        }
-
-        $metode = trim($metodePembayaran) !== '' ? trim($metodePembayaran) : 'Transfer Bank';
-        $ok = Database::exec(
-            "UPDATE penyewaan
-             SET metode_pembayaran = :metode, bukti_pembayaran = :bukti, status_pembayaran = 'Menunggu Verifikasi'
-             WHERE id_penyewaan = :id",
-            [
-                ':metode' => $metode,
-                ':bukti'  => $namaFile,
-                ':id'     => $idTransaksi,
-            ]
-        );
-        if ($ok) {
-            AlgoritmaDAA::clearMemo();
-        }
-        return $ok;
-    }
-
     public function verifikasiPembayaran(string $idTransaksi, string $keputusan): bool
     {
         if ($keputusan === 'Lunas') {
@@ -212,10 +153,13 @@ class TransaksiPenyewaan
                     }
                 }
                 foreach ($daftarItem as $dtl) {
-                    Database::exec(
-                        "UPDATE unit_barang SET jumlah_tersedia = jumlah_tersedia - :jml WHERE id_barang = :bid",
-                        [':jml' => (int)$dtl['jml_disewa'], ':bid' => $dtl['id_barang']]
+                    $locked = Database::fetchOne(
+                        "SELECT jumlah_tersedia FROM unit_barang WHERE id_barang = :bid FOR UPDATE",
+                        [':bid' => $dtl['id_barang']]
                     );
+                    if (!$locked || (int)$locked['jumlah_tersedia'] < (int)$dtl['jml_disewa']) {
+                        throw new Exception('Stok salah satu barang tidak mencukupi.');
+                    }
                 }
             }
 

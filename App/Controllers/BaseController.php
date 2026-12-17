@@ -17,16 +17,41 @@ abstract class BaseController
 
     protected function render(string $view, array $data = []): void
     {
-        $data['baseUrl'] = $this->baseUrl;
+        $data['baseUrl']   = $this->baseUrl;
+        $data['csrfToken'] = $data['csrfToken'] ?? (string)($_SESSION['csrf_token'] ?? '');
+
+        $publicViews = [
+            'home',
+            'inventaris/katalog',
+            'inventaris/detail',
+            'auth/login',
+            'auth/register',
+            'auth/lupa_password',
+            'auth/reset_password',
+        ];
+
+        if (
+            ($_SESSION['role'] ?? '') === 'admin'
+            && !array_key_exists('pendingCount', $data)
+            && !in_array($view, $publicViews, true)
+        ) {
+            $ops = (new \App\Entities\TransaksiPenyewaan())->getRingkasanOperasional();
+            $data['pendingCount'] = (int)($ops['menunggu_persetujuan'] ?? 0)
+                + (int)($ops['menunggu_bayar'] ?? 0);
+        }
+
         extract($data, EXTR_SKIP);
         $file = __DIR__ . '/../../views/' . $view . '.php';
-        if (!file_exists($file)) exit('View tidak ditemukan.');
+        if (!file_exists($file)) {
+            exit('View tidak ditemukan.');
+        }
         require $file;
     }
 
     protected function redirect(string $query): void
     {
-        header("Location: {$this->baseUrl}/index.php?{$query}");
+        $cleanQuery = ltrim($query, '?');
+        header("Location: {$this->baseUrl}/index.php?{$cleanQuery}");
         exit;
     }
 

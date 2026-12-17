@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Entities\BarangInventaris;
 use App\Entities\TransaksiPenyewaan;
+use DateTimeImmutable;
 
 class ProsesPenyewaan
 {
@@ -31,16 +32,32 @@ class ProsesPenyewaan
      */
     public function prosesPengajuanKeranjang(string $idPengguna, array $keranjang, array $input): array
     {
-        $tglSewa    = trim((string)($input['tgl_rencana_sewa'] ?? ''));
-        $tglKembali = trim((string)($input['tgl_rencana_kembali'] ?? ''));
-        $metode     = trim((string)($input['metode_pembayaran'] ?? 'Transfer Bank'));
+        $idPengguna = trim($idPengguna);
+        if ($idPengguna === '') {
+            return ['success' => false, 'message' => 'Data penyewa tidak valid. Silakan login ulang.'];
+        }
 
-        if ($tglSewa === '' || $tglKembali === '') {
+        $tglSewaRaw    = trim((string)($input['tgl_rencana_sewa'] ?? ''));
+        $tglKembaliRaw = trim((string)($input['tgl_rencana_kembali'] ?? ''));
+        $metode        = trim((string)($input['metode_pembayaran'] ?? 'Transfer Bank'));
+
+        if ($tglSewaRaw === '' || $tglKembaliRaw === '') {
             return ['success' => false, 'message' => 'Tanggal mulai sewa dan tanggal kembali wajib diisi.'];
         }
-        if (strtotime($tglKembali) < strtotime($tglSewa)) {
+
+        $dtSewa    = DateTimeImmutable::createFromFormat('Y-m-d', $tglSewaRaw);
+        $dtKembali = DateTimeImmutable::createFromFormat('Y-m-d', $tglKembaliRaw);
+        $validSewa    = $dtSewa && $dtSewa->format('Y-m-d') === $tglSewaRaw;
+        $validKembali = $dtKembali && $dtKembali->format('Y-m-d') === $tglKembaliRaw;
+
+        if (!$validSewa || !$validKembali) {
+            return ['success' => false, 'message' => 'Format tanggal sewa atau kembali tidak valid (gunakan YYYY-MM-DD).'];
+        }
+
+        if ($dtKembali < $dtSewa) {
             return ['success' => false, 'message' => 'Tanggal kembali tidak boleh mendahului tanggal mulai sewa.'];
         }
+
         if (empty($keranjang)) {
             return ['success' => false, 'message' => 'Keranjang penyewaan masih kosong.'];
         }
@@ -53,19 +70,34 @@ class ProsesPenyewaan
                 return ['success' => false, 'message' => 'Jumlah unit penyewaan tidak valid.'];
             }
 
+            $row = $this->barang->findRowById($idBarang);
             $entitas = $this->barang->findById($idBarang);
-            if (!$entitas) {
+            if (!$row || !$entitas) {
                 return ['success' => false, 'message' => "Barang {$idBarang} tidak ditemukan."];
             }
+
+            $kondisi = strtolower(trim((string)($row['kondisi'] ?? '')));
+            if ($kondisi === 'dalam perbaikan' || $kondisi === 'rusak') {
+                $nama = (string)($row['nama_barang'] ?? $idBarang);
+                return ['success' => false, 'message' => "Barang {$nama} sedang tidak dapat disewakan ({$row['kondisi']})."];
+            }
+
             if (!$entitas->cekKetersediaan($jumlah)) {
-                $row  = $this->barang->findRowById($idBarang);
-                $nama = $row['nama_barang'] ?? $idBarang;
+                $nama = (string)($row['nama_barang'] ?? $idBarang);
                 return ['success' => false, 'message' => "Stok tersedia untuk {$nama} tidak mencukupi."];
             }
-            $itemsValid[$idBarang] = $jumlah;
+
+            $itemsValid[$idBarang] = ($itemsValid[$idBarang] ?? 0) + $jumlah;
         }
 
-        $ok = $this->transaksi->buatTransaksiKeranjang($idPengguna, $itemsValid, $tglSewa, $tglKembali, $metode);
+        $ok = $this->transaksi->buatTransaksiKeranjang(
+            $idPengguna,
+            $itemsValid,
+            $dtSewa->format('Y-m-d'),
+            $dtKembali->format('Y-m-d'),
+            $metode
+        );
+
         return $ok
             ? ['success' => true, 'message' => 'Permohonan penyewaan berhasil diajukan.']
             : ['success' => false, 'message' => 'Gagal menyimpan permohonan penyewaan.'];

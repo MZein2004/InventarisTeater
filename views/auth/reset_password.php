@@ -2,6 +2,15 @@
 $baseUrl = $baseUrl ?? rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
 $emailTarget  = $emailTarget ?? '';
 $errorMessage = $errorMessage ?? '';
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['csrf_token'];
+
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -52,6 +61,7 @@ $errorMessage = $errorMessage ?? '';
             <?php endif; ?>
 
             <form method="post" action="<?= $baseUrl ?>/index.php?action=reset-password">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <div class="rp-input-group">
                     <label for="password_baru">Password Baru *</label>
                     <div class="rp-pass-wrap">

@@ -47,7 +47,9 @@ class PenyewaanController extends BaseController
         }
 
         $barang = (new BarangInventaris())->findRowById($idBarang);
-        if (!$barang || (int)$barang['jumlah_tersedia'] < 1) exit('Barang tidak tersedia.');
+        if (!$barang || (int)$barang['jumlah_tersedia'] < 1) {
+            $this->redirect('page=katalog&error=' . urlencode('Barang tidak tersedia atau stok habis.'));
+        }
         $this->render('penyewaan/create', ['barang' => $barang]);
     }
 
@@ -60,7 +62,10 @@ class PenyewaanController extends BaseController
         }
 
         $hasil = (new Penyewa((string)$_SESSION['id_pengguna']))->ajukanSewa($_POST);
-        if (!$hasil['success']) exit(htmlspecialchars($hasil['message'], ENT_QUOTES, 'UTF-8'));
+        if (!$hasil['success']) {
+            $this->redirect('page=katalog&error=' . urlencode((string)$hasil['message']));
+        }
+
         $this->redirect('page=penyewaan-saya');
     }
 
@@ -284,7 +289,7 @@ class PenyewaanController extends BaseController
             $this->redirect('page=keranjang&error=' . urlencode($hasil['message']));
         }
 
-        unset($_SESSION['keranjang']);
+        unset($_SESSION['keranjang'], $_SESSION['keranjang_ukuran']);
 
         $idpenyewaan = (string)($hasil['id_penyewaan'] ?? $hasil['id'] ?? '');
         if ($idpenyewaan === '') {
@@ -331,6 +336,8 @@ class PenyewaanController extends BaseController
     }
     public function showPembayaran(): void
     {
+        AuthMiddleware::check();
+
         $idpenyewaan = trim((string)($_GET['id'] ?? ''));
         $idPengguna   = (string)($_SESSION['id_pengguna'] ?? '');
 

@@ -2,10 +2,10 @@
 
 Options -Indexes
 
-# Blokir akses langsung HTTP ke folder inti backend dan file tersembunyi
+# Blokir akses langsung HTTP ke folder inti backend dan file sensitif
 
 RewriteEngine On
-RewriteRule ^(App|vendor|storage)(/|$) - [F,L]
+RewriteRule ^(app|App|vendor|storage)(/|$) - [F,L]
 
 <FilesMatch "^\.(env|git|htaccess|htpasswd)|composer\.(json|lock)$">
     Require all denied

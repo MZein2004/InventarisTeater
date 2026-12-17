@@ -14,17 +14,34 @@ class Properti extends BarangInventaris
     {
         parent::fill($data);
         $this->dimensi      = trim((string)($data['dimensi'] ?? ''));
-        $this->berat        = (float)($data['berat'] ?? 0.0);
+        $this->berat        = max(0.0, (float)($data['berat'] ?? 0.0));
         $this->kategori_set = trim((string)($data['kategori_set'] ?? ''));
+    }
+
+    public function getDimensi(): string
+    {
+        return $this->dimensi;
+    }
+
+    public function getBerat(): float
+    {
+        return $this->berat;
+    }
+
+    public function getKategoriSet(): string
+    {
+        return $this->kategori_set;
     }
 
     public function buildDeskripsiLengkap(): string
     {
-        $spec = array_filter([
+        $spec = array_values(array_filter([
             $this->dimensi !== '' ? "Dimensi: {$this->dimensi}" : '',
-            $this->berat > 0 ? "Berat: {$this->berat} kg" : '',
+            $this->berat > 0.0 ? "Berat: {$this->berat} kg" : '',
             $this->kategori_set !== '' ? "Set: {$this->kategori_set}" : '',
-        ]);
-        return (!empty($spec) ? '[' . implode(' | ', $spec) . '] ' : '') . $this->deskripsi;
+        ]));
+
+        $prefix = $spec !== [] ? '[' . implode(' | ', $spec) . '] ' : '';
+        return $prefix . (string)($this->deskripsi ?? '');
     }
 }

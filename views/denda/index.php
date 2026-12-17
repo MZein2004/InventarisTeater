@@ -1,5 +1,5 @@
 <?php
-$isAdmin       = ($_SESSION['role'] ?? 'admin') === 'admin';
+$isAdmin       = ($_SESSION['role'] ?? '') === 'admin';
 $fines         = $fines ?? [];
 $ringkasan     = $ringkasan ?? ['total_belum' => 0, 'total_lunas' => 0, 'kasus_aktif' => 0];
 $activeStatus  = $activeStatus ?? '';

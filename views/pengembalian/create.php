@@ -401,6 +401,7 @@ require __DIR__ . '/../layouts/admin_header.php';
 
         <form action="<?= $baseUrl ?>/index.php?action=pengembalian-store" method="post" class="rp-modal-form" id="formPengembalian">
             <div class="rp-modal-field">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken ?? ($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                 <label for="id_penyewaan">Pilih penyewaan aktif *</label>
                 <select id="id_penyewaan" name="id_penyewaan" class="rp-input" required onchange="hitungPreviewKeterlambatan()">
                     <option value="" data-tenggat="">-- Pilih Penyewaan Aktif --</option>
@@ -544,17 +545,19 @@ require __DIR__ . '/../layouts/admin_header.php';
         if (!select || !tglInput || !box) return;
 
         const opt = select.options[select.selectedIndex];
-        const tenggat = opt ? opt.dataset.tenggat : '';
-        const kembali = tglInput.value;
+        const tenggat = opt ? (opt.dataset.tenggat || '') : '';
+        const kembali = tglInput.value || '';
 
-        if (!tenggat || !kembali) {
+        const p1 = tenggat.split('-').map(Number);
+        const p2 = kembali.split('-').map(Number);
+        if (p1.length !== 3 || p2.length !== 3 || p1.some(Number.isNaN) || p2.some(Number.isNaN)) {
             box.style.display = 'none';
             return;
         }
 
-        const d1 = new Date(tenggat + 'T00:00:00');
-        const d2 = new Date(kembali + 'T00:00:00');
-        const diffDays = Math.floor((d2 - d1) / (1000 * 60 * 60 * 24));
+        const utc1 = Date.UTC(p1[0], p1[1] - 1, p1[2]);
+        const utc2 = Date.UTC(p2[0], p2[1] - 1, p2[2]);
+        const diffDays = Math.round((utc2 - utc1) / 86400000);
 
         if (diffDays > 0) {
             const dendaTelat = diffDays * 10000;

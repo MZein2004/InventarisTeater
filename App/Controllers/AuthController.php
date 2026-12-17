@@ -57,37 +57,45 @@ class AuthController extends BaseController
         $password = (string)($_POST['password'] ?? '');
         $redirect = trim((string)($_POST['redirect'] ?? ''));
 
-        $user = (new Penyewa())->login($email, $password);
-        if (!$user) {
-            $percobaan = (int)($_SESSION['login_attempts'] ?? 0) + 1;
-            $_SESSION['login_attempts'] = $percobaan;
+        $rateLimiter = new \App\Middleware\LoginRateLimiter(maxAttempts: 5, decaySeconds: 900);
 
-            if ($percobaan >= 5) {
-                $_SESSION['login_lock_until'] = $sekarang + 180;
-                $pesan = 'Terlalu banyak percobaan login gagal (5x). Akun dikunci sementara selama 3 menit.';
-            } else {
-                $sisa  = 5 - $percobaan;
-                $pesan = "Email atau password salah. Sisa percobaan: {$sisa} kali.";
-            }
-
+        if ($rateLimiter->isBlocked($email)) {
+            $menit = (int)ceil($rateLimiter->getRemainingSeconds($email) / 60);
             $this->render('auth/login', [
-                'errorMessage' => $pesan,
+                'errorMessage' => "Terlalu banyak percobaan login gagal. Coba lagi dalam {$menit} menit.",
                 'redirect'     => $redirect,
             ]);
             return;
         }
 
-        // Login berhasil: reset penghitung, perbarui ID sesi (anti Session Fixation) & rotasi token CSRF
-        unset($_SESSION['login_attempts'], $_SESSION['login_lock_until']);
-        session_regenerate_id(true);
-        $_SESSION['csrf_token']  = bin2hex(random_bytes(32));
-        $_SESSION['id_pengguna'] = $user['id_pengguna'];
-        $_SESSION['nama']        = $user['nama'];
-        $_SESSION['role']        = $user['role'];
-
-        if ($redirect === 'keranjang' && $user['role'] !== 'admin') {
-            $this->redirect('page=keranjang');
+        $user = (new Penyewa())->login($email, $password);
+        if (!$user) {
+            $rateLimiter->hit($email);
+            $this->render('auth/login', [
+                'errorMessage' => 'Email atau password salah.',
+                'redirect'     => $redirect,
+            ]);
+            return;
         }
+
+        $rateLimiter->clear($email);
+        \App\Middleware\SecurityMiddleware::regenerateSessionOnLogin();
+
+        // Login berhasil: reset penghitung, perbarui ID sesi (anti Session Fixation) & rotasi token CSRF
+        $redirectSession = trim((string)($_SESSION['redirect_after_login'] ?? ''));
+        unset($_SESSION['redirect_after_login']);
+
+        $tujuanRedirect = $redirect !== '' ? $redirect : $redirectSession;
+        $allowedRedirects = [
+            'page=keranjang',
+            'page=penyewaan-saya',
+            'page=katalog',
+        ];
+
+        if ($tujuanRedirect !== '' && in_array($tujuanRedirect, $allowedRedirects, true) && $user['role'] !== 'admin') {
+            $this->redirect($tujuanRedirect);
+        }
+
         $this->redirect('page=dashboard');
     }
 
@@ -113,11 +121,17 @@ class AuthController extends BaseController
         if (($_POST['password'] ?? '') !== ($_POST['konfirmasi_password'] ?? '')) {
             $this->redirect('page=register&error=' . urlencode('Konfirmasi password tidak cocok.'));
         }
-        if (trim((string)($_POST['no_id'] ?? '')) === '') {
+
+        $email = trim((string)($_POST['email'] ?? ''));
+        $noId  = trim((string)($_POST['no_id'] ?? ''));
+        if ($noId === '') {
             $this->redirect('page=register&error=' . urlencode('NIM / NIK / Nomor Identitas wajib diisi.'));
         }
-        if ($penyewa->findByEmail((string)$_POST['email'])) {
+        if ($penyewa->findByEmail($email)) {
             $this->redirect('page=register&error=' . urlencode('Email sudah terdaftar. Silakan gunakan email lain.'));
+        }
+        if ($penyewa->findById($noId)) { // sesuaikan jika nama method di Pengguna.php berbeda
+            $this->redirect('page=register&error=' . urlencode('Nomor identitas (NIM / NIK) sudah terdaftar.'));
         }
 
         $penyewa->registrasi($_POST);
@@ -231,7 +245,11 @@ class AuthController extends BaseController
             $this->redirect('page=reset-password&error=' . urlencode('Konfirmasi password baru tidak cocok.'));
         }
 
-        (new Pengguna())->simpanPasswordBaru($idPengguna, $passwordBaru);
+        // Ganti baris lama menjadi 4 baris ini:
+        $berhasil = (new Pengguna())->simpanPasswordBaru($idPengguna, $passwordBaru);
+        if (!$berhasil) {
+            $this->redirect('page=reset-password&error=' . urlencode('Gagal memperbarui password. Silakan coba lagi.'));
+        }
 
         unset($_SESSION['reset_user_id'], $_SESSION['reset_email'], $_SESSION['reset_expires_at']);
         session_regenerate_id(true);

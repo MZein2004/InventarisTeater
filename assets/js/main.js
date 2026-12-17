@@ -1,39 +1,34 @@
-document.addEventListener("DOMContentLoaded", () => {
-    const formLogin = document.querySelector("#formLogin");
+document.addEventListener('DOMContentLoaded', () => {
+    const formLogin = document.querySelector('#formLogin');
     if (formLogin) {
-        formLogin.addEventListener("submit", (event) => {
-            const email = document.querySelector("#email").value.trim();
-            const password = document.querySelector("#password").value;
-            if (!email.includes("@") || password.length === 0) {
+        formLogin.addEventListener('submit', (event) => {
+            const emailEl    = formLogin.querySelector('#email');
+            const passwordEl = formLogin.querySelector('#password');
+            const email      = emailEl ? emailEl.value.trim() : '';
+            const password   = passwordEl ? passwordEl.value : '';
+
+            if (!email.includes('@') || password.length === 0) {
                 event.preventDefault();
-                alert("Masukkan email dan password yang valid.");
+                alert('Masukkan email dan password yang valid.');
             }
         });
     }
 
-    const formpenyewaan = document.querySelector("#formpenyewaan");
-    if (formpenyewaan) {
-        formpenyewaan.addEventListener("submit", (event) => {
-            const tglSewa = document.querySelector("#tgl_rencana_sewa").value;
-            const tglKembali = document.querySelector("#tgl_rencana_kembali").value;
+    const formPenyewaan = document.querySelector('#formPenyewaan, #formpenyewaan');
+    if (formPenyewaan) {
+        formPenyewaan.addEventListener('submit', (event) => {
+            const tglSewaEl    = formPenyewaan.querySelector('#tgl_rencana_sewa');
+            const tglKembaliEl = formPenyewaan.querySelector('#tgl_rencana_kembali');
+            const tglSewa      = tglSewaEl ? tglSewaEl.value : '';
+            const tglKembali   = tglKembaliEl ? tglKembaliEl.value : '';
+
             if (tglSewa && tglKembali && tglKembali < tglSewa) {
                 event.preventDefault();
-                alert("Tanggal kembali tidak boleh lebih awal dari tanggal sewa.");
+                alert('Tanggal kembali tidak boleh lebih awal dari tanggal sewa.');
             }
         });
     }
-});
 
-async function fetchBarangJson(keyword = "", kategori = "") {
-    const basePath = window.location.pathname.split("/").slice(0, 2).join("/");
-    const url = `${basePath}/api/barang.php?search=${encodeURIComponent(keyword)}&kategori=${encodeURIComponent(kategori)}`;
-    const response = await fetch(url);
-    if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-    }
-    return await response.json();
-}
-document.addEventListener('DOMContentLoaded', () => {
     // 1. Menu Hamburger Mobile
     const tombolMenu = document.getElementById('rpTombolMenu');
     const menuUtama  = document.getElementById('rpMenuUtama');
@@ -54,8 +49,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const kataKunci = inputCari.value.toLowerCase().trim();
             let tampil = 0;
 
-            items.forEach(card => {
-                const nama = card.dataset.nama || '';
+            items.forEach((card) => {
+                const nama  = (card.dataset.nama || '').toLowerCase();
                 const cocok = nama.includes(kataKunci);
                 card.style.display = cocok ? '' : 'none';
                 if (cocok) tampil++;
@@ -68,7 +63,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// 3. Toggle Show/Hide Password (memperbaiki bug type="konfirmasi_password" dari ruang-peran)
+async function fetchBarangJson(keyword = '', kategori = '') {
+    const basePath = window.location.pathname.replace(/\/[^/]*$/, '');
+    const url = `${basePath}/api/barang.php?search=${encodeURIComponent(keyword)}&kategori=${encodeURIComponent(kategori)}`;
+    const response = await fetch(url);
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
+    return await response.json();
+}
+
+// 3. Toggle Show/Hide Password
 function rpTogglePassword(inputId, btn) {
     const input = document.getElementById(inputId);
     if (!input) return;

@@ -129,7 +129,7 @@ class InventarisController extends BaseController
         AuthMiddleware::check(true);
         $this->requirePost();
 
-        $id = trim((string)($_POST['id_barang'] ?? $_GET['id'] ?? ''));
+        $id = trim((string)($_POST['id_barang'] ?? ''));
         if ($id === '') {
             $this->redirect('page=inventaris&error=' . urlencode('ID barang tidak valid.'));
         }
@@ -141,6 +141,7 @@ class InventarisController extends BaseController
             $this->redirect('page=inventaris&error=' . urlencode($e->getMessage()));
         }
     }
+
     public function selesaiPerbaikan(): void
     {
         AuthMiddleware::check(true);
@@ -192,7 +193,8 @@ class InventarisController extends BaseController
     {
         AuthMiddleware::check(true);
         $this->requirePost();
-        $id = trim($_POST['id_kategori'] ?? $_GET['id'] ?? '');
+
+        $id = trim((string)($_POST['id_kategori'] ?? ''));
         $ok = $this->inventaris->hapusKategori($id);
         $this->redirect($ok ? 'page=kategori' : 'page=kategori&error=1');
     }

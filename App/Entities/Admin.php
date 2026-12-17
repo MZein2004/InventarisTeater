@@ -15,7 +15,7 @@ class Admin extends Pengguna
         return $barang->simpanBaru($file);
     }
 
-    public function verifikasipenyewaan(string $idTransaksi, string $keputusan): bool
+    public function verifikasiPenyewaan(string $idTransaksi, string $keputusan): bool
     {
         return (new TransaksiPenyewaan())->updateStatus($idTransaksi, $keputusan);
     }
@@ -39,16 +39,17 @@ class Admin extends Pengguna
         $role = in_array($data['role'] ?? '', ['admin', 'penyewa'], true) ? $data['role'] : 'penyewa';
         $id   = Database::generateId('pengguna', 'id_pengguna', $role === 'admin' ? 'ADM' : 'USR');
 
+
         return Database::exec(
             "INSERT INTO pengguna (id_pengguna, nama, email, password, no_telp, no_id, role)
              VALUES (:id, :nama, :email, :pass, :telp, :noid, :role)",
             [
                 ':id'   => $id,
-                ':nama' => trim($data['nama']),
-                ':email' => trim($data['email']),
-                ':pass' => password_hash((string)$data['password'], PASSWORD_DEFAULT),
-                ':telp' => trim($data['no_telp'] ?? ''),
-                ':noid' => trim($data['no_id'] ?? ''),
+                ':nama' => trim((string)($data['nama'] ?? '')),
+                ':email' => strtolower(trim((string)($data['email'] ?? ''))),
+                ':pass' => password_hash((string)($data['password'] ?? ''), PASSWORD_DEFAULT),
+                ':telp' => trim((string)($data['no_telp'] ?? '')),
+                ':noid' => trim((string)($data['no_id'] ?? '')),
                 ':role' => $role,
             ]
         );
@@ -58,10 +59,10 @@ class Admin extends Pengguna
     {
         $role = in_array($data['role'] ?? '', ['admin', 'penyewa'], true) ? $data['role'] : 'penyewa';
         $params = [
-            ':nama' => trim($data['nama']),
-            ':email' => trim($data['email']),
-            ':telp' => trim($data['no_telp'] ?? ''),
-            ':noid' => trim($data['no_id'] ?? ''),
+            ':nama' => trim((string)($data['nama'] ?? '')),
+            ':email' => strtolower(trim((string)($data['email'] ?? ''))),
+            ':telp' => trim((string)($data['no_telp'] ?? '')),
+            ':noid' => trim((string)($data['no_id'] ?? '')),
             ':role' => $role,
             ':id'   => $id,
         ];
@@ -69,7 +70,7 @@ class Admin extends Pengguna
         $passSql = '';
         if (!empty($data['password'])) {
             $passSql = ', password = :pass';
-            $params[':pass'] = password_hash((string)$data['password'], PASSWORD_DEFAULT);
+            $params[':pass'] = password_hash((string)($data['password'] ?? ''), PASSWORD_DEFAULT);
         }
 
         return Database::exec(
@@ -82,7 +83,7 @@ class Admin extends Pengguna
     {
         $sqlEmail = 'SELECT id_pengguna FROM pengguna WHERE LOWER(email) = :email'
             . ($excludeUserId !== null ? ' AND id_pengguna != :exclude' : '') . ' LIMIT 1';
-        $paramsEmail = [':email' => strtolower(trim($email))];
+        $paramsEmail = [':email' => strtolower(trim((string)($email ?? '')))];
         if ($excludeUserId !== null) {
             $paramsEmail[':exclude'] = $excludeUserId;
         }
@@ -92,7 +93,7 @@ class Admin extends Pengguna
 
         $sqlNoId = 'SELECT id_pengguna FROM pengguna WHERE no_id = :no_id'
             . ($excludeUserId !== null ? ' AND id_pengguna != :exclude' : '') . ' LIMIT 1';
-        $paramsNoId = [':no_id' => trim($noId)];
+        $paramsNoId = [':no_id' => trim((string)($noId ?? ''))];
         if ($excludeUserId !== null) {
             $paramsNoId[':exclude'] = $excludeUserId;
         }

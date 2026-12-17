@@ -20,14 +20,14 @@ class Penyewa extends Pengguna
     {
         return Database::exec(
             "INSERT INTO pengguna (id_pengguna, nama, email, password, no_telp, no_id, role)
-             VALUES (:id, :nama, :email, :pass, :telp, :noid, 'penyewa')",
+         VALUES (:id, :nama, :email, :pass, :telp, :noid, 'penyewa')",
             [
                 ':id'    => Database::generateId('pengguna', 'id_pengguna', 'USR'),
-                ':nama'  => trim($data['nama']),
-                ':email' => trim($data['email']),
-                ':pass'  => password_hash((string)$data['password'], PASSWORD_DEFAULT),
-                ':telp'  => trim($data['no_telp'] ?? ''),
-                ':noid'  => trim($data['no_id'] ?? ''),
+                ':nama'  => trim((string)($data['nama'] ?? '')),
+                ':email' => strtolower(trim((string)($data['email'] ?? ''))),
+                ':pass'  => password_hash((string)($data['password'] ?? ''), PASSWORD_DEFAULT),
+                ':telp'  => trim((string)($data['no_telp'] ?? '')),
+                ':noid'  => trim((string)($data['no_id'] ?? '')),
             ]
         );
     }

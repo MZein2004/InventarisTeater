@@ -63,14 +63,19 @@ class DetailPenyewaan
 
     public function catatKondisiPengembalian(array $data, string $idAdmin = ''): bool
     {
-        $idSewa  = trim($data['id_penyewaan'] ?? '');
-        $kondisi = trim($data['kondisi_barang'] ?? 'Baik');
-        $catatan = trim($data['catatan_kondisi'] ?? '');
-        $tglKmb  = trim($data['tgl_kembali'] ?? date('Y-m-d'));
-        $manual  = (float)($data['jml_biaya'] ?? 0);
-        $alasan  = trim($data['alasan'] ?? '');
+        $idSewa  = trim((string)($data['id_penyewaan'] ?? ''));
+        $kondisi = trim((string)($data['kondisi_barang'] ?? 'Baik'));
+        $catatan = trim((string)($data['catatan_kondisi'] ?? ''));
+        $tglKmb  = trim((string)($data['tgl_kembali'] ?? date('Y-m-d')));
+        $manual  = max(0.0, (float)($data['jml_biaya'] ?? 0));
+        $alasan  = trim((string)($data['alasan'] ?? ''));
 
-        $tglAktualDb = ($tglKmb !== '' && $tglKmb !== date('Y-m-d'))
+        $dtKmb = \DateTimeImmutable::createFromFormat('Y-m-d', $tglKmb);
+        if (!$dtKmb || $dtKmb->format('Y-m-d') !== $tglKmb) {
+            return false;
+        }
+
+        $tglAktualDb = ($tglKmb !== date('Y-m-d'))
             ? ($tglKmb . ' ' . date('H:i:s'))
             : date('Y-m-d H:i:s');
 
@@ -112,8 +117,11 @@ class DetailPenyewaan
 
                 if (strcasecmp($kondisi, 'Hilang') === 0) {
                     Database::exec(
-                        "UPDATE unit_barang SET jumlah_stok = GREATEST(0, jumlah_stok - :jml) WHERE id_barang = :bid",
-                        [':jml' => $jml, ':bid' => $bid]
+                        "UPDATE unit_barang
+                        SET jumlah_stok = GREATEST(0, jumlah_stok - :jml1),
+                        jumlah_tersedia = LEAST(GREATEST(0, jumlah_stok - :jml2), jumlah_tersedia)
+                        WHERE id_barang = :bid",
+                        [':jml1' => $jml, ':jml2' => $jml, ':bid' => $bid]
                     );
                     Database::exec(
                         "UPDATE barang_inventaris SET jumlah_stok = GREATEST(0, jumlah_stok - :jml) WHERE id_barang = :bid",

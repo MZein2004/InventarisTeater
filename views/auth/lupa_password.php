@@ -1,6 +1,15 @@
 <?php
 $baseUrl = $baseUrl ?? rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
 $errorMessage = $errorMessage ?? '';
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['csrf_token'];
+
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -43,6 +52,7 @@ $errorMessage = $errorMessage ?? '';
             <?php endif; ?>
 
             <form method="post" action="<?= $baseUrl ?>/index.php?action=cek-email-reset">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <div class="rp-input-group">
                     <label for="email">Email Akun *</label>
                     <input type="email" id="email" name="email" class="rp-auth-input" placeholder="nama@email.com" required autofocus>
