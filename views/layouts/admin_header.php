@@ -139,7 +139,7 @@ $breadcrumbCurrent = $menuLabels[$activeMenu] ?? ucfirst($activeMenu);
                         <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
                         <line x1="12" y1="17" x2="12.01" y2="17" />
                     </svg>
-                    <span>Pusat bantuan</span>
+                    <span>Lihat Beranda Publik</span>
                 </a>
                 <div class="rp-admin-side-status">
                     <i class="rp-online-dot"></i>
@@ -190,7 +190,7 @@ $breadcrumbCurrent = $menuLabels[$activeMenu] ?? ucfirst($activeMenu);
                             </svg>
                         </button>
 
-                        <div class="rp-inv-dropdown" id="rpTopUserMenu" style="right:0; top:44px; min-width:170px;">
+                        <div class="rp-inv-dropdown rp-topbar-dropdown" id="rpTopUserMenu">
                             <a href="<?= $baseUrl ?>/index.php?page=profil">Profil Saya</a>
                             <a href="<?= $baseUrl ?>/index.php?page=home">Katalog Publik</a>
                             <a href="<?= $baseUrl ?>/index.php?action=logout" class="rp-drop-danger">Keluar</a>

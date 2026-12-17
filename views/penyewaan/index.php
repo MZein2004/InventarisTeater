@@ -350,18 +350,14 @@ if ($isAdmin):
                                             Detail &amp; Pembayaran
                                         </button>
 
-                                        <?php if ($status === 'Menunggu'): ?>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi">
-                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="aksi" value="Disetujui">
-                                                <button type="submit" class="rp-inv-drop-btn is-success">Setujui Sewa</button>
-                                            </form>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi"
-                                                onsubmit="return confirm('Tolak permohonan penyewaan ini?');">
-                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="aksi" value="Ditolak">
-                                                <button type="submit" class="rp-inv-drop-btn is-danger">Tolak</button>
-                                            </form>
+                                        <?php if (in_array($status, ['Menunggu', 'Disetujui'], true) && $statusBayar === 'Belum dibayar'): ?>
+                                            <a href="<?= $baseUrl ?>/index.php?page=pembayaran&id=<?= urlencode((string)$row['id_penyewaan']) ?>" class="rp-btn-sm-primary">
+                                                Instruksi Pembayaran
+                                            </a>
+                                        <?php elseif ($status === 'Menunggu'): ?>
+                                            <span class="rp-sub-meta">Menunggu verifikasi</span>
+                                        <?php else: ?>
+                                            <span class="rp-text-muted">-</span>
                                         <?php endif; ?>
 
                                         <?php if ($statusBayar === 'Menunggu Verifikasi'): ?>
@@ -371,7 +367,7 @@ if ($isAdmin):
                                                 <button type="submit" class="rp-inv-drop-btn is-success">Konfirmasi Lunas</button>
                                             </form>
                                             <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar"
-                                                onsubmit="return confirm('Tolak bukti pembayaran untuk transaksi ini?');">
+                                                onsubmit="return confirm('Tolak status pembayaran untuk transaksi ini?');">
                                                 <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="aksi" value="Tolak">
                                                 <button type="submit" class="rp-inv-drop-btn is-danger">Tolak Bukti Bayar</button>
@@ -441,11 +437,7 @@ if ($isAdmin):
                     <span id="detailSewaMetode">-</span>
                 </div>
 
-                <div id="detailSewaBuktiWrap" class="rp-hidden">
-                    <a id="detailSewaBuktiLink" href="#" target="_blank" class="rp-btn-outline rp-inline-block">
-                        Lihat Bukti Transfer &nearr;
-                    </a>
-                </div>
+
 
                 <div class="rp-modal-actions">
                     <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="tutupSemuaModalSewa()">Tutup</button>

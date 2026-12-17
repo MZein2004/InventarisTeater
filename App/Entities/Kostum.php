@@ -18,13 +18,30 @@ class Kostum extends BarangInventaris
         $this->jenis_bahan = trim((string)($data['jenis_bahan'] ?? ''));
     }
 
+    public function getUkuran(): string
+    {
+        return $this->ukuran;
+    }
+
+    public function getWarna(): string
+    {
+        return $this->warna;
+    }
+
+    public function getJenisBahan(): string
+    {
+        return $this->jenis_bahan;
+    }
+
     public function buildDeskripsiLengkap(): string
     {
-        $spec = array_filter([
+        $spec = array_values(array_filter([
             $this->ukuran !== '' ? "Ukuran: {$this->ukuran}" : '',
             $this->warna !== '' ? "Warna: {$this->warna}" : '',
             $this->jenis_bahan !== '' ? "Bahan: {$this->jenis_bahan}" : '',
-        ]);
-        return (!empty($spec) ? '[' . implode(' | ', $spec) . '] ' : '') . $this->deskripsi;
+        ]));
+
+        $prefix = $spec !== [] ? '[' . implode(' | ', $spec) . '] ' : '';
+        return $prefix . (string)($this->deskripsi ?? '');
     }
 }

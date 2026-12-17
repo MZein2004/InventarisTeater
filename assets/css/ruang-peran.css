@@ -3224,3 +3224,145 @@ body.rp-admin-body {
     font-size: 13px;
     color: var(--rp-muted);
 }
+
+.rp-topbar-dropdown {
+    right: 0;
+    top: 44px;
+    min-width: 170px;
+}
+.rp-pay-alert-top {
+    margin-top: 20px;
+}
+
+.rp-pay-card {
+    max-width: 520px;
+    margin: 28px auto;
+}
+
+.rp-pay-empty {
+    text-align: center;
+    padding: 12px 0;
+}
+
+.rp-pay-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.rp-pay-title {
+    margin: 0;
+}
+
+.rp-pay-code {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #FDF7F7;
+    color: var(--rp-primary);
+    border: 1px solid var(--rp-border);
+}
+
+.rp-pay-total-box {
+    background: var(--rp-bg);
+    border: 1px solid var(--rp-border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+    margin-bottom: 18px;
+}
+
+.rp-pay-label {
+    font-size: 12px;
+    color: var(--rp-muted);
+    margin: 0 0 6px;
+}
+
+.rp-pay-amount {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--rp-primary);
+    margin: 0;
+}
+
+.rp-pay-meta {
+    font-size: 12px;
+    color: var(--rp-muted);
+    margin: 6px 0 0;
+}
+
+.rp-pay-qris-box {
+    text-align: center;
+    padding: 16px;
+    border: 1px dashed var(--rp-border);
+    border-radius: 10px;
+    margin-bottom: 18px;
+}
+
+.rp-pay-qris-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    margin: 0 0 4px;
+}
+
+.rp-pay-qr-svg {
+    background: #FFFFFF;
+    padding: 10px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    margin: 12px auto;
+    display: block;
+}
+
+.rp-pay-dest-box {
+    padding: 14px 16px;
+    border: 1px solid var(--rp-border);
+    border-radius: 10px;
+    margin-bottom: 18px;
+}
+
+.rp-pay-copy-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.rp-pay-account {
+    font-size: 18px;
+    letter-spacing: 0.8px;
+}
+
+.rp-pay-muted {
+    font-size: 12px;
+    color: var(--rp-muted);
+    margin: 6px 0 0;
+    line-height: 1.5;
+}
+
+.rp-pay-status-box {
+    margin-bottom: 16px;
+}
+
+.rp-pay-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.rp-pay-btn {
+    flex: 1;
+    text-align: center;
+    min-width: 180px;
+}
+
+.rp-alert-warning {
+    background: #FFF8E6;
+    color: #8A5A00;
+    border: 1px solid #F3D999;
+}

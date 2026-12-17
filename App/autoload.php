@@ -2,18 +2,19 @@
 
 declare(strict_types=1);
 
-spl_autoload_register(function (string $class): void {
+spl_autoload_register(static function (string $class): void {
     $prefix  = 'App\\';
-    $baseDir = __DIR__ . '/';
+    $baseDir = __DIR__ . DIRECTORY_SEPARATOR;
 
-    if (strncmp($prefix, $class, strlen($prefix)) !== 0) {
+    $len = strlen($prefix);
+    if (strncmp($prefix, $class, $len) !== 0) {
         return;
     }
 
-    $relativeClass = substr($class, strlen($prefix));
-    $file = $baseDir . str_replace('\\', '/', $relativeClass) . '.php';
+    $relativeClass = substr($class, $len);
+    $file = $baseDir . str_replace('\\', DIRECTORY_SEPARATOR, $relativeClass) . '.php';
 
-    if (file_exists($file)) {
+    if (is_file($file)) {
         require_once $file;
     }
 });

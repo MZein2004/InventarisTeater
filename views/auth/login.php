@@ -1,9 +1,17 @@
 <?php
-$baseUrl = $baseUrl ?? rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['csrf_token'];
+
+$baseUrl        = $baseUrl ?? rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
 $errorMessage   = $errorMessage ?? ($error ?? '');
 $successMessage = $successMessage ?? '';
 $infoMessage    = $infoMessage ?? '';
-$redirectTarget = $redirect ?? ($_GET['redirect'] ?? '');
+$redirectTarget = $redirect ?? ($_GET['redirect'] ?? ($_SESSION['redirect_after_login'] ?? ''));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -50,6 +58,7 @@ $redirectTarget = $redirect ?? ($_GET['redirect'] ?? '');
             <?php endif; ?>
 
             <form action="<?= $baseUrl ?>/index.php?action=login" method="post" class="rp-auth-form">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="redirect" value="<?= htmlspecialchars($redirectTarget, ENT_QUOTES, 'UTF-8') ?>">
 
                 <div class="rp-input-group">

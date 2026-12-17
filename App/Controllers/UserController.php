@@ -91,8 +91,9 @@ class UserController extends BaseController
     public function delete(): void
     {
         AuthMiddleware::check(true);
-        $id = trim((string)($_POST['id_pengguna'] ?? $_GET['id'] ?? ''));
+        $this->requirePost();
 
+        $id = trim((string)($_POST['id_pengguna'] ?? ''));
         if ($id === '') {
             $this->redirect('page=pengguna&error=' . urlencode('ID pengguna tidak valid.'));
         }

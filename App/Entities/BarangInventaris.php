@@ -33,9 +33,10 @@ class BarangInventaris
         $this->id_kategori     = trim((string)($data['id_kategori'] ?? $this->id_kategori));
         $this->nama_barang     = trim((string)($data['nama_barang'] ?? $this->nama_barang));
         $this->deskripsi       = trim((string)($data['deskripsi'] ?? $this->deskripsi));
-        $this->jumlah_stok     = (int)($data['jumlah_stok'] ?? $this->jumlah_stok);
-        $this->jumlah_tersedia = (int)($data['jumlah_tersedia'] ?? $this->jumlah_stok);
-        $this->harga_sewa      = (float)($data['harga_sewa'] ?? $this->harga_sewa);
+        $this->jumlah_stok     = max(0, (int)($data['jumlah_stok'] ?? $this->jumlah_stok));
+        $tersediaRaw           = (int)($data['jumlah_tersedia'] ?? $this->jumlah_stok);
+        $this->jumlah_tersedia = max(0, min($this->jumlah_stok, $tersediaRaw));
+        $this->harga_sewa      = max(0.0, (float)($data['harga_sewa'] ?? $this->harga_sewa));
         $this->kondisi         = trim((string)($data['kondisi'] ?? $this->kondisi));
     }
 
