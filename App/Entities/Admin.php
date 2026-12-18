@@ -106,17 +106,29 @@ class Admin extends Pengguna
 
     public function hapusPengguna(string $idPengguna): void
     {
-        $cek = Database::fetchOne(
+        $cekSewa = Database::fetchOne(
             'SELECT COUNT(*) AS total FROM penyewaan WHERE id_pengguna = :id',
             [':id' => $idPengguna]
         );
-
-        if ((int)($cek['total'] ?? 0) > 0) {
+        if ((int)($cekSewa['total'] ?? 0) > 0) {
             throw new \RuntimeException(
                 'Pengguna tidak dapat dihapus karena masih memiliki riwayat transaksi penyewaan.'
             );
         }
 
-        Database::exec('DELETE FROM pengguna WHERE id_pengguna = :id', [':id' => $idPengguna]);
+        $cekKembali = Database::fetchOne(
+            'SELECT COUNT(*) AS total FROM pengembalian WHERE id_pengguna = :id',
+            [':id' => $idPengguna]
+        );
+        if ((int)($cekKembali['total'] ?? 0) > 0) {
+            throw new \RuntimeException(
+                'Pengguna tidak dapat dihapus karena masih tercatat pada riwayat pengembalian.'
+            );
+        }
+
+        $ok = Database::exec('DELETE FROM pengguna WHERE id_pengguna = :id', [':id' => $idPengguna]);
+        if (!$ok) {
+            throw new \RuntimeException('Gagal menghapus akun pengguna.');
+        }
     }
 }

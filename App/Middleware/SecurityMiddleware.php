@@ -57,6 +57,7 @@ class SecurityMiddleware
 
     public static function regenerateSessionOnLogin(): void
     {
+
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
             $_SESSION[self::CSRF_SESSION_KEY] = bin2hex(random_bytes(32));

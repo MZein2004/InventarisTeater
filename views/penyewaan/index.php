@@ -193,20 +193,24 @@ if ($isAdmin):
             <input type="hidden" name="page" value="penyewaan">
 
             <div class="rp-inv-status-tabs" role="tablist">
-                <button type="submit" name="status" value=""
-                    class="rp-inv-tab <?= $filterStatus === '' ? 'is-active' : '' ?>">
+                <button type="button"
+                    class="rp-inv-tab <?= $filterStatus === '' ? 'is-active' : '' ?>"
+                    onclick="pilihTabStatus(this, '')">
                     Semua transaksi
                 </button>
-                <button type="submit" name="status" value="Menunggu"
-                    class="rp-inv-tab <?= $filterStatus === 'Menunggu' ? 'is-active' : '' ?>">
+                <button type="button"
+                    class="rp-inv-tab <?= $filterStatus === 'Menunggu' ? 'is-active' : '' ?>"
+                    onclick="pilihTabStatus(this, 'Menunggu')">
                     Menunggu
                 </button>
-                <button type="submit" name="status" value="Disewa"
-                    class="rp-inv-tab <?= $filterStatus === 'Disewa' ? 'is-active' : '' ?>">
+                <button type="button"
+                    class="rp-inv-tab <?= $filterStatus === 'Disewa' ? 'is-active' : '' ?>"
+                    onclick="pilihTabStatus(this, 'Disewa')">
                     Disewa
                 </button>
-                <button type="submit" name="status" value="Selesai"
-                    class="rp-inv-tab <?= $filterStatus === 'Selesai' ? 'is-active' : '' ?>">
+                <button type="button"
+                    class="rp-inv-tab <?= $filterStatus === 'Selesai' ? 'is-active' : '' ?>"
+                    onclick="pilihTabStatus(this, 'Selesai')">
                     Dikembalikan
                 </button>
             </div>
@@ -289,7 +293,6 @@ if ($isAdmin):
                             $status      = (string)($row['status_penyewaan'] ?? '');
                             $statusBayar = (string)($row['status_pembayaran'] ?? 'Belum dibayar');
                             $metodeBayar = (string)($row['metode_pembayaran'] ?? '-');
-                            $buktiBayar  = (string)($row['bukti_pembayaran'] ?? '');
                             $totalBiaya  = 'Rp ' . number_format((float)($row['total_biaya'] ?? 0), 0, ',', '.');
                             $isTerlambat = in_array($status, ['Disetujui', 'Disewa'], true) && $tglTenggatRaw !== '' && $tglTenggatRaw < $hariIni;
                             ?>
@@ -345,33 +348,38 @@ if ($isAdmin):
                                             data-total="<?= htmlspecialchars($totalBiaya, ENT_QUOTES, 'UTF-8') ?>"
                                             data-metode="<?= htmlspecialchars($metodeBayar, ENT_QUOTES, 'UTF-8') ?>"
                                             data-statusbayar="<?= htmlspecialchars($statusBayar, ENT_QUOTES, 'UTF-8') ?>"
-                                            data-bukti="<?= $buktiBayar !== '' ? htmlspecialchars($baseUrl . '/assets/uploads/bukti/' . rawurlencode($buktiBayar), ENT_QUOTES, 'UTF-8') : '' ?>"
                                             onclick="bukaModalDetailSewa(this)">
                                             Detail &amp; Pembayaran
                                         </button>
 
-                                        <?php if (in_array($status, ['Menunggu', 'Disetujui'], true) && $statusBayar === 'Belum dibayar'): ?>
-                                            <a href="<?= $baseUrl ?>/index.php?page=pembayaran&id=<?= urlencode((string)$row['id_penyewaan']) ?>" class="rp-btn-sm-primary">
-                                                Instruksi Pembayaran
-                                            </a>
-                                        <?php elseif ($status === 'Menunggu'): ?>
-                                            <span class="rp-sub-meta">Menunggu verifikasi</span>
-                                        <?php else: ?>
-                                            <span class="rp-text-muted">-</span>
+                                        <?php if ($status === 'Menunggu'): ?>
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="aksi" value="Disetujui">
+                                                <button type="submit" class="rp-inv-drop-btn is-success">Setujui</button>
+                                            </form>
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi"
+                                                onsubmit="return confirm('Tolak permohonan penyewaan ini?');">
+                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="hidden" name="aksi" value="Ditolak">
+                                                <button type="submit" class="rp-inv-drop-btn is-danger">Tolak</button>
+                                            </form>
                                         <?php endif; ?>
 
-                                        <?php if ($statusBayar === 'Menunggu Verifikasi'): ?>
+                                        <?php if (in_array($statusBayar, ['Belum dibayar', 'Menunggu Verifikasi'], true) && $status !== 'Ditolak'): ?>
                                             <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar">
                                                 <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="aksi" value="Lunas">
                                                 <button type="submit" class="rp-inv-drop-btn is-success">Konfirmasi Lunas</button>
                                             </form>
-                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar"
-                                                onsubmit="return confirm('Tolak status pembayaran untuk transaksi ini?');">
-                                                <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
-                                                <input type="hidden" name="aksi" value="Tolak">
-                                                <button type="submit" class="rp-inv-drop-btn is-danger">Tolak Bukti Bayar</button>
-                                            </form>
+                                            <?php if ($statusBayar === 'Menunggu Verifikasi'): ?>
+                                                <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar"
+                                                    onsubmit="return confirm('Tolak status pembayaran untuk transaksi ini?');">
+                                                    <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
+                                                    <input type="hidden" name="aksi" value="Tolak">
+                                                    <button type="submit" class="rp-inv-drop-btn is-danger">Tolak Verifikasi</button>
+                                                </form>
+                                            <?php endif; ?>
                                         <?php endif; ?>
 
                                         <?php if ($status === 'Disetujui'): ?>
@@ -436,8 +444,6 @@ if ($isAdmin):
                     <span class="rp-detail-label">Metode pembayaran</span>
                     <span id="detailSewaMetode">-</span>
                 </div>
-
-
 
                 <div class="rp-modal-actions">
                     <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="tutupSemuaModalSewa()">Tutup</button>
@@ -520,6 +526,13 @@ if ($isAdmin):
     </div>
 
     <script>
+        function pilihTabStatus(btn, status) {
+            const form = btn.closest('form');
+            const select = document.getElementById('filterStatusSewa');
+            if (select) select.value = status;
+            if (form) form.submit();
+        }
+
         function toggleSewaActionMenu(btn) {
             const menu = btn.nextElementSibling;
             const isOpen = menu.classList.contains('is-open');
@@ -540,15 +553,6 @@ if ($isAdmin):
             document.getElementById('detailSewaTotal').textContent = btn.dataset.total || '-';
             document.getElementById('detailSewaStatusBayar').textContent = btn.dataset.statusbayar || '-';
             document.getElementById('detailSewaMetode').textContent = btn.dataset.metode || '-';
-
-            const buktiWrap = document.getElementById('detailSewaBuktiWrap');
-            const buktiLink = document.getElementById('detailSewaBuktiLink');
-            if (btn.dataset.bukti) {
-                buktiLink.href = btn.dataset.bukti;
-                buktiWrap.classList.remove('rp-hidden');
-            } else {
-                buktiWrap.classList.add('rp-hidden');
-            }
 
             const modal = document.getElementById('modalDetailSewa');
             if (modal) modal.classList.add('is-open');
@@ -655,7 +659,6 @@ else:
                                 <?php
                                 $status      = (string)($row['status_penyewaan'] ?? '');
                                 $statusBayar = (string)($row['status_pembayaran'] ?? 'Belum dibayar');
-                                $bukti       = (string)($row['bukti_pembayaran'] ?? '');
 
                                 $badgeBayarClass = match ($statusBayar) {
                                     'Lunas'               => 'rp-badge-success',
@@ -687,9 +690,6 @@ else:
                                         <span class="rp-badge <?= $badgeBayarClass ?>">
                                             <?= htmlspecialchars($statusBayar, ENT_QUOTES, 'UTF-8') ?>
                                         </span>
-                                        <?php if ($bukti !== ''): ?>
-                                            <br><a href="<?= $baseUrl ?>/assets/uploads/bukti/<?= rawurlencode($bukti) ?>" target="_blank" class="rp-link-bukti">Lihat Bukti Transfer &nearr;</a>
-                                        <?php endif; ?>
                                     </td>
                                     <td>
                                         <span class="rp-badge <?= $badgeSewaClass ?>">
@@ -699,7 +699,7 @@ else:
                                     <td>
                                         <?php if (in_array($status, ['Menunggu', 'Disetujui'], true) && $statusBayar === 'Belum dibayar'): ?>
                                             <a href="<?= $baseUrl ?>/index.php?page=pembayaran&id=<?= urlencode((string)$row['id_penyewaan']) ?>" class="rp-btn-sm-primary">
-                                                Bayar / Unggah Bukti
+                                                Instruksi Pembayaran
                                             </a>
                                         <?php elseif ($status === 'Menunggu'): ?>
                                             <span class="rp-sub-meta">Menunggu verifikasi</span>

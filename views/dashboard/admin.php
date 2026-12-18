@@ -31,7 +31,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         <h2>Halo, <?= htmlspecialchars((string)($_SESSION['nama'] ?? 'Admin'), ENT_QUOTES, 'UTF-8') ?></h2>
         <p>
             Saat ini terdapat <strong><?= (int)$opsSummary['menunggu_persetujuan'] ?> permohonan sewa baru</strong>,
-            <strong><?= (int)$opsSummary['menunggu_bayar'] ?> bukti pembayaran</strong> menunggu verifikasi, dan
+            <strong><?= (int)$opsSummary['menunggu_bayar'] ?> pembayaran</strong> menunggu verifikasi, dan
             <strong><?= (int)$opsSummary['transaksi_aktif'] ?> transaksi aktif</strong> berjalan.
         </p>
         <div class="rp-admin-banner-actions">
@@ -133,7 +133,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         <div class="rp-admin-card-head">
             <div>
                 <h2 class="rp-admin-card-title">Perlu Tindakan Segera</h2>
-                <p class="rp-admin-card-sub">Setujui permohonan sewa baru atau konfirmasi bukti pembayaran penyewa secara langsung</p>
+                <p class="rp-admin-card-sub">Setujui permohonan sewa baru atau konfirmasi pembayaran penyewa secara langsung</p>
             </div>
             <a href="<?= $baseUrl ?>/index.php?page=penyewaan&status=Menunggu" class="rp-admin-link">Buka antrean lengkap &rarr;</a>
         </div>
@@ -156,7 +156,6 @@ require __DIR__ . '/../layouts/admin_header.php';
                         <?php
                         $stSewa  = (string)$item['status_penyewaan'];
                         $stBayar = (string)$item['status_pembayaran'];
-                        $bukti   = (string)($item['bukti_pembayaran'] ?? '');
                         ?>
                         <tr>
                             <td><strong><?= htmlspecialchars($item['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?></strong></td>
@@ -172,9 +171,6 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 <span class="rp-admin-badge <?= $stBayar === 'Lunas' ? 'is-success' : ($stBayar === 'Menunggu Verifikasi' ? 'is-warning' : 'is-neutral') ?>">
                                     <?= htmlspecialchars($stBayar, ENT_QUOTES, 'UTF-8') ?>
                                 </span>
-                                <?php if ($bukti !== ''): ?>
-                                    <a href="<?= $baseUrl ?>/assets/uploads/bukti/<?= urlencode($bukti) ?>" target="_blank" class="rp-admin-link" style="font-size:11px; margin-left:6px;">Bukti</a>
-                                <?php endif; ?>
                             </td>
                             <td>
                                 <span class="rp-admin-badge <?= $stSewa === 'Menunggu' ? 'is-neutral' : 'is-info' ?>">
@@ -198,7 +194,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                         </form>
                                     <?php endif; ?>
 
-                                    <?php if ($stBayar === 'Menunggu Verifikasi'): ?>
+                                    <?php if (in_array($stBayar, ['Belum dibayar', 'Menunggu Verifikasi'], true) && $stSewa !== 'Ditolak'): ?>
                                         <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar">
                                             <input type="hidden" name="redirect_back" value="dashboard">
                                             <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($item['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">

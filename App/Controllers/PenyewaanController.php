@@ -157,7 +157,7 @@ class PenyewaanController extends BaseController
 
         $this->render('denda/index', [
             'fines'        => $denda->getAll($status, (string)$_SESSION['id_pengguna']),
-            'ringkasan'    => $denda->getRingkasan(),
+            'ringkasan'    => ['total_belum' => 0, 'total_lunas' => 0, 'kasus_aktif' => 0],
             'activeStatus' => $status,
             'items'        => [],
         ]);
@@ -189,8 +189,8 @@ class PenyewaanController extends BaseController
 
         foreach ($keranjang as $idBarang => $qty) {
             $row = $inventaris->findRowById((string)$idBarang);
-            if ($row) {
-                $row['qty_keranjang']    = min((int)$qty, max(1, (int)$row['jumlah_tersedia']));
+            if ($row && (int)$row['jumlah_tersedia'] > 0) {
+                $row['qty_keranjang']    = min((int)$qty, (int)$row['jumlah_tersedia']);
                 $row['ukuran_keranjang'] = $ukuranMap[$idBarang] ?? '-';
                 $cartItems[] = $row;
             } else {
@@ -242,18 +242,23 @@ class PenyewaanController extends BaseController
     }
 
     /** Mengubah jumlah item di dalam keranjang */
+    /** Mengubah jumlah item di dalam keranjang */
     public function keranjangUpdate(): void
     {
         $this->requirePost();
 
         $quantities = $_POST['qty'] ?? [];
+        if (!is_array($quantities)) {
+            $this->redirect('page=keranjang');
+        }
+
         $inventaris = new BarangInventaris();
 
         foreach ($quantities as $idBarang => $qty) {
             $idBarang = trim((string)$idBarang);
             $qty      = (int)$qty;
             if ($qty <= 0) {
-                unset($_SESSION['keranjang'][$idBarang]);
+                unset($_SESSION['keranjang'][$idBarang], $_SESSION['keranjang_ukuran'][$idBarang]);
                 continue;
             }
             $barang = $inventaris->findRowById($idBarang);
@@ -338,12 +343,12 @@ class PenyewaanController extends BaseController
     {
         AuthMiddleware::check();
 
-        $idpenyewaan = trim((string)($_GET['id'] ?? ''));
-        $idPengguna   = (string)($_SESSION['id_pengguna'] ?? '');
+        $idPenyewaan = trim((string)($_GET['id'] ?? ''));
+        $idPengguna  = (string)($_SESSION['id_pengguna'] ?? '');
 
         $transaksi = Database::fetchOne(
             "SELECT * FROM penyewaan WHERE id_penyewaan = :id AND id_pengguna = :uid LIMIT 1",
-            [':id' => $idpenyewaan, ':uid' => $idPengguna]
+            [':id' => $idPenyewaan, ':uid' => $idPengguna]
         );
 
         if (!$transaksi) {
@@ -352,8 +357,8 @@ class PenyewaanController extends BaseController
 
         $this->render('penyewaan/pembayaran', [
             'transaksi'    => $transaksi,
-            'errorMessage' => $_GET['error'] ?? '',
-            'infoMessage'  => isset($_GET['uploaded']) ? 'Bukti pembayaran berhasil dikirim dan sedang menunggu verifikasi Admin.' : '',
+            'errorMessage' => trim((string)($_GET['error'] ?? '')),
+            'infoMessage'  => '',
         ]);
     }
 }

@@ -135,7 +135,7 @@ require __DIR__ . '/layouts/header.php';
                 <span class="rp-step-num">3</span>
                 <div>
                     <h3>Ajukan &amp; Bayar</h3>
-                    <p>Kirim pengajuan sewa melalui keranjang dan unggah bukti pembayaran untuk verifikasi admin.</p>
+                    <p>Kirim pengajuan sewa melalui keranjang.</p>
                 </div>
             </div>
             <div class="rp-step-item">

@@ -38,7 +38,6 @@ try {
             'user-update'           => (new UserController())->update(),
             'user-delete'           => (new UserController())->delete(),
             'profil-update'         => (new UserController())->updateProfil(),
-            default                 => (new DashboardController())->index(),
             'denda-store'           => (new PenyewaanController())->dendaStore(),
             'denda-lunasi'          => (new PenyewaanController())->dendaLunasi(),
             'keranjang-tambah'      => (new PenyewaanController())->keranjangTambah(),
@@ -48,6 +47,7 @@ try {
             'cek-email-reset'       => (new AuthController())->cekEmailReset(),
             'reset-password'        => (new AuthController())->prosesResetPassword(),
             'penyewaan-verifikasi-bayar' => (new PenyewaanController())->verifikasiBayar(),
+            default                 => (new DashboardController())->index(),
         };
         exit;
     }
