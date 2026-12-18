@@ -263,7 +263,6 @@ if ($isAdmin):
                             $nominalNum   = (float)($fine['jml_biaya'] ?? 0);
                             $nominalText  = 'Rp' . number_format($nominalNum, 0, ',', '.');
                             $st           = trim((string)($fine['status_pembayaran'] ?? 'Belum dibayar'));
-                            $bukti        = trim((string)($fine['bukti_pembayaran'] ?? ''));
                             ?>
                             <tr>
                                 <td class="rp-inv-td-code">
@@ -306,9 +305,7 @@ if ($isAdmin):
                                             data-nominal="<?= htmlspecialchars($nominalText, ENT_QUOTES, 'UTF-8') ?>"
                                             data-status="<?= htmlspecialchars($st === 'Dibayar' ? 'Lunas' : $st, ENT_QUOTES, 'UTF-8') ?>"
                                             data-keterangan="<?= htmlspecialchars($alasanFull, ENT_QUOTES, 'UTF-8') ?>"
-                                            data-bukti="<?= htmlspecialchars($bukti, ENT_QUOTES, 'UTF-8') ?>"
                                             onclick="bukaModalDetailDenda(this)">
-                                            Detail Tagihan
                                         </button>
 
                                         <?php if ($st !== 'Dibayar'): ?>

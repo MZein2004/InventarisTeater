@@ -42,17 +42,6 @@ class AuthController extends BaseController
     {
         $this->requirePost();
 
-        $sekarang    = time();
-        $terkunciSmp = (int)($_SESSION['login_lock_until'] ?? 0);
-        if ($sekarang < $terkunciSmp) {
-            $sisaDetik = $terkunciSmp - $sekarang;
-            $this->render('auth/login', [
-                'errorMessage' => "Terlalu banyak percobaan login gagal. Silakan coba lagi dalam {$sisaDetik} detik.",
-                'redirect'     => trim((string)($_POST['redirect'] ?? '')),
-            ]);
-            return;
-        }
-
         $email    = trim((string)($_POST['email'] ?? ''));
         $password = (string)($_POST['password'] ?? '');
         $redirect = trim((string)($_POST['redirect'] ?? ''));
@@ -81,7 +70,14 @@ class AuthController extends BaseController
         $rateLimiter->clear($email);
         \App\Middleware\SecurityMiddleware::regenerateSessionOnLogin();
 
-        // Login berhasil: reset penghitung, perbarui ID sesi (anti Session Fixation) & rotasi token CSRF
+        // Simpan data sesi setelah ID sesi dirotasi (anti Session Fixation)
+        $_SESSION['id_pengguna'] = (string)$user['id_pengguna'];
+        $_SESSION['nama']        = (string)$user['nama'];
+        $_SESSION['no_id']       = (string)$user['no_id'];
+        $_SESSION['telepon']    = (string)($user['no_telp'] ?? '');
+        $_SESSION['email']       = (string)$user['email'];
+        $_SESSION['role']        = (string)($user['role'] ?? 'penyewa');
+
         $redirectSession = trim((string)($_SESSION['redirect_after_login'] ?? ''));
         unset($_SESSION['redirect_after_login']);
 
@@ -130,7 +126,7 @@ class AuthController extends BaseController
         if ($penyewa->findByEmail($email)) {
             $this->redirect('page=register&error=' . urlencode('Email sudah terdaftar. Silakan gunakan email lain.'));
         }
-        if ($penyewa->findById($noId)) { // sesuaikan jika nama method di Pengguna.php berbeda
+        if ($penyewa->findByNoId($noId)) { // sesuaikan jika nama method di Pengguna.php berbeda
             $this->redirect('page=register&error=' . urlencode('Nomor identitas (NIM / NIK) sudah terdaftar.'));
         }
 

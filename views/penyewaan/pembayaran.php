@@ -76,7 +76,7 @@ $statusAlertClass = match ($statusBayar) {
                     </svg>
 
                     <p class="rp-pay-muted">
-                        Pindai kode QRIS di atas sesuai nominal tagihan. Tidak perlu unggah bukti; admin akan memverifikasi setelah notifikasi diterima.
+                        Pindai kode QRIS di atas sesuai nominal tagihan. admin akan memverifikasi setelah notifikasi diterima.
                     </p>
                 </div>
 
@@ -95,7 +95,7 @@ $statusAlertClass = match ($statusBayar) {
                         <strong id="noTujuanBayar" class="rp-pay-account"><?= $isBri ? '0987654321' : '1234567890' ?></strong>
                         <button type="button" class="rp-btn-outline" onclick="salinTujuanBayar()">Salin</button>
                     </div>
-                    <p class="rp-pay-muted">a.n. Bendahara Teater. Tidak perlu unggah bukti; admin memverifikasi otomatis dari notifikasi transfer.</p>
+                    <p class="rp-pay-muted">a.n. Bendahara Teater. admin memverifikasi otomatis dari notifikasi transfer.</p>
                 </div>
 
             <?php else: ?>
@@ -105,7 +105,7 @@ $statusAlertClass = match ($statusBayar) {
                         <strong id="noTujuanBayar" class="rp-pay-account">081234567890</strong>
                         <button type="button" class="rp-btn-outline" onclick="salinTujuanBayar()">Salin</button>
                     </div>
-                    <p class="rp-pay-muted">a.n. Bendahara Teater. Tidak perlu unggah bukti; admin memverifikasi otomatis dari notifikasi transfer.</p>
+                    <p class="rp-pay-muted">a.n. Bendahara Teater. admin memverifikasi otomatis dari notifikasi transfer.</p>
                 </div>
             <?php endif; ?>
 

@@ -80,13 +80,24 @@ class Pengguna implements AutentikasiInterface
         );
     }
 
-    public function findById(string $noId): ?array
+    public function findById(string $id): ?array
     {
         return Database::fetchOne(
             'SELECT id_pengguna, nama, email, no_telp, no_id, role
-         FROM pengguna
-         WHERE no_id = :no_id
-         LIMIT 1',
+             FROM pengguna
+             WHERE id_pengguna = :id
+             LIMIT 1',
+            [':id' => $id]
+        );
+    }
+
+    public function findByNoId(string $noId): ?array
+    {
+        return Database::fetchOne(
+            'SELECT id_pengguna, nama, email, no_telp, no_id, role
+             FROM pengguna
+             WHERE no_id = :no_id
+             LIMIT 1',
             [':no_id' => trim($noId)]
         );
     }

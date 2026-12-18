@@ -12,7 +12,7 @@ require __DIR__ . '/../layouts/header.php';
         <div class="rp-hero-content">
             <span class="rp-hero-eyebrow">AREA PENYEWA</span>
             <h1 style="font-size: clamp(28px, 3.6vw, 42px);">Selamat Datang, <?= htmlspecialchars($namaUser, ENT_QUOTES, 'UTF-8') ?></h1>
-            <p>Pantau pengajuan penyewaan kostum dan properti teater Anda, unggah bukti pembayaran, serta kelola riwayat transaksi.</p>
+            <p>Pantau pengajuan penyewaan kostum dan properti teater Anda, serta kelola riwayat transaksi.</p>
             <div style="display:flex; flex-wrap:wrap; gap:12px;">
                 <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-hero-cta" style="padding:12px 24px; font-size:14px;">
                     Jelajahi Katalog <span>&rarr;</span>

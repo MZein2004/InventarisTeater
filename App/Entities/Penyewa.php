@@ -34,11 +34,17 @@ class Penyewa extends Pengguna
 
     public function ajukanSewa(array $dataPengajuan): array
     {
+        if ($this->id_pengguna === '') {
+            return ['success' => false, 'message' => 'Identitas penyewa tidak valid.'];
+        }
         return (new ProsesPenyewaan())->prosesPengajuan($this->id_pengguna, $dataPengajuan);
     }
 
     public function ajukanSewaKeranjang(array $keranjang, array $data): array
     {
+        if ($this->id_pengguna === '') {
+            return ['success' => false, 'message' => 'Identitas penyewa tidak valid.'];
+        }
         return (new ProsesPenyewaan())->prosesPengajuanKeranjang($this->id_pengguna, $keranjang, $data);
     }
 }

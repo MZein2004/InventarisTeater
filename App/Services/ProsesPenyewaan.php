@@ -39,7 +39,20 @@ class ProsesPenyewaan
 
         $tglSewaRaw    = trim((string)($input['tgl_rencana_sewa'] ?? ''));
         $tglKembaliRaw = trim((string)($input['tgl_rencana_kembali'] ?? ''));
-        $metode        = trim((string)($input['metode_pembayaran'] ?? 'Transfer Bank'));
+
+        $metodeDiizinkan = [
+            'Transfer Bank',
+            'Transfer Bank BCA',
+            'Transfer Bank BRI',
+            'E-Wallet (OVO, DANA, GoPay)',
+            'QRIS',
+            'Tunai di Tempat',
+        ];
+
+        $metode = trim((string)($input['metode_pembayaran'] ?? 'Transfer Bank'));
+        if (!in_array($metode, $metodeDiizinkan, true)) {
+            $metode = 'Transfer Bank';
+        }
 
         if ($tglSewaRaw === '' || $tglKembaliRaw === '') {
             return ['success' => false, 'message' => 'Tanggal mulai sewa dan tanggal kembali wajib diisi.'];
@@ -62,15 +75,19 @@ class ProsesPenyewaan
             return ['success' => false, 'message' => 'Keranjang penyewaan masih kosong.'];
         }
 
-        $itemsValid = [];
+        $qtyPerBarang = [];
         foreach ($keranjang as $idBarang => $jumlah) {
-            $idBarang = trim((string)$idBarang);
-            $jumlah   = (int)$jumlah;
-            if ($idBarang === '' || $jumlah < 1) {
+            $idNorm = trim((string)$idBarang);
+            $qty    = (int)$jumlah;
+            if ($idNorm === '' || $qty < 1) {
                 return ['success' => false, 'message' => 'Jumlah unit penyewaan tidak valid.'];
             }
+            $qtyPerBarang[$idNorm] = ($qtyPerBarang[$idNorm] ?? 0) + $qty;
+        }
 
-            $row = $this->barang->findRowById($idBarang);
+        $itemsValid = [];
+        foreach ($qtyPerBarang as $idBarang => $jumlah) {
+            $row     = $this->barang->findRowById($idBarang);
             $entitas = $this->barang->findById($idBarang);
             if (!$row || !$entitas) {
                 return ['success' => false, 'message' => "Barang {$idBarang} tidak ditemukan."];
@@ -87,7 +104,7 @@ class ProsesPenyewaan
                 return ['success' => false, 'message' => "Stok tersedia untuk {$nama} tidak mencukupi."];
             }
 
-            $itemsValid[$idBarang] = ($itemsValid[$idBarang] ?? 0) + $jumlah;
+            $itemsValid[$idBarang] = $jumlah;
         }
 
         $ok = $this->transaksi->buatTransaksiKeranjang(
