@@ -282,44 +282,6 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </section>
 
-<script>
-    function toggleInvActionMenu(btn) {
-        const menu = btn.nextElementSibling;
-        const isOpen = menu.classList.contains('is-open');
-        document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
-        if (!isOpen) menu.classList.add('is-open');
-    }
-
-    function pilihTabStatusInv(btn, status) {
-        const form = btn.closest('form');
-        const input = document.getElementById('filterStatusInv');
-        if (input) input.value = status;
-        if (form) form.submit();
-    }
-
-    document.addEventListener('click', function(e) {
-        if (!e.target.closest('.rp-inv-act-cell')) {
-            document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
-        }
-    });
-
-    function eksporInventarisCSV() {
-        const rows = document.querySelectorAll('#tabelInventaris tr');
-        const csv = [];
-        rows.forEach(row => {
-            const cols = Array.from(row.querySelectorAll('th, td')).slice(0, 6).map(col =>
-                '"' + col.innerText.trim().replace(/\s+/g, ' ').replace(/"/g, '""') + '"'
-            );
-            if (cols.length) csv.push(cols.join(','));
-        });
-        const blob = new Blob([csv.join('\n')], {
-            type: 'text/csv;charset=utf-8;'
-        });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = 'daftar-inventaris-ruang-peran.csv';
-        link.click();
-    }
-</script>
+<script src="<?= $baseUrl ?>/assets/js/inventaris.js" defer></script>
 
 <?php require __DIR__ . '/../layouts/admin_footer.php'; ?>

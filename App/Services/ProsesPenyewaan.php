@@ -10,6 +10,12 @@ use DateTimeImmutable;
 
 class ProsesPenyewaan
 {
+    /**
+     * Ubah nilai ini (mis. 25000.0) bila ingin menerapkan ongkir flat otomatis.
+     * Nilai 0.0 berarti ongkir dikonfirmasi manual oleh admin (atau ditanggung di luar web).
+     */
+    public const ONGKIR_FLAT = 0.0;
+
     private BarangInventaris $barang;
     private TransaksiPenyewaan $transaksi;
 
@@ -54,12 +60,53 @@ class ProsesPenyewaan
             $metode = 'Transfer Bank';
         }
 
+        $metodePengambilan = trim((string)($input['metode_pengambilan'] ?? 'Ambil Sendiri'));
+        if ($metodePengambilan === '') {
+            $metodePengambilan = 'Ambil Sendiri';
+        }
+        if (!in_array($metodePengambilan, ['Ambil Sendiri', 'Dikirim'], true)) {
+            return ['success' => false, 'message' => 'Metode pengambilan tidak valid.'];
+        }
+
+        $dataPengiriman = [];
+        if ($metodePengambilan === 'Dikirim') {
+            if (stripos($metode, 'Tunai') !== false) {
+                return ['success' => false, 'message' => 'Pembayaran Tunai di Tempat hanya tersedia untuk metode Ambil Sendiri.'];
+            }
+
+            $alamat = trim((string)($input['alamat_pengiriman'] ?? ''));
+            if (mb_strlen($alamat) < 10) {
+                return ['success' => false, 'message' => 'Alamat pengiriman lengkap wajib diisi (minimal 10 karakter).'];
+            }
+            if (mb_strlen($alamat) > 500) {
+                return ['success' => false, 'message' => 'Alamat pengiriman maksimal 500 karakter.'];
+            }
+
+            $namaPenerima = trim((string)($input['nama_penerima'] ?? ''));
+            $telpPenerima = trim((string)($input['no_telp_penerima'] ?? ''));
+            $kurir        = trim((string)($input['kurir'] ?? ''));
+            $catatan      = trim((string)($input['catatan_pengiriman'] ?? ''));
+
+            if ($telpPenerima !== '' && !preg_match('/^[0-9+\-\s()]{8,25}$/', $telpPenerima)) {
+                return ['success' => false, 'message' => 'Format nomor telepon penerima tidak valid.'];
+            }
+
+            $dataPengiriman = [
+                'nama_penerima'      => $namaPenerima !== '' ? mb_substr($namaPenerima, 0, 100) : null,
+                'no_telp_penerima'   => $telpPenerima !== '' ? mb_substr($telpPenerima, 0, 25) : null,
+                'alamat_pengiriman'  => $alamat,
+                'kurir'              => $kurir !== '' ? mb_substr($kurir, 0, 50) : null,
+                'biaya_pengiriman'   => self::ONGKIR_FLAT,
+                'catatan_pengiriman' => $catatan !== '' ? mb_substr($catatan, 0, 255) : null,
+            ];
+        }
+
         if ($tglSewaRaw === '' || $tglKembaliRaw === '') {
             return ['success' => false, 'message' => 'Tanggal mulai sewa dan tanggal kembali wajib diisi.'];
         }
 
-        $dtSewa    = DateTimeImmutable::createFromFormat('Y-m-d', $tglSewaRaw);
-        $dtKembali = DateTimeImmutable::createFromFormat('Y-m-d', $tglKembaliRaw);
+        $dtSewa       = DateTimeImmutable::createFromFormat('Y-m-d', $tglSewaRaw);
+        $dtKembali    = DateTimeImmutable::createFromFormat('Y-m-d', $tglKembaliRaw);
         $validSewa    = $dtSewa && $dtSewa->format('Y-m-d') === $tglSewaRaw;
         $validKembali = $dtKembali && $dtKembali->format('Y-m-d') === $tglKembaliRaw;
 
@@ -112,7 +159,9 @@ class ProsesPenyewaan
             $itemsValid,
             $dtSewa->format('Y-m-d'),
             $dtKembali->format('Y-m-d'),
-            $metode
+            $metode,
+            $metodePengambilan,
+            $dataPengiriman
         );
 
         return $idTransaksi !== null

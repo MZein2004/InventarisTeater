@@ -3,6 +3,7 @@ $pageTitle   = 'Pengembalian - Ruang Peran';
 $activeMenu  = 'pengembalian';
 $activeLoans = $activeLoans ?? [];
 $returnQueue = $returnQueue ?? [];
+$csrfToken   = (string)($csrfToken ?? ($_SESSION['csrf_token'] ?? ''));
 $errorMsg    = trim((string)($_GET['error'] ?? ''));
 $successMsg  = isset($_GET['success']) ? 'Pengembalian dan hasil pemeriksaan kondisi barang berhasil dicatat.' : '';
 
@@ -38,6 +39,25 @@ $formatTanggalId = static function (?string $tgl) use ($namaBulanId): string {
     return date('d', $ts) . ' ' . $blnSingkat . ' ' . date('Y', $ts);
 };
 
+$badgePengiriman = static function (string $status): string {
+    return match ($status) {
+        'Diterima'   => 'rp-badge-success',
+        'Dikirim'    => 'rp-badge-warning',
+        'Diproses'   => 'rp-badge-info',
+        'Dibatalkan' => 'rp-badge-danger',
+        default      => 'rp-badge-pending',
+    };
+};
+
+// Indeks fallback info pengiriman dari $activeLoans (sudah JOIN pengiriman)
+$activeById = [];
+foreach ($activeLoans as $al) {
+    $aid = (string)($al['id_penyewaan'] ?? '');
+    if ($aid !== '') {
+        $activeById[$aid] = $al;
+    }
+}
+
 $statSelesaiBulanIni = 0;
 $statJatuhTempoHari  = 0;
 $statTerlambat       = 0;
@@ -46,6 +66,8 @@ $statJatuhTempo7Hari = 0;
 $enrichedQueue = [];
 
 foreach ($returnQueue as $row) {
+    $idTrxRow   = (string)($row['id_penyewaan'] ?? '');
+    $fallbackAl = $activeById[$idTrxRow] ?? [];
     $stSewa     = (string)($row['status_penyewaan'] ?? '');
     $tenggat    = (string)($row['tgl_rencana_kembali'] ?? '');
     $tglAktual  = (string)($row['tgl_pengembalian_aktual'] ?? '');
@@ -81,9 +103,16 @@ foreach ($returnQueue as $row) {
         }
     }
 
-    $row['_status_antrean']  = $statusAntrean;
-    $row['_kondisi_kembali'] = $kondisiKembali;
-    $enrichedQueue[]         = $row;
+    $metodeAmbil = (string)($row['metode_pengambilan'] ?? $fallbackAl['metode_pengambilan'] ?? 'Ambil Sendiri');
+    $isDikirim   = $metodeAmbil === 'Dikirim';
+
+    $row['_status_antrean']     = $statusAntrean;
+    $row['_kondisi_kembali']    = $kondisiKembali;
+    $row['_metode_pengambilan'] = $metodeAmbil;
+    $row['_status_pengiriman']  = (string)($row['status_pengiriman'] ?? $fallbackAl['status_pengiriman'] ?? ($isDikirim ? 'Menunggu' : ''));
+    $row['_kurir']              = (string)($row['kurir'] ?? $fallbackAl['kurir'] ?? '');
+    $row['_no_resi']            = (string)($row['no_resi'] ?? $fallbackAl['no_resi'] ?? '');
+    $enrichedQueue[]            = $row;
 }
 
 $filteredQueue = array_values(array_filter($enrichedQueue, function (array $row) use ($filterQ, $filterStatus): bool {
@@ -100,7 +129,8 @@ $filteredQueue = array_values(array_filter($enrichedQueue, function (array $row)
         $cocokId     = stripos((string)($row['id_penyewaan'] ?? ''), $filterQ) !== false;
         $cocokNama   = stripos((string)($row['nama_penyewa'] ?? ''), $filterQ) !== false;
         $cocokBarang = stripos((string)($row['nama_barang'] ?? ''), $filterQ) !== false;
-        if (!$cocokId && !$cocokNama && !$cocokBarang) {
+        $cocokResi   = stripos((string)($row['_no_resi'] ?? ''), $filterQ) !== false;
+        if (!$cocokId && !$cocokNama && !$cocokBarang && !$cocokResi) {
             return false;
         }
     }
@@ -142,7 +172,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 <?php endif; ?>
 
-<!-- 4 Kartu Ringkasan Sesuai Desain -->
+<!-- 4 Kartu Ringkasan -->
 <section class="rp-sewa-stats-4" aria-label="Ringkasan Data Pengembalian">
     <article class="rp-inv-stat-card is-featured">
         <div class="rp-inv-stat-top">
@@ -196,7 +226,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     <div class="rp-inv-panel-head">
         <div>
             <h2 class="rp-inv-panel-title">Antrean pengembalian</h2>
-            <p class="rp-inv-panel-sub">Pantau tenggat dan hasil pemeriksaan kondisi barang.</p>
+            <p class="rp-inv-panel-sub">Pantau tenggat, status pengiriman, dan hasil pemeriksaan kondisi barang.</p>
         </div>
 
         <button type="button" class="rp-inv-export-btn" onclick="eksporPengembalianCSV()">
@@ -214,20 +244,24 @@ require __DIR__ . '/../layouts/admin_header.php';
         <input type="hidden" name="page" value="pengembalian">
 
         <div class="rp-inv-status-tabs" role="tablist">
-            <button type="submit" name="status" value=""
-                class="rp-inv-tab <?= $filterStatus === '' ? 'is-active' : '' ?>">
+            <button type="button"
+                class="rp-inv-tab <?= $filterStatus === '' ? 'is-active' : '' ?>"
+                onclick="pilihTabStatusKmb(this, '')">
                 Semua
             </button>
-            <button type="submit" name="status" value="jatuh_tempo"
-                class="rp-inv-tab <?= strtolower($filterStatus) === 'jatuh_tempo' ? 'is-active' : '' ?>">
+            <button type="button"
+                class="rp-inv-tab <?= strtolower($filterStatus) === 'jatuh_tempo' ? 'is-active' : '' ?>"
+                onclick="pilihTabStatusKmb(this, 'jatuh_tempo')">
                 Jatuh tempo
             </button>
-            <button type="submit" name="status" value="terlambat"
-                class="rp-inv-tab <?= strtolower($filterStatus) === 'terlambat' ? 'is-active' : '' ?>">
+            <button type="button"
+                class="rp-inv-tab <?= strtolower($filterStatus) === 'terlambat' ? 'is-active' : '' ?>"
+                onclick="pilihTabStatusKmb(this, 'terlambat')">
                 Terlambat
             </button>
-            <button type="submit" name="status" value="dikembalikan"
-                class="rp-inv-tab <?= strtolower($filterStatus) === 'dikembalikan' ? 'is-active' : '' ?>">
+            <button type="button"
+                class="rp-inv-tab <?= strtolower($filterStatus) === 'dikembalikan' ? 'is-active' : '' ?>"
+                onclick="pilihTabStatusKmb(this, 'dikembalikan')">
                 Dikembalikan
             </button>
         </div>
@@ -238,10 +272,10 @@ require __DIR__ . '/../layouts/admin_header.php';
                     <circle cx="11" cy="11" r="8" />
                     <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
-                <label for="searchKembali" class="rp-sr-only">Cari ID transaksi atau penyewa</label>
+                <label for="searchKembali" class="rp-sr-only">Cari ID transaksi, penyewa, atau resi</label>
                 <input type="search" id="searchKembali" name="q" class="rp-inv-search-input"
                     value="<?= htmlspecialchars($filterQ, ENT_QUOTES, 'UTF-8') ?>"
-                    placeholder="Cari ID transaksi atau penyewa">
+                    placeholder="Cari ID, penyewa, atau resi">
             </div>
 
             <label for="filterStatusKembali" class="rp-sr-only">Semua status</label>
@@ -267,6 +301,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                     <th>ID transaksi</th>
                     <th>Penyewa</th>
                     <th>Barang utama</th>
+                    <th>Pengiriman</th>
                     <th>Tenggat</th>
                     <th>Kondisi kembali</th>
                     <th>Status</th>
@@ -276,7 +311,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             <tbody>
                 <?php if (empty($filteredQueue)): ?>
                     <tr>
-                        <td colspan="7" class="rp-table-empty">
+                        <td colspan="8" class="rp-table-empty">
                             <p style="font-weight:700; margin:0 0 6px;">Data antrean pengembalian tidak ditemukan.</p>
                             <p style="font-size:13px; color:var(--rp-muted); margin:0 0 14px;">
                                 <?= $hasFilter ? 'Tidak ada transaksi yang cocok dengan filter pencarian saat ini.' : 'Belum ada transaksi penyewaan aktif maupun selesai.' ?>
@@ -305,6 +340,18 @@ require __DIR__ . '/../layouts/admin_header.php';
                         $kondisiKembali = (string)($row['_kondisi_kembali'] ?? 'Belum diperiksa');
                         $catatanFull    = (string)($row['catatan_kondisi'] ?? 'Belum ada catatan pemeriksaan.');
                         $isSelesai      = (($row['status_penyewaan'] ?? '') === 'Selesai');
+
+                        $metodeAmbil    = (string)($row['_metode_pengambilan'] ?? 'Ambil Sendiri');
+                        $isDikirim      = $metodeAmbil === 'Dikirim';
+                        $statusKirim    = (string)($row['_status_pengiriman'] ?? '');
+                        $kurir          = (string)($row['_kurir'] ?? '');
+                        $noResi         = (string)($row['_no_resi'] ?? '');
+                        $namaPenerima   = (string)($row['nama_penerima'] ?? '');
+                        $telpPenerima   = (string)($row['no_telp_penerima'] ?? '');
+                        $alamatKirim    = (string)($row['alamat_pengiriman'] ?? '');
+                        $catatanKirim   = (string)($row['catatan_pengiriman'] ?? '');
+                        $tglKirim       = $formatTanggalId((string)($row['tgl_kirim'] ?? ''));
+                        $tglDiterima    = $formatTanggalId((string)($row['tgl_diterima'] ?? ''));
                         ?>
                         <tr>
                             <td class="rp-inv-td-code">
@@ -321,6 +368,22 @@ require __DIR__ . '/../layouts/admin_header.php';
                                     <span style="display:block; font-size:11.5px; color:var(--rp-muted);">
                                         +<?= $sisaItem ?> barang lainnya
                                     </span>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <?php if ($isDikirim): ?>
+                                    <div style="display:flex; flex-direction:column; align-items:flex-start; gap:3px;">
+                                        <span class="rp-badge <?= $badgePengiriman($statusKirim) ?>">
+                                            Dikirim &bull; <?= htmlspecialchars($statusKirim, ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                        <?php if ($kurir !== '' || $noResi !== ''): ?>
+                                            <span style="font-size:11.5px; color:var(--rp-muted);">
+                                                <?= htmlspecialchars(trim($kurir . ($noResi !== '' ? ' / ' . $noResi : '')), ENT_QUOTES, 'UTF-8') ?>
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php else: ?>
+                                    <span class="rp-badge rp-badge-muted">Ambil Sendiri</span>
                                 <?php endif; ?>
                             </td>
                             <td><?= htmlspecialchars($tglTenggat, ENT_QUOTES, 'UTF-8') ?></td>
@@ -365,6 +428,16 @@ require __DIR__ . '/../layouts/admin_header.php';
                                         data-aktual="<?= htmlspecialchars($tglAktualLabel, ENT_QUOTES, 'UTF-8') ?>"
                                         data-kondisi="<?= htmlspecialchars($kondisiKembali, ENT_QUOTES, 'UTF-8') ?>"
                                         data-catatan="<?= htmlspecialchars($catatanFull, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-metodeambil="<?= htmlspecialchars($metodeAmbil, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-statuskirim="<?= htmlspecialchars($statusKirim, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-penerima="<?= htmlspecialchars($namaPenerima, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-telppenerima="<?= htmlspecialchars($telpPenerima, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-alamat="<?= htmlspecialchars($alamatKirim, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-kurir="<?= htmlspecialchars($kurir, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-resi="<?= htmlspecialchars($noResi, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-tglkirim="<?= htmlspecialchars($tglKirim, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-tglditerima="<?= htmlspecialchars($tglDiterima, ENT_QUOTES, 'UTF-8') ?>"
+                                        data-catatankirim="<?= htmlspecialchars($catatanKirim, ENT_QUOTES, 'UTF-8') ?>"
                                         onclick="bukaModalDetailPengembalian(this)">
                                         Detail Pemeriksaan
                                     </button>
@@ -400,18 +473,36 @@ require __DIR__ . '/../layouts/admin_header.php';
         </div>
 
         <form action="<?= $baseUrl ?>/index.php?action=pengembalian-store" method="post" class="rp-modal-form" id="formPengembalian">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+
             <div class="rp-modal-field">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken ?? ($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                 <label for="id_penyewaan">Pilih penyewaan aktif *</label>
                 <select id="id_penyewaan" name="id_penyewaan" class="rp-input" required onchange="hitungPreviewKeterlambatan()">
                     <option value="" data-tenggat="">-- Pilih Penyewaan Aktif --</option>
                     <?php foreach ($activeLoans as $item): ?>
+                        <?php
+                        $itemAmbil   = (string)($item['metode_pengambilan'] ?? 'Ambil Sendiri');
+                        $itemStKirim = (string)($item['status_pengiriman'] ?? ($itemAmbil === 'Dikirim' ? 'Menunggu' : ''));
+                        $itemStSewa  = (string)($item['status_penyewaan'] ?? '');
+                        $itemKurir   = (string)($item['kurir'] ?? '');
+                        $itemResi    = (string)($item['no_resi'] ?? '');
+                        $labelAmbil  = $itemAmbil === 'Dikirim' ? "Dikirim • {$itemStKirim}" : 'Ambil Sendiri';
+                        ?>
                         <option value="<?= htmlspecialchars((string)$item['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>"
-                            data-tenggat="<?= htmlspecialchars((string)$item['tgl_rencana_kembali'], ENT_QUOTES, 'UTF-8') ?>">
-                            <?= htmlspecialchars($item['id_penyewaan'] . ' - ' . $item['nama_penyewa'] . ' - ' . $item['nama_barang'] . ' (Tenggat: ' . $item['tgl_rencana_kembali'] . ')', ENT_QUOTES, 'UTF-8') ?>
+                            data-tenggat="<?= htmlspecialchars((string)$item['tgl_rencana_kembali'], ENT_QUOTES, 'UTF-8') ?>"
+                            data-pengambilan="<?= htmlspecialchars($itemAmbil, ENT_QUOTES, 'UTF-8') ?>"
+                            data-statuskirim="<?= htmlspecialchars($itemStKirim, ENT_QUOTES, 'UTF-8') ?>"
+                            data-statussewa="<?= htmlspecialchars($itemStSewa, ENT_QUOTES, 'UTF-8') ?>"
+                            data-kurir="<?= htmlspecialchars($itemKurir, ENT_QUOTES, 'UTF-8') ?>"
+                            data-resi="<?= htmlspecialchars($itemResi, ENT_QUOTES, 'UTF-8') ?>">
+                            <?= htmlspecialchars($item['id_penyewaan'] . ' - ' . $item['nama_penyewa'] . ' - ' . $item['nama_barang'] . ' [' . $labelAmbil . '] (Tenggat: ' . $item['tgl_rencana_kembali'] . ')', ENT_QUOTES, 'UTF-8') ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
+            </div>
+
+            <div id="previewPengirimanBox" style="display:none; padding:10px 12px; border-radius:10px; font-size:12.5px; font-weight:600;">
+                -
             </div>
 
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
@@ -490,6 +581,50 @@ require __DIR__ . '/../layouts/admin_header.php';
             </div>
 
             <div>
+                <span style="display:block; font-size:12px; color:var(--rp-muted);">Metode pengambilan</span>
+                <strong id="detailKmbMetodeAmbil">-</strong>
+            </div>
+
+            <div id="detailKmbPengirimanWrap" style="display:none; padding-top:12px; border-top:1px solid var(--rp-border);">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px;">
+                    <div>
+                        <span style="display:block; font-size:12px; color:var(--rp-muted);">Status pengiriman</span>
+                        <strong id="detailKmbStatusKirim">-</strong>
+                    </div>
+                    <div>
+                        <span style="display:block; font-size:12px; color:var(--rp-muted);">Kurir / No. resi</span>
+                        <span id="detailKmbKurirResi">-</span>
+                    </div>
+                </div>
+
+                <div style="margin-bottom:10px;">
+                    <span style="display:block; font-size:12px; color:var(--rp-muted);">Penerima</span>
+                    <span id="detailKmbPenerima">-</span>
+                </div>
+
+                <div style="margin-bottom:10px;">
+                    <span style="display:block; font-size:12px; color:var(--rp-muted);">Alamat pengiriman</span>
+                    <span id="detailKmbAlamat">-</span>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px;">
+                    <div>
+                        <span style="display:block; font-size:12px; color:var(--rp-muted);">Tanggal kirim</span>
+                        <span id="detailKmbTglKirim">-</span>
+                    </div>
+                    <div>
+                        <span style="display:block; font-size:12px; color:var(--rp-muted);">Tanggal diterima penyewa</span>
+                        <span id="detailKmbTglDiterima">-</span>
+                    </div>
+                </div>
+
+                <div>
+                    <span style="display:block; font-size:12px; color:var(--rp-muted);">Catatan pengiriman</span>
+                    <span id="detailKmbCatatanKirim">-</span>
+                </div>
+            </div>
+
+            <div style="padding-top:12px; border-top:1px solid var(--rp-border);">
                 <span style="display:block; font-size:12px; color:var(--rp-muted);">Hasil pemeriksaan kondisi</span>
                 <strong id="detailKmbKondisi">-</strong>
                 <p id="detailKmbCatatan" style="margin:4px 0 0; color:var(--rp-muted); font-size:13px;">-</p>
@@ -502,98 +637,6 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </div>
 
-<script>
-    function toggleKmbActionMenu(btn) {
-        const menu = btn.nextElementSibling;
-        const isOpen = menu.classList.contains('is-open');
-        document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
-        if (!isOpen) menu.classList.add('is-open');
-    }
-
-    function bukaModalCatatPengembalian(idPenyewaan) {
-        tutupSemuaModalKmb();
-        const select = document.getElementById('id_penyewaan');
-        if (select) {
-            select.value = idPenyewaan || '';
-        }
-        hitungPreviewKeterlambatan();
-        const modal = document.getElementById('modalCatatPengembalian');
-        if (modal) modal.classList.add('is-open');
-    }
-
-    function bukaModalDetailPengembalian(btn) {
-        tutupSemuaModalKmb();
-        document.getElementById('detailKmbSub').textContent = (btn.dataset.id || '') + ' • ' + (btn.dataset.penyewa || '');
-        document.getElementById('detailKmbBarang').textContent = btn.dataset.barang || '-';
-        document.getElementById('detailKmbTenggat').textContent = btn.dataset.tenggat || '-';
-        document.getElementById('detailKmbAktual').textContent = btn.dataset.aktual || '-';
-        document.getElementById('detailKmbKondisi').textContent = btn.dataset.kondisi || '-';
-        document.getElementById('detailKmbCatatan').textContent = btn.dataset.catatan || '-';
-        const modal = document.getElementById('modalDetailPengembalian');
-        if (modal) modal.classList.add('is-open');
-    }
-
-    function tutupSemuaModalKmb() {
-        document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
-        document.querySelectorAll('.rp-modal-backdrop.is-open').forEach(el => el.classList.remove('is-open'));
-    }
-
-    function hitungPreviewKeterlambatan() {
-        const select = document.getElementById('id_penyewaan');
-        const tglInput = document.getElementById('tgl_kembali');
-        const box = document.getElementById('previewTelatBox');
-        if (!select || !tglInput || !box) return;
-
-        const opt = select.options[select.selectedIndex];
-        const tenggat = opt ? (opt.dataset.tenggat || '') : '';
-        const kembali = tglInput.value || '';
-
-        const p1 = tenggat.split('-').map(Number);
-        const p2 = kembali.split('-').map(Number);
-        if (p1.length !== 3 || p2.length !== 3 || p1.some(Number.isNaN) || p2.some(Number.isNaN)) {
-            box.style.display = 'none';
-            return;
-        }
-
-        const utc1 = Date.UTC(p1[0], p1[1] - 1, p1[2]);
-        const utc2 = Date.UTC(p2[0], p2[1] - 1, p2[2]);
-        const diffDays = Math.round((utc2 - utc1) / 86400000);
-
-        if (diffDays > 0) {
-            const dendaTelat = diffDays * 10000;
-            box.textContent = 'Terlambat ' + diffDays + ' hari dari tenggat (' + tenggat + '). Denda keterlambatan otomatis: Rp ' + dendaTelat.toLocaleString('id-ID') + '.';
-            box.style.display = 'block';
-        } else {
-            box.style.display = 'none';
-        }
-    }
-
-    document.addEventListener('click', function(e) {
-        if (!e.target.closest('.rp-inv-act-cell')) {
-            document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
-        }
-        if (e.target.classList.contains('rp-modal-backdrop')) {
-            tutupSemuaModalKmb();
-        }
-    });
-
-    function eksporPengembalianCSV() {
-        const rows = document.querySelectorAll('#tabelPengembalian tr');
-        const csv = [];
-        rows.forEach(row => {
-            const cols = Array.from(row.querySelectorAll('th, td')).slice(0, 6).map(col =>
-                '"' + col.innerText.trim().replace(/\s+/g, ' ').replace(/"/g, '""') + '"'
-            );
-            if (cols.length) csv.push(cols.join(','));
-        });
-        const blob = new Blob([csv.join('\n')], {
-            type: 'text/csv;charset=utf-8;'
-        });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = 'antrean-pengembalian-ruang-peran.csv';
-        link.click();
-    }
-</script>
+<script src="<?= $baseUrl ?>/assets/js/admin_pengembalian.js" defer></script>
 
 <?php require __DIR__ . '/../layouts/admin_footer.php'; ?>

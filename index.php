@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 declare(strict_types=1);
 
@@ -46,6 +46,7 @@ try {
             'keranjang-checkout'    => (new PenyewaanController())->keranjangCheckout(),
             'cek-email-reset'       => (new AuthController())->cekEmailReset(),
             'reset-password'        => (new AuthController())->prosesResetPassword(),
+            'update-pengiriman' => (new PenyewaanController())->updatePengiriman(),
             'penyewaan-verifikasi-bayar' => (new PenyewaanController())->verifikasiBayar(),
             default                 => (new DashboardController())->index(),
         };

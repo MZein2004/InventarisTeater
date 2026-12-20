@@ -12,6 +12,7 @@ use App\Entities\TransaksiPenyewaan;
 use App\Middleware\AuthMiddleware;
 use App\Entities\Denda;
 use App\Config\Database;
+use App\Entities\Pengiriman;
 
 class PenyewaanController extends BaseController
 {
@@ -29,6 +30,7 @@ class PenyewaanController extends BaseController
                 'activeStatus' => $status,
                 'penyewaList'  => (new Admin())->getAllPengguna(),
                 'barangList'   => $inventaris->getAllFiltered('', '', '', null, null, true),
+                'ongkirFlat'   => \App\Services\ProsesPenyewaan::ONGKIR_FLAT,
             ]);
             return;
         }
@@ -38,6 +40,7 @@ class PenyewaanController extends BaseController
             'activeStatus' => $status,
         ]);
     }
+
     public function create(): void
     {
         $idBarang = trim($_GET['id_barang'] ?? '');
@@ -50,7 +53,18 @@ class PenyewaanController extends BaseController
         if (!$barang || (int)$barang['jumlah_tersedia'] < 1) {
             $this->redirect('page=katalog&error=' . urlencode('Barang tidak tersedia atau stok habis.'));
         }
-        $this->render('penyewaan/create', ['barang' => $barang]);
+
+        $userProfile = Database::fetchOne(
+            "SELECT nama, email, no_telp FROM pengguna WHERE id_pengguna = :id",
+            [':id' => $_SESSION['id_pengguna']]
+        );
+
+        $this->render('penyewaan/create', [
+            'barang'       => $barang,
+            'userProfile'  => $userProfile,
+            'ongkirFlat'   => \App\Services\ProsesPenyewaan::ONGKIR_FLAT,
+            'errorMessage' => $_GET['error'] ?? '',
+        ]);
     }
 
     public function store(): void
@@ -63,10 +77,17 @@ class PenyewaanController extends BaseController
 
         $hasil = (new Penyewa((string)$_SESSION['id_pengguna']))->ajukanSewa($_POST);
         if (!$hasil['success']) {
-            $this->redirect('page=katalog&error=' . urlencode((string)$hasil['message']));
+            $idBarang = trim((string)($_POST['id_barang'] ?? ''));
+            $tujuan   = $idBarang !== ''
+                ? 'page=penyewaan-create&id_barang=' . urlencode($idBarang) . '&error=' . urlencode((string)$hasil['message'])
+                : 'page=katalog&error=' . urlencode((string)$hasil['message']);
+            $this->redirect($tujuan);
         }
 
-
+        $idPenyewaan = (string)($hasil['id_penyewaan'] ?? '');
+        if ($idPenyewaan !== '') {
+            $this->redirect("page=pembayaran&id={$idPenyewaan}");
+        }
         $this->redirect('page=penyewaan-saya');
     }
 
@@ -92,20 +113,54 @@ class PenyewaanController extends BaseController
     {
         AuthMiddleware::check(true);
         $this->requirePost();
-        (new Admin())->verifikasiPenyewaan(trim($_POST['id_penyewaan'] ?? ''), trim($_POST['aksi'] ?? ''));
+
+        $ok     = (new Admin())->verifikasiPenyewaan(trim($_POST['id_penyewaan'] ?? ''), trim($_POST['aksi'] ?? ''));
         $tujuan = (($_POST['redirect_back'] ?? '') === 'dashboard') ? 'page=dashboard' : 'page=penyewaan';
+        $tujuan .= $ok
+            ? '&success=verifikasi'
+            : '&error=' . urlencode('Gagal memverifikasi transaksi. Pastikan status masih Menunggu dan stok mencukupi.');
         $this->redirect($tujuan);
     }
-    /** FR-09: Konfirmasi penyerahan fisik barang (Disetujui -> Disewa) */
     public function serahkan(): void
     {
         AuthMiddleware::check(true);
         $this->requirePost();
-        (new TransaksiPenyewaan())->updateStatus(trim($_POST['id_penyewaan'] ?? ''), 'Disewa');
-        $this->redirect('page=penyewaan');
+
+        $id     = trim((string)($_POST['id_penyewaan'] ?? ''));
+        $trx    = new TransaksiPenyewaan();
+        $header = $trx->findHeaderById($id);
+
+        if (!$header) {
+            $this->redirect('page=penyewaan&error=' . urlencode('Transaksi penyewaan tidak ditemukan.'));
+        }
+        if (($header['metode_pengambilan'] ?? 'Ambil Sendiri') === 'Dikirim') {
+            $this->redirect('page=penyewaan&error=' . urlencode('Transaksi bermetode Dikirim harus diproses lewat menu Update Pengiriman.'));
+        }
+        if (!$trx->updateStatus($id, 'Disewa')) {
+            $this->redirect('page=penyewaan&error=' . urlencode('Gagal menyerahkan barang. Pastikan status transaksi Disetujui.'));
+        }
+
+        $this->redirect('page=penyewaan&success=serahkan');
     }
 
-    /** FR-10: Halaman Antrean & Pencatatan Pengembalian Barang */
+    public function updatePengiriman(): void
+    {
+        AuthMiddleware::check(true);
+        $this->requirePost();
+
+        $idPenyewaan = trim((string)($_POST['id_penyewaan'] ?? ''));
+        if ($idPenyewaan === '') {
+            $this->redirect('page=penyewaan&error=' . urlencode('ID penyewaan tidak valid.'));
+        }
+
+        $hasil = (new Pengiriman())->updatePengiriman($idPenyewaan, $_POST);
+        if (!$hasil['success']) {
+            $this->redirect('page=penyewaan&error=' . urlencode($hasil['message']));
+        }
+
+        $this->redirect('page=penyewaan&success=pengiriman');
+    }
+
     public function pengembalian(): void
     {
         AuthMiddleware::check(true);
@@ -136,7 +191,6 @@ class PenyewaanController extends BaseController
         ]);
     }
 
-    /** Halaman Daftar Denda (Admin melihat semua & pelunasan; Penyewa melihat denda miliknya) */
     /** Halaman Daftar Denda (Admin melihat semua & pelunasan; Penyewa melihat denda miliknya) */
     public function denda(): void
     {
@@ -211,6 +265,7 @@ class PenyewaanController extends BaseController
             'cartItems'    => $cartItems,
             'userProfile'  => $userProfile,
             'errorMessage' => $_GET['error'] ?? '',
+            'ongkirFlat' => \App\Services\ProsesPenyewaan::ONGKIR_FLAT,
             'infoMessage'  => isset($_GET['added']) ? 'Barang berhasil ditambahkan ke keranjang.' : '',
         ]);
     }
@@ -243,7 +298,6 @@ class PenyewaanController extends BaseController
     }
 
     /** Mengubah jumlah item di dalam keranjang */
-    /** Mengubah jumlah item di dalam keranjang */
     public function keranjangUpdate(): void
     {
         $this->requirePost();
@@ -273,6 +327,8 @@ class PenyewaanController extends BaseController
     /** Menghapus 1 item dari keranjang */
     public function keranjangHapus(): void
     {
+        $this->requirePost();
+
         $idBarang = trim((string)($_POST['id_barang'] ?? ''));
         unset($_SESSION['keranjang'][$idBarang], $_SESSION['keranjang_ukuran'][$idBarang]);
         $this->redirect('page=keranjang');
@@ -312,9 +368,12 @@ class PenyewaanController extends BaseController
 
         $idPjm = trim((string)($_POST['id_penyewaan'] ?? ''));
         $aksi  = trim((string)($_POST['aksi'] ?? 'Lunas'));
-        (new TransaksiPenyewaan())->verifikasiPembayaran($idPjm, $aksi);
+        $ok    = (new TransaksiPenyewaan())->verifikasiPembayaran($idPjm, $aksi);
 
         $tujuan = (($_POST['redirect_back'] ?? '') === 'dashboard') ? 'page=dashboard' : 'page=penyewaan';
+        $tujuan .= $ok
+            ? '&success=bayar'
+            : '&error=' . urlencode('Gagal memperbarui status pembayaran.');
         $this->redirect($tujuan);
     }
 
@@ -338,11 +397,7 @@ class PenyewaanController extends BaseController
         $idPenyewaan = trim((string)($_GET['id'] ?? ''));
         $idPengguna  = (string)($_SESSION['id_pengguna'] ?? '');
 
-        $transaksi = Database::fetchOne(
-            "SELECT * FROM penyewaan WHERE id_penyewaan = :id AND id_pengguna = :uid LIMIT 1",
-            [':id' => $idPenyewaan, ':uid' => $idPengguna]
-        );
-
+        $transaksi = (new TransaksiPenyewaan())->findByIdForUser($idPenyewaan, $idPengguna);
         if (!$transaksi) {
             $this->redirect('page=dashboard');
         }

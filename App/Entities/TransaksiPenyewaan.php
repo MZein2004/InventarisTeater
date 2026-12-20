@@ -17,13 +17,23 @@ class TransaksiPenyewaan
         int $jumlah,
         string $tglSewa,
         string $tglKembali,
-        string $metodePembayaran = 'Transfer Bank'
+        string $metodePembayaran = 'Transfer Bank',
+        string $metodePengambilan = 'Ambil Sendiri',
+        array $dataPengiriman = []
     ): bool {
-        return $this->buatTransaksiKeranjang($idPengguna, [$idBarang => $jumlah], $tglSewa, $tglKembali, $metodePembayaran);
+        return $this->buatTransaksiKeranjang(
+            $idPengguna,
+            [$idBarang => $jumlah],
+            $tglSewa,
+            $tglKembali,
+            $metodePembayaran,
+            $metodePengambilan,
+            $dataPengiriman
+        );
     }
 
     /**
-     * Menghitung subtotal per item (harga_sewa * jumlah * lama_hari) dan total_biaya transaksi.
+     * Menghitung subtotal per item (harga_sewa * jumlah * lama_hari) + ongkir (jika Dikirim).
      * @param array<string, int> $itemsKeranjang
      */
     public function buatTransaksiKeranjang(
@@ -31,14 +41,18 @@ class TransaksiPenyewaan
         array $itemsKeranjang,
         string $tglSewa,
         string $tglKembali,
-        string $metodePembayaran = 'Transfer Bank'
+        string $metodePembayaran = 'Transfer Bank',
+        string $metodePengambilan = 'Ambil Sendiri',
+        array $dataPengiriman = []
     ): bool {
         return $this->buatTransaksiKeranjangDenganId(
             $idPengguna,
             $itemsKeranjang,
             $tglSewa,
             $tglKembali,
-            $metodePembayaran
+            $metodePembayaran,
+            $metodePengambilan,
+            $dataPengiriman
         ) !== null;
     }
 
@@ -50,7 +64,9 @@ class TransaksiPenyewaan
         array $itemsKeranjang,
         string $tglSewa,
         string $tglKembali,
-        string $metodePembayaran = 'Transfer Bank'
+        string $metodePembayaran = 'Transfer Bank',
+        string $metodePengambilan = 'Ambil Sendiri',
+        array $dataPengiriman = []
     ): ?string {
         if (empty($itemsKeranjang)) {
             return null;
@@ -68,6 +84,20 @@ class TransaksiPenyewaan
 
         $lamaHari = max(1, (int)$dtSewa->diff($dtKembali)->days);
         $metode   = trim($metodePembayaran) !== '' ? trim($metodePembayaran) : 'Transfer Bank';
+        $ambil    = ($metodePengambilan === 'Dikirim') ? 'Dikirim' : 'Ambil Sendiri';
+        $ongkir   = 0.0;
+
+        if ($ambil === 'Dikirim') {
+            if (stripos($metode, 'Tunai') !== false || trim((string)($dataPengiriman['alamat_pengiriman'] ?? '')) === '') {
+                return null;
+            }
+            $ongkirRaw = $dataPengiriman['biaya_pengiriman'] ?? 0.0;
+            if (!is_numeric($ongkirRaw) || !is_finite((float)$ongkirRaw) || (float)$ongkirRaw < 0) {
+                return null;
+            }
+            $ongkir = (float)$ongkirRaw;
+            $dataPengiriman['biaya_pengiriman'] = $ongkir;
+        }
 
         $pdo = Database::getConnection();
         try {
@@ -100,9 +130,16 @@ class TransaksiPenyewaan
                 ];
             }
 
+            $totalBiaya += $ongkir;
+
             $okHeader = Database::exec(
-                "INSERT INTO penyewaan (id_penyewaan, id_pengguna, tgl_pengajuan, tgl_rencana_sewa, tgl_rencana_kembali, status_penyewaan, total_biaya, status_pembayaran, metode_pembayaran)
-                 VALUES (:id, :uid, :ajukan, :sewa, :kembali, 'Menunggu', :total, 'Belum dibayar', :metode)",
+                "INSERT INTO penyewaan (
+                    id_penyewaan, id_pengguna, tgl_pengajuan, tgl_rencana_sewa, tgl_rencana_kembali,
+                    status_penyewaan, total_biaya, status_pembayaran, metode_pembayaran, metode_pengambilan
+                 ) VALUES (
+                    :id, :uid, :ajukan, :sewa, :kembali,
+                    'Menunggu', :total, 'Belum dibayar', :metode, :ambil
+                 )",
                 [
                     ':id'      => $idTransaksi,
                     ':uid'     => $idPengguna,
@@ -111,6 +148,7 @@ class TransaksiPenyewaan
                     ':kembali' => $tglKembali,
                     ':total'   => $totalBiaya,
                     ':metode'  => $metode,
+                    ':ambil'   => $ambil,
                 ]
             );
             if (!$okHeader) {
@@ -121,6 +159,12 @@ class TransaksiPenyewaan
             foreach ($detailList as $dtl) {
                 if (!$detailEntity->simpanDetail($idTransaksi, $dtl['id_barang'], $dtl['jumlah'], $dtl['subtotal'])) {
                     throw new Exception('Gagal menyimpan detail barang penyewaan.');
+                }
+            }
+
+            if ($ambil === 'Dikirim') {
+                if (!(new Pengiriman())->buatUntukTransaksi($idTransaksi, $dataPengiriman)) {
+                    throw new Exception('Gagal menyimpan data pengiriman.');
                 }
             }
 
@@ -258,13 +302,21 @@ class TransaksiPenyewaan
                 throw new Exception('Gagal memperbarui status penyewaan.');
             }
 
+            if ($statusBaru === 'Ditolak') {
+                Database::exec(
+                    "UPDATE pengiriman SET status_pengiriman = 'Dibatalkan' WHERE id_penyewaan = :id",
+                    [':id' => $idTransaksi]
+                );
+            }
+
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
             return true;
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
+            error_log('[updateStatus] ' . $e->getMessage());
             return false;
         }
     }
@@ -274,6 +326,29 @@ class TransaksiPenyewaan
         $r = (new DateTime($tglRencana))->setTime(0, 0, 0);
         $a = (new DateTime($tglAktual))->setTime(0, 0, 0);
         return ($a <= $r) ? 0 : (int)$r->diff($a)->days;
+    }
+    public function findHeaderById(string $idPenyewaan): ?array
+    {
+        return Database::fetchOne(
+            "SELECT * FROM penyewaan WHERE id_penyewaan = :id LIMIT 1",
+            [':id' => $idPenyewaan]
+        );
+    }
+
+    public function findByIdForUser(string $idPenyewaan, string $idPengguna): ?array
+    {
+        return Database::fetchOne(
+            "SELECT p.*,
+                    krm.id_pengiriman, krm.nama_penerima, krm.no_telp_penerima,
+                    krm.alamat_pengiriman, krm.kurir, krm.no_resi,
+                    COALESCE(krm.biaya_pengiriman, 0) AS biaya_pengiriman,
+                    krm.status_pengiriman, krm.tgl_kirim, krm.tgl_diterima, krm.catatan_pengiriman
+             FROM penyewaan p
+             LEFT JOIN pengiriman krm ON p.id_penyewaan = krm.id_penyewaan
+             WHERE p.id_penyewaan = :id AND p.id_pengguna = :uid
+             LIMIT 1",
+            [':id' => $idPenyewaan, ':uid' => $idPengguna]
+        );
     }
 
     public function getAll(?string $idPengguna = null, string $status = ''): array
@@ -293,17 +368,27 @@ class TransaksiPenyewaan
 
         return Database::fetchAll(
             "SELECT p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
-            p.status_penyewaan, p.total_biaya, p.status_pembayaran, p.metode_pembayaran,
-            pg.nama AS nama_penyewa,
-            COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x - Rp ', FORMAT(dp.subtotal, 0), ')') SEPARATOR '\n'), '-') AS nama_barang,
-            COALESCE(SUM(dp.jml_disewa), 0) AS jml_disewa
-            FROM ({$subPenyewaan}) p
-            JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
-            LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
-            LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
-            GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
-              p.status_penyewaan, p.total_biaya, p.status_pembayaran, p.metode_pembayaran, pg.nama
-            ORDER BY p.id_penyewaan DESC",
+                    p.status_penyewaan, p.total_biaya, p.status_pembayaran, p.metode_pembayaran,
+                    p.metode_pengambilan,
+                    krm.id_pengiriman, krm.nama_penerima, krm.no_telp_penerima, krm.alamat_pengiriman,
+                    krm.kurir, krm.no_resi, COALESCE(krm.biaya_pengiriman, 0) AS biaya_pengiriman,
+                    krm.status_pengiriman, krm.tgl_kirim, krm.tgl_diterima, krm.catatan_pengiriman,
+                    pg.nama AS nama_penyewa,
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x - Rp ', FORMAT(dp.subtotal, 0), ')') SEPARATOR '\n'), '-') AS nama_barang,
+                    COALESCE(SUM(CAST(dp.jml_disewa AS UNSIGNED)), 0) AS jml_disewa
+             FROM ({$subPenyewaan}) p
+             JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
+             LEFT JOIN pengiriman krm ON p.id_penyewaan = krm.id_penyewaan
+             LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
+             LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
+             GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
+                      p.status_penyewaan, p.total_biaya, p.status_pembayaran, p.metode_pembayaran,
+                      p.metode_pengambilan,
+                      krm.id_pengiriman, krm.nama_penerima, krm.no_telp_penerima, krm.alamat_pengiriman,
+                      krm.kurir, krm.no_resi, krm.biaya_pengiriman,
+                      krm.status_pengiriman, krm.tgl_kirim, krm.tgl_diterima, krm.catatan_pengiriman,
+                      pg.nama
+             ORDER BY p.id_penyewaan DESC",
             $params
         );
     }
@@ -313,15 +398,18 @@ class TransaksiPenyewaan
         $limit = max(1, min(20, $limit));
         return Database::fetchAll(
             "SELECT p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
-                    p.status_penyewaan, p.status_pembayaran, p.total_biaya,
+                    p.status_penyewaan, p.status_pembayaran, p.metode_pengambilan, p.total_biaya,
+                    krm.status_pengiriman,
                     pg.nama AS nama_penyewa,
                     COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x)') SEPARATOR ', '), '-') AS nama_barang
              FROM (SELECT * FROM penyewaan ORDER BY tgl_pengajuan DESC, id_penyewaan DESC LIMIT {$limit}) p
              JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
+             LEFT JOIN pengiriman krm ON p.id_penyewaan = krm.id_penyewaan
              LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
              GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
-                      p.status_penyewaan, p.status_pembayaran, p.total_biaya, pg.nama
+                      p.status_penyewaan, p.status_pembayaran, p.metode_pengambilan, p.total_biaya,
+                      krm.status_pengiriman, pg.nama
              ORDER BY p.tgl_pengajuan DESC, p.id_penyewaan DESC"
         );
     }
@@ -408,14 +496,18 @@ class TransaksiPenyewaan
     public function getPenyewaanAktif(): array
     {
         return Database::fetchAll(
-            "SELECT p.id_penyewaan, p.tgl_rencana_kembali, p.status_penyewaan, pg.nama AS nama_penyewa,
+            "SELECT p.id_penyewaan, p.tgl_rencana_kembali, p.status_penyewaan, p.metode_pengambilan,
+                    krm.kurir, krm.no_resi, krm.status_pengiriman,
+                    pg.nama AS nama_penyewa,
                     COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, ')') SEPARATOR ', '), '-') AS nama_barang,
                     COALESCE(SUM(CAST(dp.jml_disewa AS UNSIGNED)), 0) AS jml_disewa
              FROM (SELECT * FROM penyewaan WHERE status_penyewaan IN ('Disetujui', 'Disewa')) p
              JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
+             LEFT JOIN pengiriman krm ON p.id_penyewaan = krm.id_penyewaan
              LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
-             GROUP BY p.id_penyewaan, p.tgl_rencana_kembali, p.status_penyewaan, pg.nama
+             GROUP BY p.id_penyewaan, p.tgl_rencana_kembali, p.status_penyewaan, p.metode_pengambilan,
+                      krm.kurir, krm.no_resi, krm.status_pengiriman, pg.nama
              ORDER BY p.tgl_rencana_kembali ASC"
         );
     }
@@ -643,7 +735,7 @@ class TransaksiPenyewaan
             "SELECT b.id_kategori, COALESCE(SUM(d.jml_biaya), 0) AS total
              FROM denda d
              JOIN barang_inventaris b ON d.id_barang = b.id_barang
-             LEFT JOIN penyewaan p ON d.alasan LIKE CONCAT('%[', p.id_penyewaan, '%')
+             LEFT JOIN penyewaan p ON d.alasan LIKE CONCAT('%[', p.id_penyewaan, ' |%')
              LEFT JOIN (
                  SELECT id_penyewaan, MAX(tgl_pengembalian_aktual) AS tgl_kmb
                  FROM pengembalian
@@ -703,16 +795,19 @@ class TransaksiPenyewaan
         return AlgoritmaDAA::memoize('ringkasan_operasional_admin', function () {
             $row = Database::fetchOne(
                 "SELECT
-                COALESCE(SUM(status_penyewaan = 'Menunggu'), 0) AS menunggu_persetujuan,
-                COALESCE(SUM(status_penyewaan NOT IN ('Menunggu', 'Ditolak') AND status_pembayaran IN ('Belum dibayar', 'Menunggu verifikasi')), 0) AS menunggu_bayar,
-                COALESCE(SUM(status_penyewaan IN ('Disetujui', 'Disewa')), 0) AS transaksi_aktif,
-                COALESCE(SUM(CASE WHEN status_pembayaran = 'Lunas' THEN total_biaya ELSE 0 END), 0) AS pendapatan_lunas
-             FROM penyewaan"
+                    COALESCE(SUM(p.status_penyewaan = 'Menunggu'), 0) AS menunggu_persetujuan,
+                    COALESCE(SUM(p.status_penyewaan NOT IN ('Menunggu', 'Ditolak') AND p.status_pembayaran IN ('Belum dibayar', 'Menunggu verifikasi')), 0) AS menunggu_bayar,
+                    COALESCE(SUM(p.status_penyewaan IN ('Disetujui', 'Disewa')), 0) AS transaksi_aktif,
+                    COALESCE(SUM(p.status_penyewaan = 'Disetujui' AND p.metode_pengambilan = 'Dikirim' AND COALESCE(krm.status_pengiriman, 'Menunggu') IN ('Menunggu', 'Diproses')), 0) AS siap_dikirim,
+                    COALESCE(SUM(CASE WHEN p.status_pembayaran = 'Lunas' THEN p.total_biaya ELSE 0 END), 0) AS pendapatan_lunas
+                 FROM penyewaan p
+                 LEFT JOIN pengiriman krm ON p.id_penyewaan = krm.id_penyewaan"
             );
             return [
                 'menunggu_persetujuan' => (int)($row['menunggu_persetujuan'] ?? 0),
                 'menunggu_bayar'       => (int)($row['menunggu_bayar'] ?? 0),
                 'transaksi_aktif'      => (int)($row['transaksi_aktif'] ?? 0),
+                'siap_dikirim'         => (int)($row['siap_dikirim'] ?? 0),
                 'pendapatan_lunas'     => (float)($row['pendapatan_lunas'] ?? 0),
             ];
         });
@@ -723,24 +818,27 @@ class TransaksiPenyewaan
         $limit = max(1, min(20, $limit));
         return Database::fetchAll(
             "SELECT p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
-                p.status_penyewaan, p.status_pembayaran, p.metode_pembayaran, p.total_biaya,
-                pg.nama AS nama_penyewa,
-                COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x)') SEPARATOR ', '), '-') AS nama_barang
-         FROM (
-             SELECT id_penyewaan, id_pengguna, tgl_pengajuan, tgl_rencana_sewa, tgl_rencana_kembali,
-                    status_penyewaan, status_pembayaran, metode_pembayaran, total_biaya
-             FROM penyewaan
-             WHERE status_penyewaan = 'Menunggu'
-                OR (status_penyewaan <> 'Ditolak' AND status_pembayaran IN ('Belum dibayar', 'Menunggu verifikasi'))
-             ORDER BY tgl_pengajuan ASC, id_penyewaan ASC
-             LIMIT {$limit}
-         ) p
-         JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
-         LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
-         LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
-         GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
-                  p.status_penyewaan, p.status_pembayaran, p.metode_pembayaran, p.total_biaya, pg.nama
-         ORDER BY p.tgl_pengajuan ASC, p.id_penyewaan ASC"
+                    p.status_penyewaan, p.status_pembayaran, p.metode_pembayaran, p.metode_pengambilan,
+                    p.total_biaya, krm.status_pengiriman,
+                    pg.nama AS nama_penyewa,
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x)') SEPARATOR ', '), '-') AS nama_barang
+             FROM (
+                 SELECT id_penyewaan, id_pengguna, tgl_pengajuan, tgl_rencana_sewa, tgl_rencana_kembali,
+                        status_penyewaan, status_pembayaran, metode_pembayaran, metode_pengambilan, total_biaya
+                 FROM penyewaan
+                 WHERE status_penyewaan = 'Menunggu'
+                    OR (status_penyewaan <> 'Ditolak' AND status_pembayaran IN ('Belum dibayar', 'Menunggu verifikasi'))
+                 ORDER BY tgl_pengajuan ASC, id_penyewaan ASC
+                 LIMIT {$limit}
+             ) p
+             JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
+             LEFT JOIN pengiriman krm ON p.id_penyewaan = krm.id_penyewaan
+             LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
+             LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
+             GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
+                      p.status_penyewaan, p.status_pembayaran, p.metode_pembayaran, p.metode_pengambilan,
+                      p.total_biaya, krm.status_pengiriman, pg.nama
+             ORDER BY p.tgl_pengajuan ASC, p.id_penyewaan ASC"
         );
     }
 }
