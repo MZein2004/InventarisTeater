@@ -340,7 +340,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </div>
 
-<scrip src="<?= $baseUrl ?>/assets/js/inventaris-kategori.js" defer>
-    </script>
+<script src="<?= $baseUrl ?>/assets/js/inventaris-kategori.js" defer>
+</script>
 
-    <?php require __DIR__ . '/../layouts/admin_footer.php'; ?>
+<?php require __DIR__ . '/../layouts/admin_footer.php'; ?>

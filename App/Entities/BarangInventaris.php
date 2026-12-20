@@ -376,8 +376,57 @@ class BarangInventaris
 
     public function getFeatured(int $limit = 4): array
     {
-        $tersedia = $this->getAllFiltered('', '', '', null, null, true);
-        return array_slice($tersedia, 0, $limit);
+        $limit = max(1, $limit);
+        $semua = $this->getAllSortedById();
+        if (empty($semua)) {
+            return [];
+        }
+
+        $tersedia      = [];
+        $tidakTersedia = [];
+
+        foreach ($semua as $row) {
+            $kondisi = strtolower(trim((string)($row['kondisi'] ?? '')));
+            $siap    = (int)($row['jumlah_tersedia'] ?? 0) > 0
+                && !in_array($kondisi, ['dalam perbaikan', 'rusak'], true);
+
+            if ($siap) {
+                $tersedia[] = $row;
+            } else {
+                $tidakTersedia[] = $row;
+            }
+        }
+
+        $urutan = array_merge($tersedia, $tidakTersedia);
+
+        // Prioritaskan 1 barang perwakilan dari tiap kategori berbeda
+        $hasil       = [];
+        $katTerpakai = [];
+        $sisa        = [];
+
+        foreach ($urutan as $row) {
+            $idKat = (string)($row['id_kategori'] ?? '');
+            if ($idKat !== '' && !isset($katTerpakai[$idKat])) {
+                $katTerpakai[$idKat] = true;
+                $hasil[]             = $row;
+            } else {
+                $sisa[] = $row;
+            }
+
+            if (count($hasil) >= $limit) {
+                return $hasil;
+            }
+        }
+
+        // Lengkapi slot tersisa dari barang lain bila kategori kurang dari $limit
+        foreach ($sisa as $row) {
+            $hasil[] = $row;
+            if (count($hasil) >= $limit) {
+                break;
+            }
+        }
+
+        return $hasil;
     }
 
     /* ================= CRUD KATEGORI (FR-03) ================= */
@@ -390,12 +439,17 @@ class BarangInventaris
         });
     }
 
-    public function getAllKategori(): array
+    public function getAllKategori(bool $hanyaAktif = false): array
     {
-        return AlgoritmaDAA::memoize('all_kategori', function () {
-            $hasStatus = $this->hasKategoriStatusColumn();
+        $cacheKey = $hanyaAktif ? 'all_kategori_aktif' : 'all_kategori';
+
+        return AlgoritmaDAA::memoize($cacheKey, function () use ($hanyaAktif) {
+            $hasStatus    = $this->hasKategoriStatusColumn();
             $statusSelect = $hasStatus ? "COALESCE(k.status, 'Aktif') AS status" : "'Aktif' AS status";
-            $groupBy = $hasStatus
+            $whereSql     = ($hasStatus && $hanyaAktif)
+                ? "WHERE COALESCE(k.status, 'Aktif') <> 'Diarsipkan'"
+                : '';
+            $groupBy      = $hasStatus
                 ? "k.id_kategori, k.nama_kategori, k.deskripsi, k.status"
                 : "k.id_kategori, k.nama_kategori, k.deskripsi";
 
@@ -405,6 +459,7 @@ class BarangInventaris
                         COALESCE(SUM(b.jumlah_stok), 0) AS total_unit
                  FROM kategori k
                  LEFT JOIN barang_inventaris b ON k.id_kategori = b.id_kategori
+                 {$whereSql}
                  GROUP BY {$groupBy}
                  ORDER BY k.id_kategori ASC"
             );

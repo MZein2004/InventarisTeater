@@ -1,0 +1,8 @@
+[20-Dec-2026 15:26:55 UTC] PHP Warning:  Undefined variable $resolusiGambarKategori in C:\laragon\www\PnywnPrprtTtrdanKstm\views\home.php on line 37
+[2026-12-20 15:26:55] Error: Value of type null is not callable in C:\laragon\www\PnywnPrprtTtrdanKstm\views\home.php:37
+Stack trace:
+#0 C:\laragon\www\PnywnPrprtTtrdanKstm\App\Controllers\BaseController.php(50): require()
+#1 C:\laragon\www\PnywnPrprtTtrdanKstm\App\Controllers\InventarisController.php(45): App\Controllers\BaseController->render('home', Array)
+#2 C:\laragon\www\PnywnPrprtTtrdanKstm\index.php(62): App\Controllers\InventarisController->home()
+#3 {main}
+
