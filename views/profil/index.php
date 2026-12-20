@@ -1,4 +1,5 @@
 <?php
+$isAdmin    = ($_SESSION['role'] ?? '') === 'admin';
 $pageTitle  = 'Profil Saya - Ruang Peran';
 $activeMenu = 'profil';
 $profil     = $profil ?? [
@@ -7,11 +8,20 @@ $profil     = $profil ?? [
     'no_telp' => '',
     'no_id'   => '',
 ];
+$errorMsg   = trim((string)($_GET['error'] ?? ''));
+$successRaw = trim((string)($_GET['success'] ?? ''));
+$successMsg = ($successRaw !== '' && $successRaw !== '0') ? 'Profil Anda berhasil diperbarui.' : '';
 
-require __DIR__ . '/../layouts/header.php';
+if (!isset($baseUrl)) {
+    $baseUrl = defined('BASE_URL')
+        ? rtrim((string)BASE_URL, '/')
+        : rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+}
+
+require __DIR__ . ($isAdmin ? '/../layouts/admin_header.php' : '/../layouts/header.php');
 ?>
 
-<div class="rp-container" style="padding-top: 28px;">
+<?php if (!$isAdmin): ?><div class="rp-container" style="padding-top: 28px;"><?php endif; ?>
     <div class="rp-admin-form-wrap">
         <div class="rp-inv-page-head" style="margin-bottom: 18px;">
             <div>
@@ -25,6 +35,18 @@ require __DIR__ . '/../layouts/header.php';
             </a>
         </div>
 
+        <?php if ($errorMsg !== ''): ?>
+            <div class="rp-alert rp-alert-error">
+                <?= htmlspecialchars($errorMsg, ENT_QUOTES, 'UTF-8') ?>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($successMsg !== ''): ?>
+            <div class="rp-alert rp-alert-success">
+                <?= htmlspecialchars($successMsg, ENT_QUOTES, 'UTF-8') ?>
+            </div>
+        <?php endif; ?>
+
         <form action="<?= $baseUrl ?>/index.php?action=profil-update" method="post" class="rp-form-section" id="formProfil">
             <div class="rp-form-grid-2">
                 <div class="rp-input-group">
@@ -35,9 +57,9 @@ require __DIR__ . '/../layouts/header.php';
 
                 <div class="rp-input-group">
                     <label for="profil_noid">Nomor Identitas (NIM / NIK)</label>
-                    <input type="text" id="profil_noid" name="no_id" class="rp-input"
+                    <input type="text" id="profil_noid" class="rp-input"
                         style="background-color:#F3ECE5; color:var(--rp-muted); cursor:not-allowed;"
-                        value="<?= htmlspecialchars((string)($profil['no_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" readonly>
+                        value="<?= htmlspecialchars((string)($profil['no_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" disabled>
                 </div>
             </div>
 
@@ -61,6 +83,8 @@ require __DIR__ . '/../layouts/header.php';
             </div>
         </form>
     </div>
-</div>
+    </div>
 
-<?php require __DIR__ . '/../layouts/footer.php'; ?>
+    <?php if (!$isAdmin): ?></div><?php endif; ?>
+
+    <?php require __DIR__ . ($isAdmin ? '/../layouts/admin_footer.php' : '/../layouts/footer.php'); ?>

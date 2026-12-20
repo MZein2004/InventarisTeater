@@ -72,7 +72,10 @@ class InventarisController extends BaseController
     public function detail(): void
     {
         $barang = $this->inventaris->findRowById(trim($_GET['id'] ?? ''));
-        if (!$barang) exit('Data barang tidak ditemukan.');
+        if (!$barang) {
+            http_response_code(404);
+            exit('Data barang tidak ditemukan.');
+        }
         $this->render('inventaris/detail', ['barang' => $barang]);
     }
 
@@ -104,6 +107,7 @@ class InventarisController extends BaseController
         AuthMiddleware::check(true);
         $barang = $this->inventaris->findRowById(trim($_GET['id'] ?? ''));
         if (!$barang) {
+            http_response_code(404);
             exit('Barang tidak ditemukan.');
         }
         $this->render('inventaris/form', [
@@ -129,7 +133,7 @@ class InventarisController extends BaseController
         AuthMiddleware::check(true);
         $this->requirePost();
 
-        $id = trim((string)($_POST['id_barang'] ?? ''));
+        $id = trim((string)($_POST['id_barang'] ?? '')) !== '' ? trim((string)($_POST['id_barang'] ?? '')) : '';
         if ($id === '') {
             $this->redirect('page=inventaris&error=' . urlencode('ID barang tidak valid.'));
         }

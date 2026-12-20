@@ -1,4 +1,3 @@
-<!-- views/penyewaan/keranjang.php -->
 <?php
 $pageTitle    = 'Keranjang & Checkout Penyewaan - Ruang Peran';
 $activeMenu   = 'keranjang';
@@ -6,7 +5,8 @@ $cartItems    = $cartItems ?? [];
 $userProfile  = $userProfile ?? null;
 $errorMessage = $errorMessage ?? '';
 $infoMessage  = $infoMessage ?? '';
-$isCheckout   = (($_GET['step'] ?? '') === 'checkout') || ($errorMessage !== '');
+$isLoggedIn   = isset($_SESSION['id_pengguna']);
+$isCheckout   = $isLoggedIn && ((($_GET['step'] ?? '') === 'checkout') || ($errorMessage !== ''));
 
 require __DIR__ . '/../layouts/header.php';
 ?>
@@ -73,7 +73,8 @@ require __DIR__ . '/../layouts/header.php';
                             $tarifBaris = $hargaItem * $qtyItem;
                             $subAwal    = $tarifBaris * 3;
                             $totalAwalKeranjang += $subAwal;
-                            $thumbSrc   = $baseUrl . '/assets/uploads/' . htmlspecialchars($item['foto'] ?: 'default.png', ENT_QUOTES, 'UTF-8');
+                            $fotoFile   = !empty($item['foto']) ? basename((string)$item['foto']) : 'default.png';
+                            $thumbSrc   = htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8') . '/assets/uploads/' . rawurlencode($fotoFile);
                             ?>
                             <tr class="rp-cart-row" data-id="<?= htmlspecialchars($idBarang, ENT_QUOTES, 'UTF-8') ?>" data-tarif="<?= $tarifBaris ?>">
                                 <td>
@@ -95,7 +96,7 @@ require __DIR__ . '/../layouts/header.php';
                                 </td>
 
                                 <td>
-                                    <select class="rp-select rp-cart-durasi" style="min-width:110px;">
+                                    <select class="rp-select rp-cart-durasi" style="min-width:110px;" aria-label="Durasi sewa">
                                         <option value="1">1 Hari</option>
                                         <option value="2">2 Hari</option>
                                         <option value="3" selected>3 Hari</option>
@@ -113,18 +114,22 @@ require __DIR__ . '/../layouts/header.php';
                                 </td>
 
                                 <td style="text-align:right;">
-                                    <a href="<?= $baseUrl ?>/index.php?action=keranjang-hapus&id_barang=<?= urlencode($idBarang) ?>"
-                                        class="rp-cart-trash"
-                                        title="Hapus dari keranjang"
-                                        aria-label="Hapus item">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                            <polyline points="3 6 5 6 21 6"></polyline>
-                                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-                                            <path d="M10 11v6"></path>
-                                            <path d="M14 11v6"></path>
-                                            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
-                                        </svg>
-                                    </a>
+                                    <form method="post" action="<?= $baseUrl ?>/index.php?action=keranjang-hapus&id_barang=<?= urlencode($idBarang) ?>" style="display:inline; margin:0;">
+                                        <input type="hidden" name="id_barang" value="<?= htmlspecialchars($idBarang, ENT_QUOTES, 'UTF-8') ?>">
+                                        <button type="submit"
+                                            class="rp-cart-trash"
+                                            title="Hapus dari keranjang"
+                                            aria-label="Hapus item"
+                                            style="background:none; border:none; cursor:pointer; padding:0;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <polyline points="3 6 5 6 21 6"></polyline>
+                                                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                                                <path d="M10 11v6"></path>
+                                                <path d="M14 11v6"></path>
+                                                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                                            </svg>
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -208,13 +213,13 @@ require __DIR__ . '/../layouts/header.php';
                             <div class="rp-input-group" style="margin-bottom:0;">
                                 <label for="tgl_rencana_sewa">Tanggal Mulai Sewa *</label>
                                 <input type="date" id="tgl_rencana_sewa" name="tgl_rencana_sewa"
-                                    class="rp-input" value="<?= date('Y-m-d') ?>" required>
+                                    class="rp-input" value="<?= date('Y-m-d') ?>" min="<?= date('Y-m-d') ?>" required>
                             </div>
 
                             <div class="rp-input-group" style="margin-bottom:0;">
                                 <label for="tgl_rencana_kembali">Tanggal Kembali *</label>
                                 <input type="date" id="tgl_rencana_kembali" name="tgl_rencana_kembali"
-                                    class="rp-input" value="<?= date('Y-m-d', strtotime('+3 days')) ?>" required>
+                                    class="rp-input" value="<?= date('Y-m-d', strtotime('+3 days')) ?>" min="<?= date('Y-m-d') ?>" required>
                             </div>
                         </div>
                     </section>

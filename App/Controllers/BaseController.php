@@ -20,7 +20,7 @@ abstract class BaseController
         $data['baseUrl']   = $this->baseUrl;
         $data['csrfToken'] = $data['csrfToken'] ?? (string)($_SESSION['csrf_token'] ?? '');
 
-        $publicViews = [
+        $public = [
             'home',
             'inventaris/katalog',
             'inventaris/detail',
@@ -33,7 +33,7 @@ abstract class BaseController
         if (
             ($_SESSION['role'] ?? '') === 'admin'
             && !array_key_exists('pendingCount', $data)
-            && !in_array($view, $publicViews, true)
+            && !in_array($view, $public, true)
         ) {
             $ops = (new \App\Entities\TransaksiPenyewaan())->getRingkasanOperasional();
             $data['pendingCount'] = (int)($ops['menunggu_persetujuan'] ?? 0)
@@ -43,6 +43,8 @@ abstract class BaseController
         extract($data, EXTR_SKIP);
         $file = __DIR__ . '/../../views/' . $view . '.php';
         if (!file_exists($file)) {
+            error_log('[View Missing] ' . $file);
+            http_response_code(500);
             exit('View tidak ditemukan.');
         }
         require $file;

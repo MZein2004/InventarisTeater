@@ -1,4 +1,3 @@
-<!-- views/penyewaan/pembayaran.php -->
 <?php
 $pageTitle    = 'Instruksi Pembayaran - Ruang Peran';
 $activeMenu   = 'penyewaan-saya';
@@ -18,9 +17,9 @@ $isTunai    = stripos($metode, 'Tunai') !== false;
 $isTransfer = stripos($metode, 'Transfer') !== false;
 $isBri      = stripos($metode, 'BRI') !== false;
 
-$statusAlertClass = match ($statusBayar) {
-    'Lunas'               => 'rp-alert-success',
-    'Menunggu Verifikasi' => 'rp-alert-warning',
+$statusAlertClass = match (strtolower(trim($statusBayar))) {
+    'lunas'               => 'rp-alert-success',
+    'menunggu verifikasi' => 'rp-alert-warning',
     default               => 'rp-alert-error',
 };
 ?>

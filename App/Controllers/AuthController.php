@@ -88,7 +88,10 @@ class AuthController extends BaseController
             'page=katalog',
         ];
 
-        if ($tujuanRedirect !== '' && in_array($tujuanRedirect, $allowedRedirects, true) && $user['role'] !== 'admin') {
+        $isAllowedRedirect = in_array($tujuanRedirect, $allowedRedirects, true)
+            || preg_match('/^page=penyewaan-create&id_barang=[A-Za-z0-9_-]+$/', $tujuanRedirect) === 1;
+
+        if ($tujuanRedirect !== '' && $isAllowedRedirect && $user['role'] !== 'admin') {
             $this->redirect($tujuanRedirect);
         }
 
@@ -130,7 +133,9 @@ class AuthController extends BaseController
             $this->redirect('page=register&error=' . urlencode('Nomor identitas (NIM / NIK) sudah terdaftar.'));
         }
 
-        $penyewa->registrasi($_POST);
+        if (!$penyewa->registrasi($_POST)) {
+            $this->redirect('page=register&error=' . urlencode('Registrasi gagal disimpan. Silakan coba lagi.'));
+        }
         $this->redirect('page=login&registered=1');
     }
 
@@ -153,15 +158,6 @@ class AuthController extends BaseController
     {
         $this->requirePost();
 
-        $sekarang    = time();
-        $terkunciSmp = (int)($_SESSION['reset_lock_until'] ?? 0);
-        if ($sekarang < $terkunciSmp) {
-            $sisaDetik = $terkunciSmp - $sekarang;
-            $this->redirect('page=lupa-password&error=' . urlencode(
-                "Terlalu banyak percobaan verifikasi gagal. Silakan coba lagi dalam {$sisaDetik} detik."
-            ));
-        }
-
         $email = trim((string)($_POST['email'] ?? ''));
         $noId  = trim((string)($_POST['no_id'] ?? ''));
 
@@ -172,32 +168,29 @@ class AuthController extends BaseController
             $this->redirect('page=lupa-password&error=' . urlencode('Nomor identitas (NIM / NIK) wajib diisi.'));
         }
 
-        $pengguna = new Pengguna();
-        // Pastikan email dan no_id cocok pada satu akun yang sama
-        $user = $pengguna->findByEmailAndNoId($email, $noId);
+        $rateLimiter = new \App\Middleware\LoginRateLimiter(maxAttempts: 5, decaySeconds: 600);
+        $limitKey    = 'reset|' . strtolower($email);
 
-        if (!$user) {
-            $percobaan = (int)($_SESSION['reset_attempts'] ?? 0) + 1;
-            $_SESSION['reset_attempts'] = $percobaan;
-
-            if ($percobaan >= 5) {
-                $_SESSION['reset_lock_until'] = $sekarang + 600; // Kunci 10 menit
-                $pesan = 'Terlalu banyak percobaan gagal (5x). Fitur reset dikunci sementara selama 10 menit.';
-            } else {
-                $sisa  = 5 - $percobaan;
-                $pesan = "Kombinasi email dan nomor identitas tidak cocok. Sisa percobaan: {$sisa} kali.";
-            }
-
-            $this->redirect('page=lupa-password&error=' . urlencode($pesan));
+        if ($rateLimiter->isBlocked($limitKey)) {
+            $sisaDetik = $rateLimiter->getRemainingSeconds($limitKey);
+            $this->redirect('page=lupa-password&error=' . urlencode(
+                "Terlalu banyak percobaan verifikasi gagal. Silakan coba lagi dalam {$sisaDetik} detik."
+            ));
         }
 
-        // Verifikasi berhasil: reset penghitung, rotasi ID sesi, dan beri batas waktu sesi 10 menit
-        unset($_SESSION['reset_attempts'], $_SESSION['reset_lock_until']);
-        session_regenerate_id(true);
-        $_SESSION['csrf_token']       = bin2hex(random_bytes(32));
+        $user = (new Pengguna())->findByEmailAndNoId($email, $noId);
+        if (!$user) {
+            $rateLimiter->hit($limitKey);
+            $this->redirect('page=lupa-password&error=' . urlencode(
+                'Kombinasi email dan nomor identitas tidak cocok.'
+            ));
+        }
+
+        $rateLimiter->clear($limitKey);
+        \App\Middleware\SecurityMiddleware::regenerateSessionOnLogin();
         $_SESSION['reset_user_id']    = $user['id_pengguna'];
         $_SESSION['reset_email']      = $user['email'];
-        $_SESSION['reset_expires_at'] = $sekarang + 600;
+        $_SESSION['reset_expires_at'] = time() + 600;
 
         $this->redirect('page=reset-password');
     }

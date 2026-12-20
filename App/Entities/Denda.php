@@ -79,27 +79,28 @@ class Denda
     public function verifikasiDenda(string $idDenda, string $keputusan): bool
     {
         if ($keputusan === 'Dibayar') {
-            $ok = Database::exec(
+            $affected = Database::execAffected(
                 "UPDATE denda
-             SET status_pembayaran = 'Dibayar'
-             WHERE id_denda = :id AND status_pembayaran IN ('Belum Dibayar', 'Menunggu Verifikasi')",
+                 SET status_pembayaran = 'Dibayar'
+                 WHERE id_denda = :id AND status_pembayaran IN ('Belum Dibayar', 'Menunggu Verifikasi')",
                 [':id' => $idDenda]
             );
         } elseif ($keputusan === 'Tolak') {
-            $ok = Database::exec(
+            $affected = Database::execAffected(
                 "UPDATE denda
-             SET status_pembayaran = 'Belum Dibayar', bukti_pembayaran = NULL
-             WHERE id_denda = :id AND status_pembayaran = 'Menunggu Verifikasi'",
+                 SET status_pembayaran = 'Belum Dibayar', bukti_pembayaran = NULL
+                 WHERE id_denda = :id AND status_pembayaran = 'Menunggu Verifikasi'",
                 [':id' => $idDenda]
             );
         } else {
             return false;
         }
 
-        if ($ok) {
+        if ($affected > 0) {
             AlgoritmaDAA::clearMemo();
+            return true;
         }
-        return $ok;
+        return false;
     }
 
     public function lunasiDenda(string $idDenda): bool
@@ -116,9 +117,10 @@ class Denda
             $where[]       = 'd.status_pembayaran = :st';
             $params[':st'] = $status;
         }
-        if ($idPengguna !== null) {
-            $where[]        = 'd.alasan LIKE :uid';
-            $params[':uid'] = '%' . $idPengguna . '%';
+        if ($idPengguna !== null && $idPengguna !== '') {
+            $escapedUid     = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $idPengguna);
+            $where[]        = "d.alasan LIKE :uid ESCAPE '\\\\'";
+            $params[':uid'] = '% - ' . $escapedUid . ']';
         }
 
         return Database::fetchAll(

@@ -82,6 +82,11 @@ class UserController extends BaseController
             $this->redirect('page=pengguna&error=' . urlencode($dup));
         }
 
+        $passwordBaru = (string)($_POST['password'] ?? '');
+        if ($passwordBaru !== '' && strlen($passwordBaru) < 6) {
+            $this->redirect('page=pengguna&error=' . urlencode('Password baru minimal 6 karakter.'));
+        }
+
         $ok = $admin->updatePengguna($id, $_POST);
         $this->redirect($ok
             ? 'page=pengguna&success=updated'
@@ -121,10 +126,15 @@ class UserController extends BaseController
         $this->requirePost();
         $pengguna = new Pengguna();
         if ($err = $pengguna->validate($_POST, false)) {
-            exit(implode(' ', $err));
+            $this->redirect('page=profil&error=' . urlencode(implode(' ', $err)));
         }
-        $pengguna->updateProfil((string)$_SESSION['id_pengguna'], $_POST);
-        $_SESSION['nama'] = trim($_POST['nama']);
-        $this->redirect('page=profil');
+        $ok = $pengguna->updateProfil((string)$_SESSION['id_pengguna'], $_POST);
+        if (!$ok) {
+            $this->redirect('page=profil&error=' . urlencode('Email sudah digunakan akun lain atau gagal memperbarui profil.'));
+        }
+        $_SESSION['nama']    = trim((string)$_POST['nama']);
+        $_SESSION['email']   = strtolower(trim((string)$_POST['email']));
+        $_SESSION['telepon'] = trim((string)($_POST['no_telp'] ?? ''));
+        $this->redirect('page=profil&success=1');
     }
 }

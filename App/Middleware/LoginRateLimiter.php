@@ -47,19 +47,43 @@ class LoginRateLimiter
 
     public function hit(string $identifier): void
     {
-        $data = $this->readRecord($identifier);
-        $now  = time();
-
-        if ($data === null || $now > (int)$data['expires_at']) {
-            $data = [
-                'attempts'   => 1,
-                'expires_at' => $now + $this->decaySeconds,
-            ];
-        } else {
-            $data['attempts'] = (int)$data['attempts'] + 1;
+        $file = $this->getFilePath($identifier);
+        $fp   = @fopen($file, 'c+');
+        if ($fp === false) {
+            return;
         }
 
-        file_put_contents($this->getFilePath($identifier), json_encode($data), LOCK_EX);
+        try {
+            if (!flock($fp, LOCK_EX)) {
+                return;
+            }
+
+            $raw  = stream_get_contents($fp);
+            $data = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+            $now  = time();
+
+            if (!is_array($data) || !isset($data['expires_at'], $data['attempts']) || $now > (int)$data['expires_at']) {
+                $data = [
+                    'attempts'   => 1,
+                    'expires_at' => $now + $this->decaySeconds,
+                ];
+            } else {
+                $data['attempts'] = (int)$data['attempts'] + 1;
+            }
+
+            $encoded = json_encode($data);
+            if ($encoded === false) {
+                return;
+            }
+
+            rewind($fp);
+            ftruncate($fp, 0);
+            fwrite($fp, $encoded);
+            fflush($fp);
+            flock($fp, LOCK_UN);
+        } finally {
+            fclose($fp);
+        }
     }
 
     public function clear(string $identifier): void
@@ -83,7 +107,25 @@ class LoginRateLimiter
         if (!is_file($file)) {
             return null;
         }
-        $decoded = json_decode((string)file_get_contents($file), true);
-        return is_array($decoded) ? $decoded : null;
+
+        $fp = @fopen($file, 'rb');
+        if ($fp === false) {
+            return null;
+        }
+
+        try {
+            if (!flock($fp, LOCK_SH)) {
+                return null;
+            }
+            $raw = stream_get_contents($fp);
+            flock($fp, LOCK_UN);
+        } finally {
+            fclose($fp);
+        }
+
+        $decoded = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+        return is_array($decoded) && isset($decoded['expires_at'], $decoded['attempts'])
+            ? $decoded
+            : null;
     }
 }

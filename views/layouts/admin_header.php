@@ -177,7 +177,7 @@ $breadcrumbCurrent = $menuLabels[$activeMenu] ?? ucfirst($activeMenu);
                     </a>
 
                     <div class="rp-topbar-user-wrap">
-                        <button type="button" class="rp-topbar-user-btn" onclick="document.getElementById('rpTopUserMenu').classList.toggle('is-open')">
+                        <button type="button" class="rp-topbar-user-btn">
                             <span class="rp-topbar-user-icon">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -193,7 +193,9 @@ $breadcrumbCurrent = $menuLabels[$activeMenu] ?? ucfirst($activeMenu);
                         <div class="rp-inv-dropdown rp-topbar-dropdown" id="rpTopUserMenu">
                             <a href="<?= $baseUrl ?>/index.php?page=profil">Profil Saya</a>
                             <a href="<?= $baseUrl ?>/index.php?page=home">Katalog Publik</a>
-                            <a href="<?= $baseUrl ?>/index.php?action=logout" class="rp-drop-danger">Keluar</a>
+                            <form method="post" action="<?= $baseUrl ?>/index.php?action=logout" style="margin:0;">
+                                <button type="submit" class="rp-inv-drop-btn is-danger rp-drop-danger">Keluar</button>
+                            </form>
                         </div>
                     </div>
                 </div>

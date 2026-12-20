@@ -1,4 +1,4 @@
-<!-- views/inventaris/detail.php -->
+<!-- /inventaris/detail.php -->
 <?php
 $barang     = $barang ?? [];
 $pageTitle  = ($barang['nama_barang'] ?? 'Detail Produk') . ' - Ruang Peran';
