@@ -66,6 +66,13 @@ class Database
         return self::getConnection()->prepare($sql)->execute($params);
     }
 
+    public static function execAffected(string $sql, array $params = []): int
+    {
+        $stmt = self::getConnection()->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->rowCount();
+    }
+
     public static function generateId(string $table, string $column, string $prefix): string
     {
         $tableNorm  = strtolower(trim($table));

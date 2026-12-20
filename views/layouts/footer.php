@@ -36,7 +36,7 @@
         <div class="rp-footer-col">
             <h3>Kontak</h3>
             <p>Email: <a href="mailto:ruangperan01@gmail.com">ruangperan01@gmail.com</a></p>
-            <p>WhatsApp: <a href="https://wa.me/6285779340374?text=Halo%20Admin%20Ruang%20Peran%2C%20saya%20ingin%20bertanya%20mengenai%20penyewaan%20kostum%20teater." target="_blank" rel="noopener">+62 857-7934-4073</a></p>
+            <p>WhatsApp: <a href="https://wa.me/62873788171738?text=Halo%20Admin%20Ruang%20Peran%2C%20saya%20ingin%20bertanya%20mengenai%20penyewaan%20kostum%20teater." target="_blank" rel="noopener">+62 873-78817-1738</a></p>
         </div>
     </div>
 

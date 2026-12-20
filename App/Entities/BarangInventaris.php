@@ -34,7 +34,9 @@ class BarangInventaris
         $this->nama_barang     = trim((string)($data['nama_barang'] ?? $this->nama_barang));
         $this->deskripsi       = trim((string)($data['deskripsi'] ?? $this->deskripsi));
         $this->jumlah_stok     = max(0, (int)($data['jumlah_stok'] ?? $this->jumlah_stok));
-        $tersediaRaw           = (int)($data['jumlah_tersedia'] ?? $this->jumlah_stok);
+        $tersediaRaw           = (isset($data['jumlah_tersedia']) && $data['jumlah_tersedia'] !== '')
+            ? (int)$data['jumlah_tersedia']
+            : $this->jumlah_stok;
         $this->jumlah_tersedia = max(0, min($this->jumlah_stok, $tersediaRaw));
         $this->harga_sewa      = max(0.0, (float)($data['harga_sewa'] ?? $this->harga_sewa));
         $this->kondisi         = trim((string)($data['kondisi'] ?? $this->kondisi));
@@ -59,15 +61,19 @@ class BarangInventaris
     public function simpanBaru(?array $file = null): bool
     {
         $foto = '';
+        $dir  = __DIR__ . '/../../assets/uploads/';
         if ($file && !empty($file['name'])) {
-            if (($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
-                $this->lastError = 'Gagal mengunggah file foto barang.';
+            try {
+                $foto = (new \App\Services\FileUploadValidator(2))
+                    ->validateAndStoreImage($file, $dir);
+            } catch (\Throwable $e) {
+                if ($foto !== '' && is_file($dir . $foto)) {
+                    @unlink($dir . $foto);
+                }
+                $this->lastError = $e->getMessage();
                 return false;
             }
-            if (($file['size'] ?? 0) > 2 * 1024 * 1024) {
-                $this->lastError = 'Ukuran foto barang maksimal 2 MB.';
-                return false;
-            }
+
 
             $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
             $allowedMimes = [
@@ -209,20 +215,43 @@ class BarangInventaris
         $pdo = Database::getConnection();
         try {
             $pdo->beginTransaction();
+
+            $unit = Database::fetchOne(
+                "SELECT jumlah_stok, jumlah_tersedia, kondisi
+                 FROM unit_barang
+                 WHERE id_barang = :id
+                 FOR UPDATE",
+                [':id' => $idBarang]
+            );
+            if (!$unit || !in_array($unit['kondisi'], ['Dalam Perbaikan', 'Rusak'], true)) {
+                $pdo->rollBack();
+                return false;
+            }
+
+            $sedangDisewaRow = Database::fetchOne(
+                "SELECT COALESCE(SUM(CAST(dp.jml_disewa AS UNSIGNED)), 0) AS total
+                 FROM detail_penyewaan dp
+                 JOIN penyewaan p ON dp.id_penyewaan = p.id_penyewaan
+                 WHERE dp.id_barang = :id AND p.status_penyewaan IN ('Disetujui', 'Disewa')",
+                [':id' => $idBarang]
+            );
+            $sedangDisewa = (int)($sedangDisewaRow['total'] ?? 0);
+            $batasAtas    = max(0, (int)$unit['jumlah_stok'] - $sedangDisewa);
+            $tersediaBaru = min($batasAtas, (int)$unit['jumlah_tersedia'] + max(1, $jumlahPulih));
+
             Database::exec(
-                "UPDATE unit_barang
-                 SET jumlah_tersedia = LEAST(jumlah_stok, jumlah_tersedia + :jml), kondisi = 'Baik'
-                 WHERE id_barang = :id",
-                [':jml' => max(1, $jumlahPulih), ':id' => $idBarang]
+                "UPDATE unit_barang SET jumlah_tersedia = :tersedia, kondisi = 'Baik' WHERE id_barang = :id",
+                [':tersedia' => $tersediaBaru, ':id' => $idBarang]
             );
             Database::exec(
                 "UPDATE barang_inventaris SET kondisi = 'Baik' WHERE id_barang = :id",
                 [':id' => $idBarang]
             );
+
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
             return true;
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
@@ -238,12 +267,26 @@ class BarangInventaris
             'SELECT COUNT(*) AS total FROM detail_penyewaan WHERE id_barang = :id',
             [':id' => $idBarang]
         );
-
         if ((int)($cek['total'] ?? 0) > 0) {
             throw new \RuntimeException(
                 'Barang tidak dapat dihapus karena masih memiliki riwayat atau transaksi penyewaan terkait.'
             );
         }
+
+        $cekDenda = Database::fetchOne(
+            'SELECT COUNT(*) AS total FROM denda WHERE id_barang = :id',
+            [':id' => $idBarang]
+        );
+        if ((int)($cekDenda['total'] ?? 0) > 0) {
+            throw new \RuntimeException(
+                'Barang tidak dapat dihapus karena masih memiliki riwayat catatan denda terkait.'
+            );
+        }
+
+        $rowFoto = Database::fetchOne(
+            'SELECT foto FROM barang_inventaris WHERE id_barang = :id',
+            [':id' => $idBarang]
+        );
 
         $pdo = Database::getConnection();
         try {
@@ -252,6 +295,12 @@ class BarangInventaris
             Database::exec('DELETE FROM barang_inventaris WHERE id_barang = :id', [':id' => $idBarang]);
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
+
+            $namaFoto = basename((string)($rowFoto['foto'] ?? ''));
+            $pathFoto = __DIR__ . '/../../assets/uploads/' . $namaFoto;
+            if ($namaFoto !== '' && is_file($pathFoto)) {
+                @unlink($pathFoto);
+            }
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
@@ -259,6 +308,7 @@ class BarangInventaris
             throw $e;
         }
     }
+
     public function findRowById(string $idBarang): ?array
     {
         return AlgoritmaDAA::memoize("barang_{$idBarang}", function () use ($idBarang) {

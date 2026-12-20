@@ -1,5 +1,5 @@
 <?php
-$isAdmin      = ($_SESSION['role'] ?? 'admin') === 'admin';
+$isAdmin = ($_SESSION['role'] ?? '') === 'admin';
 $activeStatus = $activeStatus ?? '';
 $loans        = $loans ?? [];
 $penyewaList  = $penyewaList ?? [];
@@ -329,7 +329,7 @@ if ($isAdmin):
                                             <span class="rp-badge rp-badge-muted"><?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?></span>
                                         <?php endif; ?>
 
-                                        <?php if ($statusBayar === 'Menunggu Verifikasi'): ?>
+                                        <?php if ($statusBayar === 'Menunggu verifikasi'): ?>
                                             <span class="rp-badge rp-badge-pending rp-badge-xs">Verifikasi Bayar</span>
                                         <?php endif; ?>
                                     </div>
@@ -366,13 +366,13 @@ if ($isAdmin):
                                             </form>
                                         <?php endif; ?>
 
-                                        <?php if (in_array($statusBayar, ['Belum dibayar', 'Menunggu Verifikasi'], true) && $status !== 'Ditolak'): ?>
+                                        <?php if (in_array($statusBayar, ['Belum dibayar', 'Menunggu verifikasi'], true) && $status !== 'Ditolak'): ?>
                                             <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar">
                                                 <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="aksi" value="Lunas">
                                                 <button type="submit" class="rp-inv-drop-btn is-success">Konfirmasi Lunas</button>
                                             </form>
-                                            <?php if ($statusBayar === 'Menunggu Verifikasi'): ?>
+                                            <?php if ($statusBayar === 'Menunggu verifikasi'): ?>
                                                 <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar"
                                                     onsubmit="return confirm('Tolak status pembayaran untuk transaksi ini?');">
                                                     <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
@@ -606,19 +606,88 @@ else:
                 <h1 class="rp-user-title">Penyewaan Saya</h1>
                 <p class="rp-user-sub">Daftar pengajuan, rincian tagihan, dan status pembayaran sewa Anda.</p>
             </div>
-            <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-btn-primary rp-btn-pill-crimson">
+            <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-user-cta-btn">
                 + Ajukan Sewa Baru
             </a>
         </div>
 
-        <div class="rp-payment-info-box">
-            <strong>Rekening &amp; E-Wallet Resmi Pembayaran Sewa:</strong>
-            <ul>
-                <li><strong>BCA:</strong> 1234567890 a.n. Bendahara Teater</li>
-                <li><strong>BRI:</strong> 0987654321 a.n. Bendahara Teater</li>
-                <li><strong>DANA / GoPay / ShopeePay:</strong> 081234567890 a.n. Bendahara Teater</li>
-            </ul>
-        </div>
+        <section class="rp-payment-info-box" aria-label="Rekening dan E-Wallet Resmi Pembayaran Sewa">
+            <h2 class="rp-payment-info-title">Rekening &amp; E-Wallet Resmi Pembayaran Sewa:</h2>
+            <p class="rp-payment-info-sub">Silakan lakukan transfer pembayaran sewa ke salah satu rekening atau dompet digital resmi di bawah ini:</p>
+
+            <div class="rp-payment-cards">
+                <!-- BCA -->
+                <article class="rp-payment-card">
+                    <div class="rp-payment-card-head">
+                        <span class="rp-payment-bank-badge is-bca" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M3 10l9-6 9 6" />
+                                <path d="M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 18h18" />
+                            </svg>
+                        </span>
+                        <span class="rp-payment-bank-name">Bank Central Asia (BCA)</span>
+                    </div>
+                    <div class="rp-payment-card-row">
+                        <strong class="rp-payment-account-num">1234567890</strong>
+                        <button type="button" class="rp-btn-copy" onclick="salinNoRekening(this, '1234567890')">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <rect x="9" y="9" width="13" height="13" rx="2" />
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                            </svg>
+                            <span>Salin</span>
+                        </button>
+                    </div>
+                    <p class="rp-payment-account-owner">a.n. Bendahara Teater</p>
+                </article>
+
+                <!-- BRI -->
+                <article class="rp-payment-card">
+                    <div class="rp-payment-card-head">
+                        <span class="rp-payment-bank-badge is-bri" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="5" width="18" height="14" rx="2" />
+                                <path d="M7 9h10M7 13h6M7 16h3" />
+                            </svg>
+                        </span>
+                        <span class="rp-payment-bank-name">Bank Rakyat Indonesia (BRI)</span>
+                    </div>
+                    <div class="rp-payment-card-row">
+                        <strong class="rp-payment-account-num">0987654321</strong>
+                        <button type="button" class="rp-btn-copy" onclick="salinNoRekening(this, '0987654321')">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <rect x="9" y="9" width="13" height="13" rx="2" />
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                            </svg>
+                            <span>Salin</span>
+                        </button>
+                    </div>
+                    <p class="rp-payment-account-owner">a.n. Bendahara Teater</p>
+                </article>
+
+                <!-- E-Wallet -->
+                <article class="rp-payment-card">
+                    <div class="rp-payment-card-head">
+                        <span class="rp-ewallet-group" aria-hidden="true">
+                            <span class="rp-ewallet-dot is-dana">D</span>
+                            <span class="rp-ewallet-dot is-gopay">G</span>
+                            <span class="rp-ewallet-dot is-shopee">S</span>
+                        </span>
+                        <span class="rp-payment-bank-name">E-Wallet (DANA / GoPay / ShopeePay)</span>
+                    </div>
+                    <div class="rp-payment-card-row">
+                        <strong class="rp-payment-account-num">081234567890</strong>
+                        <button type="button" class="rp-btn-copy" onclick="salinNoRekening(this, '081234567890')">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <rect x="9" y="9" width="13" height="13" rx="2" />
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                            </svg>
+                            <span>Salin</span>
+                        </button>
+                    </div>
+                    <p class="rp-payment-account-owner">a.n. Bendahara Teater</p>
+                </article>
+            </div>
+        </section>
 
         <nav class="rp-user-tabs" aria-label="Filter Status Penyewaan">
             <a href="<?= $baseUrl ?>/index.php?page=penyewaan-saya" class="rp-user-tab <?= $activeStatus === '' ? 'is-active' : '' ?>">Semua</a>
@@ -629,7 +698,7 @@ else:
             <a href="<?= $baseUrl ?>/index.php?page=penyewaan-saya&status=Ditolak" class="rp-user-tab <?= $activeStatus === 'Ditolak' ? 'is-active' : '' ?>">Ditolak</a>
         </nav>
 
-        <section class="rp-inv-panel">
+        <section class="rp-inv-panel rp-user-panel">
             <div class="rp-table-wrap">
                 <table class="rp-inv-table">
                     <thead>
@@ -650,7 +719,7 @@ else:
                                     <p class="rp-table-empty-sub">
                                         <?= $activeStatus !== '' ? 'Tidak ada transaksi dengan status "' . htmlspecialchars($activeStatus, ENT_QUOTES, 'UTF-8') . '".' : 'Anda belum memiliki riwayat pengajuan penyewaan.' ?>
                                     </p>
-                                    <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-btn-outline">Jelajahi Katalog</a>
+                                    <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-user-empty-cta">Jelajahi Katalog</a>
                                 </td>
                             </tr>
                         <?php else: ?>
@@ -662,7 +731,7 @@ else:
 
                                 $badgeBayarClass = match ($statusBayar) {
                                     'Lunas'               => 'rp-badge-success',
-                                    'Menunggu Verifikasi' => 'rp-badge-pending',
+                                    'Menunggu verifikasi' => 'rp-badge-pending',
                                     default               => 'rp-badge-danger',
                                 };
 
@@ -715,6 +784,36 @@ else:
             </div>
         </section>
     </div>
+
+    <script>
+        async function salinNoRekening(btn, nomor) {
+            const label = btn.querySelector('span');
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(nomor);
+                } else {
+                    const area = document.createElement('textarea');
+                    area.value = nomor;
+                    area.setAttribute('readonly', '');
+                    area.style.position = 'fixed';
+                    area.style.opacity = '0';
+                    document.body.appendChild(area);
+                    area.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(area);
+                }
+
+                btn.classList.add('is-copied');
+                if (label) label.textContent = 'Tersalin';
+                setTimeout(() => {
+                    btn.classList.remove('is-copied');
+                    if (label) label.textContent = 'Salin';
+                }, 1800);
+            } catch (err) {
+                alert('Gagal menyalin otomatis. Salin manual: ' + nomor);
+            }
+        }
+    </script>
 
 <?php
     require __DIR__ . '/../layouts/footer.php';

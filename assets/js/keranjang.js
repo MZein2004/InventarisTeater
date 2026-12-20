@@ -1,4 +1,25 @@
 (function () {
+        const mulai = document.getElementById('tgl_rencana_sewa');
+        const kembali = document.getElementById('tgl_rencana_kembali');
+        if (!mulai || !kembali) return;
+
+        function sinkronTanggal() {
+            if (mulai.value) {
+                kembali.min = mulai.value;
+            }
+            if (mulai.value && kembali.value && kembali.value < mulai.value) {
+                kembali.setCustomValidity('Tanggal kembali tidak boleh sebelum tanggal mulai sewa.');
+            } else {
+                kembali.setCustomValidity('');
+            }
+        }
+
+        mulai.addEventListener('change', sinkronTanggal);
+        kembali.addEventListener('change', sinkronTanggal);
+        sinkronTanggal();
+})();
+    
+(function () {
     const stepKeranjang = document.getElementById('stepKeranjang');
     const stepCheckout = document.getElementById('stepCheckout');
     const teksTotalKeranjang = document.getElementById('teksTotalKeranjang');

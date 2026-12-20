@@ -105,22 +105,27 @@ require __DIR__ . '/../layouts/admin_header.php';
     <!-- Toolbar Tab Status, Pencarian & Filter Kategori (Tetap memakai GET backend) -->
     <form method="get" action="<?= $baseUrl ?>/index.php" class="rp-inv-toolbar">
         <input type="hidden" name="page" value="inventaris">
+        <input type="hidden" id="filterStatusInv" name="status" value="<?= htmlspecialchars($filterStatus, ENT_QUOTES, 'UTF-8') ?>">
 
         <div class="rp-inv-status-tabs" role="tablist">
-            <button type="submit" name="status" value=""
-                class="rp-inv-tab <?= $filterStatus === '' ? 'is-active' : '' ?>">
+            <button type="button"
+                class="rp-inv-tab <?= $filterStatus === '' ? 'is-active' : '' ?>"
+                onclick="pilihTabStatusInv(this, '')">
                 Semua barang
             </button>
-            <button type="submit" name="status" value="tersedia"
-                class="rp-inv-tab <?= $filterStatus === 'tersedia' ? 'is-active' : '' ?>">
+            <button type="button"
+                class="rp-inv-tab <?= $filterStatus === 'tersedia' ? 'is-active' : '' ?>"
+                onclick="pilihTabStatusInv(this, 'tersedia')">
                 Tersedia
             </button>
-            <button type="submit" name="status" value="disewa"
-                class="rp-inv-tab <?= $filterStatus === 'disewa' ? 'is-active' : '' ?>">
+            <button type="button"
+                class="rp-inv-tab <?= $filterStatus === 'disewa' ? 'is-active' : '' ?>"
+                onclick="pilihTabStatusInv(this, 'disewa')">
                 Disewa
             </button>
-            <button type="submit" name="status" value="perbaikan"
-                class="rp-inv-tab <?= $filterStatus === 'perbaikan' ? 'is-active' : '' ?>">
+            <button type="button"
+                class="rp-inv-tab <?= $filterStatus === 'perbaikan' ? 'is-active' : '' ?>"
+                onclick="pilihTabStatusInv(this, 'perbaikan')">
                 Perawatan
             </button>
         </div>
@@ -213,8 +218,13 @@ require __DIR__ . '/../layouts/admin_header.php';
                             <td>
                                 <?php if ($dalamPerbaikan): ?>
                                     <span class="rp-badge rp-badge-warning">Perawatan</span>
-                                <?php elseif ($disewa > 0): ?>
+                                <?php elseif ($disewa > 0 && $tersedia === 0): ?>
                                     <span class="rp-badge rp-badge-danger">Disewa</span>
+                                <?php elseif ($disewa > 0 && $tersedia > 0): ?>
+                                    <div class="rp-stack-xs">
+                                        <span class="rp-badge rp-badge-success">Tersedia</span>
+                                        <span class="rp-sub-note"><?= $disewa ?> unit disewa</span>
+                                    </div>
                                 <?php elseif ($tersedia > 0): ?>
                                     <span class="rp-badge rp-badge-success">Tersedia</span>
                                 <?php else: ?>
@@ -235,9 +245,13 @@ require __DIR__ . '/../layouts/admin_header.php';
                                     </a>
 
                                     <?php if ($dalamPerbaikan): ?>
+                                        <?php
+                                        $sisaPerbaikan = $stokTotal - $tersedia - $disewa;
+                                        $maxPulih      = $sisaPerbaikan > 0 ? $sisaPerbaikan : max(1, $stokTotal);
+                                        ?>
                                         <form method="post" action="<?= $baseUrl ?>/index.php?action=inventaris-perbaikan" class="rp-inv-drop-form">
                                             <input type="hidden" name="id_barang" value="<?= htmlspecialchars((string)$item['id_barang'], ENT_QUOTES, 'UTF-8') ?>">
-                                            <input type="number" name="jumlah_pulih" value="1" min="1" max="<?= max(1, $stokTotal) ?>"
+                                            <input type="number" name="jumlah_pulih" value="1" min="1" max="<?= $maxPulih ?>"
                                                 class="rp-repair-qty" title="Jumlah unit selesai diperbaiki" aria-label="Jumlah unit pulih">
                                             <button type="submit" class="rp-inv-drop-btn is-success">Pulihkan</button>
                                         </form>
@@ -274,6 +288,13 @@ require __DIR__ . '/../layouts/admin_header.php';
         const isOpen = menu.classList.contains('is-open');
         document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
         if (!isOpen) menu.classList.add('is-open');
+    }
+
+    function pilihTabStatusInv(btn, status) {
+        const form = btn.closest('form');
+        const input = document.getElementById('filterStatusInv');
+        if (input) input.value = status;
+        if (form) form.submit();
     }
 
     document.addEventListener('click', function(e) {

@@ -24,7 +24,7 @@ if (!empty($_SESSION['keranjang']) && is_array($_SESSION['keranjang'])) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/ruang-peran.css">
+    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/ruang-peran.css?v=<?= filemtime(__DIR__ . '/../../assets/css/ruang-peran.css') ?>">
 </head>
 
 <body class="rp-public-body">
@@ -46,7 +46,7 @@ if (!empty($_SESSION['keranjang']) && is_array($_SESSION['keranjang'])) {
                     <?php if ($userRole === 'admin'): ?>
                         <li><a href="<?= $baseUrl ?>/index.php?page=dashboard" class="<?= $activeMenu === 'dashboard' ? 'active' : '' ?>">Dashboard</a></li>
                         <li><a href="<?= $baseUrl ?>/index.php?page=inventaris" class="<?= $activeMenu === 'inventaris' ? 'active' : '' ?>">Inventaris</a></li>
-                        <li><a href="<?= $baseUrl ?>/index.php?page=penyewaan" class="<?= $activeMenu === 'penyewaan' ? 'active' : '' ?>">Penyewaanan</a></li>
+                        <li><a href="<?= $baseUrl ?>/index.php?page=penyewaan" class="<?= $activeMenu === 'penyewaan' ? 'active' : '' ?>">Penyewaan</a></li>
                         <li><a href="<?= $baseUrl ?>/index.php?page=pengembalian" class="<?= $activeMenu === 'pengembalian' ? 'active' : '' ?>">Pengembalian</a></li>
                         <li><a href="<?= $baseUrl ?>/index.php?page=denda" class="<?= $activeMenu === 'denda' ? 'active' : '' ?>">Denda</a></li>
                         <li><a href="<?= $baseUrl ?>/index.php?page=laporan" class="<?= $activeMenu === 'laporan' ? 'active' : '' ?>">Laporan</a></li>
@@ -80,7 +80,9 @@ if (!empty($_SESSION['keranjang']) && is_array($_SESSION['keranjang'])) {
                         <a href="<?= $baseUrl ?>/index.php?page=dashboard" title="Ke Dashboard">
                             <?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>
                         </a>
-                        <a href="<?= $baseUrl ?>/index.php?action=logout" class="rp-nav-logout">Keluar</a>
+                        <form method="post" action="<?= $baseUrl ?>/index.php?action=logout" style="margin:0;">
+                            <button type="submit" class="rp-nav-logout">Keluar</button>
+                        </form>
                     </div>
                 <?php else: ?>
                     <a href="<?= $baseUrl ?>/index.php?page=login" class="rp-nav-login-btn">Masuk</a>

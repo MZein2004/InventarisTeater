@@ -107,7 +107,7 @@ class ProsesPenyewaan
             $itemsValid[$idBarang] = $jumlah;
         }
 
-        $ok = $this->transaksi->buatTransaksiKeranjang(
+        $idTransaksi = $this->transaksi->buatTransaksiKeranjangDenganId(
             $idPengguna,
             $itemsValid,
             $dtSewa->format('Y-m-d'),
@@ -115,8 +115,8 @@ class ProsesPenyewaan
             $metode
         );
 
-        return $ok
-            ? ['success' => true, 'message' => 'Permohonan penyewaan berhasil diajukan.']
+        return $idTransaksi !== null
+            ? ['success' => true, 'message' => 'Permohonan penyewaan berhasil diajukan.', 'id_penyewaan' => $idTransaksi]
             : ['success' => false, 'message' => 'Gagal menyimpan permohonan penyewaan.'];
     }
 }

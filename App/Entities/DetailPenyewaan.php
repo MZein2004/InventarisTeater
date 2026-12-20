@@ -87,7 +87,8 @@ class DetailPenyewaan
                 "SELECT p.id_pengguna, p.tgl_rencana_kembali, pg.nama AS nama_penyewa
                  FROM penyewaan p
                  JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
-                 WHERE p.id_penyewaan = :id AND p.status_penyewaan IN ('Disetujui', 'Disewa')",
+                 WHERE p.id_penyewaan = :id AND p.status_penyewaan IN ('Disetujui', 'Disewa')
+                 FOR UPDATE",
                 [':id' => $idSewa]
             );
             $items = Database::fetchAll(
@@ -118,10 +119,10 @@ class DetailPenyewaan
                 if (strcasecmp($kondisi, 'Hilang') === 0) {
                     Database::exec(
                         "UPDATE unit_barang
-                        SET jumlah_stok = GREATEST(0, jumlah_stok - :jml1),
-                        jumlah_tersedia = LEAST(GREATEST(0, jumlah_stok - :jml2), jumlah_tersedia)
-                        WHERE id_barang = :bid",
-                        [':jml1' => $jml, ':jml2' => $jml, ':bid' => $bid]
+                         SET jumlah_stok = GREATEST(0, jumlah_stok - :jml),
+                             jumlah_tersedia = LEAST(jumlah_stok, jumlah_tersedia)
+                         WHERE id_barang = :bid",
+                        [':jml' => $jml, ':bid' => $bid]
                     );
                     Database::exec(
                         "UPDATE barang_inventaris SET jumlah_stok = GREATEST(0, jumlah_stok - :jml) WHERE id_barang = :bid",
@@ -153,10 +154,11 @@ class DetailPenyewaan
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
             return true;
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
+            error_log('[catatKondisiPengembalian] ' . $e->getMessage());
             return false;
         }
     }

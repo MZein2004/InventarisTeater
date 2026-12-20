@@ -1,4 +1,4 @@
-<!-- views/inventaris/form.php -->
+<!-- /inventaris/form.php -->
 <?php
 /** @var array<string, mixed>|null $barang */
 /** @var array<int, array<string, mixed>> $kategoris */

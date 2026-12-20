@@ -33,8 +33,27 @@ class TransaksiPenyewaan
         string $tglKembali,
         string $metodePembayaran = 'Transfer Bank'
     ): bool {
+        return $this->buatTransaksiKeranjangDenganId(
+            $idPengguna,
+            $itemsKeranjang,
+            $tglSewa,
+            $tglKembali,
+            $metodePembayaran
+        ) !== null;
+    }
+
+    /**
+     * @param array<string, int> $itemsKeranjang
+     */
+    public function buatTransaksiKeranjangDenganId(
+        string $idPengguna,
+        array $itemsKeranjang,
+        string $tglSewa,
+        string $tglKembali,
+        string $metodePembayaran = 'Transfer Bank'
+    ): ?string {
         if (empty($itemsKeranjang)) {
-            return false;
+            return null;
         }
 
         $dtSewa    = \DateTimeImmutable::createFromFormat('Y-m-d', $tglSewa);
@@ -44,7 +63,7 @@ class TransaksiPenyewaan
             !$dtKembali || $dtKembali->format('Y-m-d') !== $tglKembali ||
             $dtKembali < $dtSewa
         ) {
-            return false;
+            return null;
         }
 
         $lamaHari = max(1, (int)$dtSewa->diff($dtKembali)->days);
@@ -57,7 +76,6 @@ class TransaksiPenyewaan
             $inventaris  = new BarangInventaris();
             $detailList  = [];
             $totalBiaya  = 0.0;
-
 
             foreach ($itemsKeranjang as $idBarang => $jumlah) {
                 $qty = (int)$jumlah;
@@ -84,7 +102,7 @@ class TransaksiPenyewaan
 
             $okHeader = Database::exec(
                 "INSERT INTO penyewaan (id_penyewaan, id_pengguna, tgl_pengajuan, tgl_rencana_sewa, tgl_rencana_kembali, status_penyewaan, total_biaya, status_pembayaran, metode_pembayaran)
-                VALUES (:id, :uid, :ajukan, :sewa, :kembali, 'Menunggu', :total, 'Belum dibayar', :metode)",
+                 VALUES (:id, :uid, :ajukan, :sewa, :kembali, 'Menunggu', :total, 'Belum dibayar', :metode)",
                 [
                     ':id'      => $idTransaksi,
                     ':uid'     => $idPengguna,
@@ -105,44 +123,47 @@ class TransaksiPenyewaan
                     throw new Exception('Gagal menyimpan detail barang penyewaan.');
                 }
             }
+
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
-            return true;
-        } catch (Exception $e) {
+            return $idTransaksi;
+        } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            return false;
+            error_log('[buatTransaksiKeranjang] ' . $e->getMessage());
+            return null;
         }
     }
 
     public function verifikasiPembayaran(string $idTransaksi, string $keputusan): bool
     {
         if ($keputusan === 'Lunas') {
-            $ok = Database::exec(
+            $affected = Database::execAffected(
                 "UPDATE penyewaan
-             SET status_pembayaran = 'Lunas'
-             WHERE id_penyewaan = :id
-               AND status_penyewaan <> 'Ditolak'
-               AND status_pembayaran IN ('Belum dibayar', 'Menunggu Verifikasi')",
+                 SET status_pembayaran = 'Lunas'
+                 WHERE id_penyewaan = :id
+                   AND status_penyewaan <> 'Ditolak'
+                   AND status_pembayaran IN ('Belum dibayar', 'Menunggu verifikasi')",
                 [':id' => $idTransaksi]
             );
         } elseif ($keputusan === 'Tolak') {
-            $ok = Database::exec(
+            $affected = Database::execAffected(
                 "UPDATE penyewaan
-             SET status_pembayaran = 'Belum dibayar'
-             WHERE id_penyewaan = :id
-               AND status_pembayaran = 'Menunggu Verifikasi'",
+                 SET status_pembayaran = 'Belum dibayar'
+                 WHERE id_penyewaan = :id
+                   AND status_pembayaran = 'Menunggu verifikasi'",
                 [':id' => $idTransaksi]
             );
         } else {
             return false;
         }
 
-        if ($ok) {
+        if ($affected > 0) {
             AlgoritmaDAA::clearMemo();
+            return true;
         }
-        return $ok;
+        return false;
     }
 
     // 3. updateStatus(): kunci status saat ini & rapikan double-loop stok
@@ -172,24 +193,44 @@ class TransaksiPenyewaan
                     throw new Exception('Hanya permohonan berstatus Menunggu yang dapat disetujui.');
                 }
                 $daftarItem = Database::fetchAll(
-                    "SELECT dp.id_barang, dp.jml_disewa
-                 FROM detail_penyewaan dp
-                 WHERE dp.id_penyewaan = :id
-                 ORDER BY dp.id_barang ASC",
+                    "SELECT dp.id_barang, SUM(CAST(dp.jml_disewa AS UNSIGNED)) AS jml_disewa
+                     FROM detail_penyewaan dp
+                     WHERE dp.id_penyewaan = :id
+                     GROUP BY dp.id_barang
+                     ORDER BY dp.id_barang ASC",
                     [':id' => $idTransaksi]
                 );
                 if (empty($daftarItem)) {
                     throw new Exception('Detail barang penyewaan tidak ditemukan.');
                 }
                 foreach ($daftarItem as $dtl) {
+                    $qty = (int)$dtl['jml_disewa'];
+                    if ($qty < 1) {
+                        throw new Exception('Jumlah unit penyewaan tidak valid.');
+                    }
                     $locked = Database::fetchOne(
                         "SELECT jumlah_tersedia FROM unit_barang WHERE id_barang = :bid FOR UPDATE",
                         [':bid' => $dtl['id_barang']]
                     );
-                    if (!$locked || (int)$locked['jumlah_tersedia'] < (int)$dtl['jml_disewa']) {
+                    if (!$locked || (int)$locked['jumlah_tersedia'] < $qty) {
+                        throw new Exception('Stok salah satu barang tidak mencukupi.');
+                    }
+
+                    $affected = Database::execAffected(
+                        "UPDATE unit_barang
+                         SET jumlah_tersedia = jumlah_tersedia - :jml
+                         WHERE id_barang = :bid AND jumlah_tersedia >= :jml_cek",
+                        [
+                            ':jml'     => $qty,
+                            ':bid'     => $dtl['id_barang'],
+                            ':jml_cek' => $qty,
+                        ]
+                    );
+                    if ($affected !== 1) {
                         throw new Exception('Stok salah satu barang tidak mencukupi.');
                     }
                 }
+
                 // Pastikan pengurangan jumlah_tersedia memang ditangani satu tempat saja (cek Admin::verifikasiPenyewaan)
             } elseif ($statusBaru === 'Disewa') {
                 if ($statusSaatIni !== 'Disetujui') {
@@ -230,8 +271,8 @@ class TransaksiPenyewaan
 
     public function hitungKeterlambatan(string $tglRencana, string $tglAktual): int
     {
-        $r = new DateTime($tglRencana);
-        $a = new DateTime($tglAktual);
+        $r = (new DateTime($tglRencana))->setTime(0, 0, 0);
+        $a = (new DateTime($tglAktual))->setTime(0, 0, 0);
         return ($a <= $r) ? 0 : (int)$r->diff($a)->days;
     }
 
@@ -312,16 +353,16 @@ class TransaksiPenyewaan
                 '12' => 'Des',
             ];
 
+            $bulanMundur = max(1, $jumlahBulan - 1);
             $rows = Database::fetchAll(
                 "SELECT DATE_FORMAT(tgl_rencana_sewa, '%Y-%m') AS ym,
                         COUNT(*) AS jumlah,
                         COALESCE(SUM(total_biaya), 0) AS pendapatan
                  FROM penyewaan
                  WHERE status_penyewaan != 'Ditolak'
-                   AND tgl_rencana_sewa >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL :bln MONTH), '%Y-%m-01')
+                   AND tgl_rencana_sewa >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL {$bulanMundur} MONTH), '%Y-%m-01')
                  GROUP BY ym
-                 ORDER BY ym ASC",
-                [':bln' => max(1, $jumlahBulan - 1)]
+                 ORDER BY ym ASC"
             );
 
             $map = [];
@@ -334,7 +375,7 @@ class TransaksiPenyewaan
 
             $hasil = [];
             for ($i = $jumlahBulan - 1; $i >= 0; $i--) {
-                $ts    = strtotime("-{$i} months");
+                $ts    = strtotime("first day of -{$i} months");
                 $ym    = date('Y-m', $ts);
                 $mm    = date('m', $ts);
                 $hasil[] = [
@@ -479,7 +520,7 @@ class TransaksiPenyewaan
         $rowDenda = Database::fetchOne(
             "SELECT COALESCE(SUM(d.jml_biaya), 0) AS total
              FROM denda d
-             LEFT JOIN penyewaan p ON d.alasan LIKE CONCAT('%[', p.id_penyewaan, '%')
+             LEFT JOIN penyewaan p ON d.alasan LIKE CONCAT('%[', p.id_penyewaan, ' |%')
              LEFT JOIN (
                  SELECT id_penyewaan, MAX(tgl_pengembalian_aktual) AS tgl_kmb
                  FROM pengembalian
@@ -663,7 +704,7 @@ class TransaksiPenyewaan
             $row = Database::fetchOne(
                 "SELECT
                 COALESCE(SUM(status_penyewaan = 'Menunggu'), 0) AS menunggu_persetujuan,
-                COALESCE(SUM(status_penyewaan NOT IN ('Menunggu', 'Ditolak') AND status_pembayaran IN ('Belum dibayar', 'Menunggu Verifikasi')), 0) AS menunggu_bayar,
+                COALESCE(SUM(status_penyewaan NOT IN ('Menunggu', 'Ditolak') AND status_pembayaran IN ('Belum dibayar', 'Menunggu verifikasi')), 0) AS menunggu_bayar,
                 COALESCE(SUM(status_penyewaan IN ('Disetujui', 'Disewa')), 0) AS transaksi_aktif,
                 COALESCE(SUM(CASE WHEN status_pembayaran = 'Lunas' THEN total_biaya ELSE 0 END), 0) AS pendapatan_lunas
              FROM penyewaan"
@@ -690,7 +731,7 @@ class TransaksiPenyewaan
                     status_penyewaan, status_pembayaran, metode_pembayaran, total_biaya
              FROM penyewaan
              WHERE status_penyewaan = 'Menunggu'
-                OR (status_penyewaan <> 'Ditolak' AND status_pembayaran IN ('Belum dibayar', 'Menunggu Verifikasi'))
+                OR (status_penyewaan <> 'Ditolak' AND status_pembayaran IN ('Belum dibayar', 'Menunggu verifikasi'))
              ORDER BY tgl_pengajuan ASC, id_penyewaan ASC
              LIMIT {$limit}
          ) p

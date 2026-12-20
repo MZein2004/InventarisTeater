@@ -30,8 +30,7 @@ class DashboardController extends BaseController
                 'activeRentals'    => array_slice($trx->getPenyewaanAktif(), 0, 5),
                 'inventoryAlerts'  => $inv->getStokKritisAtauPerbaikan(5),
                 'fineSummary'      => (new Denda())->getRingkasan(),
-                'pendingCount'     => $ops['menunggu_persetujuan'] + $ops['menunggu_bayar'],
-                'pendingCount' => (int)($ops['menunggu_persetujuan'] ?? 0) + (int)($ops['menunggu_bayar'] ?? 0),
+                'pendingCount'     => (int)($ops['menunggu_persetujuan'] ?? 0) + (int)($ops['menunggu_bayar'] ?? 0),
             ]);
             return;
         }

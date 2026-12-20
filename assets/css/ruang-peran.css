@@ -222,10 +222,20 @@ main.rp-main-content {
 }
 
 .rp-nav-logout {
-    padding: 6px 14px;
-    border: 1px solid var(--rp-border);
+    padding: 8px 18px;
+    border: none;
     border-radius: 999px;
-    color: var(--rp-primary) !important;
+    background-color: var(--rp-primary);
+    color: #FFFFFF !important;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.rp-nav-logout:hover {
+    background-color: var(--rp-primary-hover);
 }
 
 .rp-hamburger {
@@ -3365,4 +3375,636 @@ body.rp-admin-body {
     background: #FFF8E6;
     color: #8A5A00;
     border: 1px solid #F3D999;
+}
+/* ==========================================================================
+   14. AREA PENYEWA (PENYEWAAN SAYA & DENDA SAYA)
+   ========================================================================== */
+.rp-user-page {
+    padding-top: 34px;
+    padding-bottom: 64px;
+}
+
+.rp-user-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 26px;
+}
+
+.rp-user-title {
+    font-family: var(--rp-font-sans);
+    font-size: clamp(32px, 4vw, 42px);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    color: var(--rp-text);
+    margin: 2px 0 10px;
+}
+
+.rp-user-sub {
+    font-size: 16px;
+    color: var(--rp-text);
+    opacity: 0.88;
+    margin: 0;
+}
+
+.rp-user-cta-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: auto;
+    padding: 11px 22px;
+    border-radius: 999px;
+    background-color: var(--rp-primary);
+    color: #FFFFFF;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.15s;
+}
+
+.rp-user-cta-btn:hover {
+    background-color: var(--rp-primary-hover);
+    transform: translateY(-1px);
+}
+
+/* Blok Rekening & E-Wallet 3 Kolom */
+.rp-payment-info-box {
+    margin-bottom: 26px;
+}
+
+.rp-payment-info-title {
+    font-size: 19px;
+    font-weight: 800;
+    color: var(--rp-primary);
+    letter-spacing: -0.01em;
+    margin: 0 0 4px;
+}
+
+.rp-payment-info-sub {
+    font-size: 13.5px;
+    color: var(--rp-muted);
+    margin: 0 0 14px;
+}
+
+.rp-payment-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.rp-payment-card {
+    background-color: var(--rp-surface);
+    border: 1px solid var(--rp-border);
+    border-radius: 14px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 2px 10px rgba(36, 25, 22, 0.03);
+}
+
+.rp-payment-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.rp-payment-bank-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.rp-payment-bank-badge.is-bca {
+    background-color: #E8F1FC;
+    color: #005AA9;
+}
+
+.rp-payment-bank-badge.is-bri {
+    background-color: #E6F0FA;
+    color: #00529C;
+}
+
+.rp-ewallet-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+}
+
+.rp-ewallet-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 800;
+    color: #FFFFFF;
+}
+
+.rp-ewallet-dot.is-dana {
+    background-color: #118EEA;
+}
+
+.rp-ewallet-dot.is-gopay {
+    background-color: #00AED6;
+}
+
+.rp-ewallet-dot.is-shopee {
+    background-color: #EE4D2D;
+}
+
+.rp-payment-bank-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--rp-text);
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rp-payment-card-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.rp-payment-account-num {
+    font-size: 21px;
+    font-weight: 800;
+    color: var(--rp-text);
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.rp-btn-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--rp-border);
+    background-color: var(--rp-surface);
+    color: var(--rp-text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+}
+
+.rp-btn-copy:hover {
+    border-color: var(--rp-primary);
+    color: var(--rp-primary);
+}
+
+.rp-btn-copy.is-copied {
+    border-color: #B7E1C8;
+    background-color: #E6F4EC;
+    color: var(--rp-success);
+}
+
+.rp-payment-account-owner {
+    font-size: 12px;
+    color: var(--rp-muted);
+    margin: 0;
+}
+
+/* Filter Status Tabs (Pil) */
+.rp-user-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.rp-user-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 18px;
+    border-radius: 999px;
+    background-color: var(--rp-surface);
+    border: 1px solid var(--rp-border);
+    color: var(--rp-text);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.rp-user-tab:hover {
+    border-color: var(--rp-primary);
+    color: var(--rp-primary);
+}
+
+.rp-user-tab.is-active {
+    background-color: var(--rp-primary);
+    border-color: var(--rp-primary);
+    color: #FFFFFF;
+}
+
+/* Panel & Tabel Area Penyewa */
+.rp-user-panel {
+    padding: 20px 24px 24px;
+    border-radius: 16px;
+}
+
+.rp-user-panel .rp-inv-table thead th {
+    background-color: #F7F4EF;
+    border-bottom: none;
+    padding: 14px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--rp-text);
+}
+
+.rp-user-panel .rp-inv-table thead th:first-child {
+    border-radius: 10px 0 0 10px;
+}
+
+.rp-user-panel .rp-inv-table thead th:last-child {
+    border-radius: 0 10px 10px 0;
+}
+
+.rp-user-panel .rp-table-empty {
+    padding: 58px 20px !important;
+}
+
+.rp-user-empty-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 11px 26px;
+    border-radius: 8px;
+    background-color: var(--rp-primary);
+    color: #FFFFFF;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.2s;
+}
+
+.rp-user-empty-cta:hover {
+    background-color: var(--rp-primary-hover);
+}
+
+.rp-btn-sm-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 14px;
+    border-radius: 8px;
+    background-color: var(--rp-primary);
+    color: #FFFFFF;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.2s;
+}
+
+.rp-btn-sm-primary:hover {
+    background-color: var(--rp-primary-hover);
+}
+
+/* Responsif Area Penyewa */
+@media (max-width: 960px) {
+    .rp-payment-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .rp-user-page {
+        padding-top: 24px;
+    }
+
+    .rp-payment-cards {
+        grid-template-columns: 1fr;
+    }
+
+    .rp-payment-account-num {
+        font-size: 19px;
+    }
+
+    .rp-user-panel {
+        padding: 16px;
+    }
+}
+/* ==========================================================================
+   15. DENDA SAYA (AREA PENYEWA)
+   ========================================================================== */
+.rp-user-head--split {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 22px;
+    flex-wrap: wrap;
+}
+
+.rp-user-head--split .rp-user-title {
+    margin: 0 0 8px;
+}
+
+.rp-user-head--split .rp-inv-export-btn {
+    flex-shrink: 0;
+    margin-top: 6px;
+    transition: border-color 0.2s, background-color 0.2s;
+}
+
+.rp-denda-toolbar {
+    margin-bottom: 16px;
+    gap: 12px;
+}
+
+.rp-denda-toolbar .rp-inv-status-tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.rp-denda-toolbar .rp-inv-status-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.rp-denda-toolbar .rp-inv-tab {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.rp-denda-toolbar .rp-inv-search-input {
+    width: 245px;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.rp-denda-toolbar .rp-inv-search-input:focus,
+.rp-denda-select-wrap .rp-inv-cat-select:focus {
+    outline: none;
+    border-color: var(--rp-primary);
+}
+
+.rp-denda-select-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.rp-denda-select-wrap svg {
+    position: absolute;
+    left: 14px;
+    color: var(--rp-text);
+    pointer-events: none;
+}
+
+.rp-denda-select-wrap .rp-inv-cat-select {
+    padding-left: 36px;
+    padding-right: 16px;
+    appearance: auto;
+    transition: border-color 0.2s;
+}
+
+/* Card Tabel Denda Flush (sesuai mockup, dropdown tetap tidak terpotong) */
+.rp-denda-table-card {
+    background-color: var(--rp-surface);
+    border: 1px solid var(--rp-border);
+    border-radius: 16px;
+    padding: 0;
+    box-shadow: 0 2px 10px rgba(36, 25, 22, 0.03);
+}
+
+.rp-denda-table-card .rp-table-wrap {
+    overflow: visible;
+}
+
+.rp-denda-table-card .rp-inv-table thead th {
+    background-color: #F7F4EF;
+    color: var(--rp-muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--rp-border);
+}
+
+.rp-denda-table-card .rp-inv-table thead th:first-child {
+    border-radius: 15px 0 0 0;
+}
+
+.rp-denda-table-card .rp-inv-table thead th:last-child {
+    border-radius: 0 15px 0 0;
+}
+
+.rp-denda-table-card .rp-inv-table tbody td {
+    padding: 18px 20px;
+    border-bottom: 1px solid #EFEAE2;
+    font-size: 13.5px;
+    color: var(--rp-text);
+}
+
+.rp-denda-table-card .rp-inv-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.rp-denda-table-card .rp-inv-table tbody tr:last-child td:first-child {
+    border-radius: 0 0 0 15px;
+}
+
+.rp-denda-table-card .rp-inv-table tbody tr:last-child td:last-child {
+    border-radius: 0 0 15px 0;
+}
+
+.rp-denda-table-card .rp-inv-table tbody tr:not(.rp-denda-empty-row):hover td {
+    background-color: #FCFBF9;
+}
+
+.rp-denda-table-card .rp-inv-dropdown {
+    z-index: 60;
+    right: 16px;
+    top: 44px;
+}
+
+.rp-denda-table-card .rp-inv-table tbody tr:last-child:not(:first-child) .rp-inv-dropdown {
+    top: auto;
+    bottom: 44px;
+}
+
+.rp-denda-id {
+    font-weight: 700;
+    color: var(--rp-text);
+    white-space: nowrap;
+}
+
+.rp-denda-item {
+    font-weight: 700;
+    color: var(--rp-text);
+}
+
+.rp-denda-desc {
+    color: var(--rp-muted);
+    max-width: 300px;
+    line-height: 1.45;
+}
+
+.rp-denda-amount {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.rp-denda-empty-row .rp-table-empty {
+    padding: 56px 20px !important;
+}
+
+/* Footer & Pagination */
+.rp-denda-foot {
+    padding-top: 18px;
+}
+
+.rp-denda-page-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--rp-border);
+    background-color: var(--rp-surface);
+    color: var(--rp-text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background-color 0.2s, color 0.2s;
+}
+
+.rp-denda-page-btn:hover:not(:disabled):not(.is-active) {
+    border-color: var(--rp-primary);
+    color: var(--rp-primary);
+}
+
+.rp-denda-page-btn.is-active {
+    background-color: var(--rp-text);
+    border-color: var(--rp-text);
+    color: #FFFFFF;
+}
+
+.rp-denda-page-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+@media (max-width: 860px) {
+    .rp-denda-table-card .rp-table-wrap {
+        overflow-x: auto;
+    }
+
+    .rp-denda-toolbar .rp-inv-search-filters {
+        width: 100%;
+    }
+
+    .rp-denda-toolbar .rp-inv-search-wrap {
+        flex: 1;
+        min-width: 200px;
+    }
+
+    .rp-denda-toolbar .rp-inv-search-input {
+        width: 100%;
+    }
+}
+
+@media (max-width: 640px) {
+    .rp-user-head--split {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .rp-user-head--split .rp-inv-export-btn {
+        margin-top: 0;
+    }
+
+    .rp-denda-select-wrap,
+    .rp-denda-select-wrap .rp-inv-cat-select {
+        width: 100%;
+    }
+
+    .rp-denda-table-card .rp-inv-table thead th,
+    .rp-denda-table-card .rp-inv-table tbody td {
+        padding: 14px 16px;
+    }
+
+    .rp-denda-foot {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+}
+/* 1. Lebarkan kolom pencarian agar placeholder tidak terpotong */
+.rp-denda-toolbar .rp-inv-search-input {
+    width: 295px;
+}
+
+/* 2. Panah dropdown custom yang rapi di dalam pil */
+.rp-denda-select-wrap .rp-inv-cat-select {
+    padding-left: 36px;
+    padding-right: 36px;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23241916' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 14px 14px;
+}
+
+/* 3. Perbaiki sudut kiri bawah saat baris hanya berisi 1 sel (empty state colspan="6") */
+.rp-denda-table-card .rp-inv-table tbody tr:last-child td:first-child:last-child {
+    border-radius: 0 0 15px 15px;
+}
+
+/* 4. Jaga proporsi lebar kolom header di desktop (baik kosong maupun terisi) */
+@media (min-width: 861px) {
+    .rp-denda-table-card .rp-inv-table thead th:nth-child(1) {
+        width: 13%;
+    }
+
+    .rp-denda-table-card .rp-inv-table thead th:nth-child(2) {
+        width: 20%;
+    }
+
+    .rp-denda-table-card .rp-inv-table thead th:nth-child(3) {
+        width: 33%;
+    }
+
+    .rp-denda-table-card .rp-inv-table thead th:nth-child(4) {
+        width: 15%;
+    }
+
+    .rp-denda-table-card .rp-inv-table thead th:nth-child(5) {
+        width: 13%;
+    }
+
+    .rp-denda-table-card .rp-inv-table thead th:nth-child(6) {
+        width: 6%;
+    }
 }

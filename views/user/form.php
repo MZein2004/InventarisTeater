@@ -1,5 +1,5 @@
-<!-- views/user/form.php -->
 <?php
+
 /** @var string $baseUrl */
 /** @var array|null $user */
 

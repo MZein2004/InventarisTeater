@@ -55,7 +55,7 @@ foreach ($users as $u) {
     }
     if ($role === 'penyewa') {
         $totalPenyewa++;
-    } else {
+    } elseif ($role === 'admin') {
         $timOperasional++;
     }
 }
@@ -65,7 +65,7 @@ $filteredUsers = array_values(array_filter($users, function (array $u) use ($fil
     $status = trim((string)($u['status_akun'] ?? 'Aktif'));
 
     if ($filterRole !== '') {
-        if ($filterRole === 'admin' && !in_array($role, ['admin', 'petugas'], true)) {
+        if ($filterRole === 'admin' && $role !== 'admin') {
             return false;
         }
         if ($filterRole === 'penyewa' && $role !== 'penyewa') {
@@ -100,7 +100,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     <div>
         <div class="rp-inv-eyebrow">ADMINISTRASI</div>
         <h1 class="rp-inv-heading">Pengguna</h1>
-        <p class="rp-inv-sub">Kelola akun penyewa dan akses petugas operasional.</p>
+        <p class="rp-inv-sub">Kelola akun penyewa dan akses administrator.</p>
     </div>
 
     <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="bukaModalTambahUser()">
@@ -159,14 +159,14 @@ require __DIR__ . '/../layouts/admin_header.php';
 
     <article class="rp-inv-stat-card">
         <div class="rp-inv-stat-top">
-            <span>Tim operasional</span>
+            <span>Administrator</span>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <circle cx="12" cy="12" r="9" />
                 <polyline points="12 7 12 12 15 14" />
             </svg>
         </div>
         <strong class="rp-inv-stat-num"><?= number_format($timOperasional, 0, ',', '.') ?></strong>
-        <span class="rp-inv-stat-hint">Petugas dan administrator</span>
+        <span class="rp-inv-stat-hint">Akses panel admin</span>
     </article>
 </section>
 
@@ -191,18 +191,22 @@ require __DIR__ . '/../layouts/admin_header.php';
     <!-- Toolbar Tab Peran, Pencarian & Filter Status -->
     <form method="get" action="<?= $baseUrl ?>/index.php" class="rp-inv-toolbar">
         <input type="hidden" name="page" value="pengguna">
+        <input type="hidden" id="filterRoleUser" name="role" value="<?= htmlspecialchars($filterRole, ENT_QUOTES, 'UTF-8') ?>">
 
         <div class="rp-inv-status-tabs" role="tablist">
-            <button type="submit" name="role" value=""
-                class="rp-inv-tab <?= $filterRole === '' ? 'is-active' : '' ?>">
+            <button type="button"
+                class="rp-inv-tab <?= $filterRole === '' ? 'is-active' : '' ?>"
+                onclick="pilihTabRoleUser(this, '')">
                 Semua pengguna
             </button>
-            <button type="submit" name="role" value="penyewa"
-                class="rp-inv-tab <?= $filterRole === 'penyewa' ? 'is-active' : '' ?>">
+            <button type="button"
+                class="rp-inv-tab <?= $filterRole === 'penyewa' ? 'is-active' : '' ?>"
+                onclick="pilihTabRoleUser(this, 'penyewa')">
                 Penyewa
             </button>
-            <button type="submit" name="role" value="admin"
-                class="rp-inv-tab <?= $filterRole === 'admin' ? 'is-active' : '' ?>">
+            <button type="button"
+                class="rp-inv-tab <?= $filterRole === 'admin' ? 'is-active' : '' ?>"
+                onclick="pilihTabRoleUser(this, 'admin')">
                 Administrator
             </button>
         </div>
@@ -272,11 +276,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                         $noTelp      = (string)($u['no_telp'] ?? '-');
                         $noId        = (string)($u['no_id'] ?? '-');
                         $roleRaw     = strtolower(trim((string)($u['role'] ?? 'penyewa')));
-                        $peranLabel  = match ($roleRaw) {
-                            'admin'   => 'Administrator',
-                            'petugas' => 'Petugas',
-                            default   => 'Penyewa',
-                        };
+                        $peranLabel  = ($roleRaw === 'admin') ? 'Administrator' : 'Penyewa';
                         $statusAkun  = (string)($u['status_akun'] ?? 'Aktif');
                         $isAktif     = strcasecmp($statusAkun, 'Aktif') === 0;
                         $totalTrx    = (int)($u['total_transaksi'] ?? 0);
@@ -540,6 +540,13 @@ require __DIR__ . '/../layouts/admin_header.php';
         const isOpen = menu.classList.contains('is-open');
         document.querySelectorAll('.rp-inv-dropdown.is-open').forEach(el => el.classList.remove('is-open'));
         if (!isOpen) menu.classList.add('is-open');
+    }
+
+    function pilihTabRoleUser(btn, role) {
+        const form = btn.closest('form');
+        const input = document.getElementById('filterRoleUser');
+        if (input) input.value = role;
+        if (form) form.submit();
     }
 
     function bukaModalTambahUser() {

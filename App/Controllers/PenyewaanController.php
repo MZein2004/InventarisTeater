@@ -66,6 +66,7 @@ class PenyewaanController extends BaseController
             $this->redirect('page=katalog&error=' . urlencode((string)$hasil['message']));
         }
 
+
         $this->redirect('page=penyewaan-saya');
     }
 
@@ -272,7 +273,7 @@ class PenyewaanController extends BaseController
     /** Menghapus 1 item dari keranjang */
     public function keranjangHapus(): void
     {
-        $idBarang = trim((string)($_GET['id_barang'] ?? ''));
+        $idBarang = trim((string)($_POST['id_barang'] ?? ''));
         unset($_SESSION['keranjang'][$idBarang], $_SESSION['keranjang_ukuran'][$idBarang]);
         $this->redirect('page=keranjang');
     }
@@ -293,20 +294,11 @@ class PenyewaanController extends BaseController
         if (!$hasil['success']) {
             $this->redirect('page=keranjang&error=' . urlencode($hasil['message']));
         }
-
         unset($_SESSION['keranjang'], $_SESSION['keranjang_ukuran']);
 
-        $idpenyewaan = (string)($hasil['id_penyewaan'] ?? $hasil['id'] ?? '');
-        if ($idpenyewaan === '') {
-            $terbaru = Database::fetchOne(
-                "SELECT id_penyewaan FROM penyewaan WHERE id_pengguna = :uid ORDER BY id_penyewaan DESC LIMIT 1",
-                [':uid' => (string)($_SESSION['id_pengguna'] ?? '')]
-            );
-            $idpenyewaan = (string)($terbaru['id_penyewaan'] ?? '');
-        }
-
-        if ($idpenyewaan !== '') {
-            $this->redirect("page=pembayaran&id={$idpenyewaan}");
+        $idPenyewaan = (string)($hasil['id_penyewaan'] ?? '');
+        if ($idPenyewaan !== '') {
+            $this->redirect("page=pembayaran&id={$idPenyewaan}");
         }
         $this->redirect('page=penyewaan-saya');
     }

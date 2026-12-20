@@ -105,7 +105,7 @@ class Pengguna implements AutentikasiInterface
     public function findByEmail(string $email): ?array
     {
         return Database::fetchOne(
-            "SELECT * FROM pengguna WHERE LOWER(email) = :email LIMIT 1",
+            "SELECT id_pengguna, nama, email, no_telp, no_id, role FROM pengguna WHERE LOWER(email) = :email LIMIT 1",
             [':email' => strtolower(trim($email))]
         );
     }
@@ -118,7 +118,7 @@ class Pengguna implements AutentikasiInterface
     public function findByEmailAndNoId(string $email, string $noId): ?array
     {
         return Database::fetchOne(
-            'SELECT id_pengguna, nama, email, no_id, role
+            'SELECT id_pengguna, nama, email, no_telp, no_id, role
              FROM pengguna
              WHERE LOWER(email) = :email AND no_id = :no_id
              LIMIT 1',
@@ -146,7 +146,7 @@ class Pengguna implements AutentikasiInterface
      */
     public function simpanPasswordBaru(string $idPengguna, string $passwordBaru): bool
     {
-        $hash = password_hash($passwordBaru, PASSWORD_BCRYPT);
+        $hash = password_hash($passwordBaru, PASSWORD_DEFAULT);
 
         return Database::exec(
             'UPDATE pengguna
