@@ -144,6 +144,5 @@ $daftarFoto = [$fotoUtama, $fotoUtama, $fotoUtama];
 </div>
 
 <script src="<?= $baseUrl ?>/assets/js/detail.js" defer></script>
-</script>
 
 <?php require __DIR__ . '/../layouts/footer.php'; ?>

@@ -43,7 +43,7 @@ class InventarisController extends BaseController
     public function home(): void
     {
         $this->render('home', [
-            'kategoris'     => $this->inventaris->getAllKategori(),
+            'kategoris'     => $this->inventaris->getAllKategori(true),
             'featuredItems' => $this->inventaris->getFeatured(4),
         ]);
     }
@@ -62,7 +62,7 @@ class InventarisController extends BaseController
 
         $this->render('inventaris/katalog', [
             'daftarBarang'   => $items,
-            'daftarKategori' => $this->inventaris->getAllKategori(),
+            'daftarKategori' => $this->inventaris->getAllKategori(true),
             'kategoriAktif'  => $kategori,
             'keyword'        => $q,
             'saranPencarian' => $saran,

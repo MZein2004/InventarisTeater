@@ -3,6 +3,39 @@ $pageTitle  = 'Beranda - Ruang Peran';
 $activeMenu = 'home';
 
 require __DIR__ . '/layouts/header.php';
+
+$kategoris = array_values($kategoris ?? []);
+
+$gambarBawaan = [
+    'kat-tradisional.png',
+    'kat-modern.png',
+    'kat-properti.png',
+    'kat-aksesori.png',
+    'kat-peralatan.png',
+];
+
+$petaGambar = [
+    'tradisional' => 'kat-tradisional.png',
+    'adat'        => 'kat-tradisional.png',
+    'pakaian'     => 'kat-tradisional.png',
+    'modern'      => 'kat-modern.png',
+    'properti'    => 'kat-properti.png',
+    'panggung'    => 'kat-properti.png',
+    'aksesori'    => 'kat-aksesori.png',
+    'topeng'      => 'kat-aksesori.png',
+    'peralatan'   => 'kat-peralatan.png',
+    'lampu'       => 'kat-peralatan.png',
+];
+
+$pilihGambarKategori = static function (string $namaKat, int $idx) use ($baseUrl, $gambarBawaan, $petaGambar): string {
+    $namaLower = strtolower(trim($namaKat));
+    foreach ($petaGambar as $kataKunci => $file) {
+        if ($namaLower !== '' && str_contains($namaLower, $kataKunci)) {
+            return $baseUrl . '/assets/images/' . $file;
+        }
+    }
+    return $baseUrl . '/assets/images/' . $gambarBawaan[$idx % count($gambarBawaan)];
+};
 ?>
 
 <!-- 1. HERO BANNER -->
@@ -19,7 +52,7 @@ require __DIR__ . '/layouts/header.php';
     </div>
 </section>
 
-<!-- 2. KATEGORI UNGGULAN (5 KARTU) -->
+<!-- 2. KATEGORI UNGGULAN (DINAMIS DARI TABEL KATEGORI) -->
 <section class="rp-home-section">
     <div class="rp-home-wrap">
         <div class="rp-section-head">
@@ -27,28 +60,25 @@ require __DIR__ . '/layouts/header.php';
             <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-link-more">Lihat Semua &rarr;</a>
         </div>
 
-        <div class="rp-kat-grid">
-            <a href="<?= $baseUrl ?>/index.php?page=katalog&q=Tradisional" class="rp-kat-card">
-                <img src="<?= $baseUrl ?>/assets/images/kat-tradisional.png" alt="Kostum Tradisional">
-                <span>Kostum<br>Tradisional</span>
-            </a>
-            <a href="<?= $baseUrl ?>/index.php?page=katalog&q=Modern" class="rp-kat-card">
-                <img src="<?= $baseUrl ?>/assets/images/kat-modern.png" alt="Kostum Modern">
-                <span>Kostum<br>Modern</span>
-            </a>
-            <a href="<?= $baseUrl ?>/index.php?page=katalog&q=Properti" class="rp-kat-card">
-                <img src="<?= $baseUrl ?>/assets/images/kat-properti.png" alt="Properti Panggung">
-                <span>Properti<br>Panggung</span>
-            </a>
-            <a href="<?= $baseUrl ?>/index.php?page=katalog&q=Aksesori" class="rp-kat-card">
-                <img src="<?= $baseUrl ?>/assets/images/kat-aksesori.png" alt="Aksesori Teater">
-                <span>Aksesori<br>Teater</span>
-            </a>
-            <a href="<?= $baseUrl ?>/index.php?page=katalog&q=Peralatan" class="rp-kat-card">
-                <img src="<?= $baseUrl ?>/assets/images/kat-peralatan.png" alt="Peralatan Teater">
-                <span>Peralatan<br>Teater</span>
-            </a>
-        </div>
+        <?php if (!empty($kategoris)): ?>
+            <div class="rp-kat-grid">
+                <?php foreach ($kategoris as $idx => $kat): ?>
+                    <?php
+                    $idKat   = (string)$kat['id_kategori'];
+                    $namaKat = (string)$kat['nama_kategori'];
+                    $imgSrc  = $pilihGambarKategori($namaKat, $idx);
+                    $linkKat = $baseUrl . '/index.php?page=katalog&kategori=' . urlencode($idKat);
+                    ?>
+                    <a href="<?= htmlspecialchars($linkKat, ENT_QUOTES, 'UTF-8') ?>" class="rp-kat-card">
+                        <img src="<?= htmlspecialchars($imgSrc, ENT_QUOTES, 'UTF-8') ?>"
+                            alt="<?= htmlspecialchars($namaKat, ENT_QUOTES, 'UTF-8') ?>">
+                        <span><?= htmlspecialchars($namaKat, ENT_QUOTES, 'UTF-8') ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <p style="color:var(--rp-muted);">Belum ada kategori aktif yang tersedia.</p>
+        <?php endif; ?>
     </div>
 </section>
 
@@ -64,25 +94,32 @@ require __DIR__ . '/layouts/header.php';
             <div class="rp-product-grid">
                 <?php foreach ($featuredItems as $brg): ?>
                     <?php
-                    $stokTersedia = (int)($brg['jumlah_tersedia'] ?? $brg['jumlah_stok'] ?? 0);
-                    $fotoSrc      = $baseUrl . '/assets/uploads/' . htmlspecialchars($brg['foto'] ?: 'default.png', ENT_QUOTES, 'UTF-8');
+                    $stokTersedia   = (int)($brg['jumlah_tersedia'] ?? $brg['jumlah_stok'] ?? 0);
+                    $kondisiBrg     = strtolower(trim((string)($brg['kondisi'] ?? '')));
+                    $perluPerbaikan = in_array($kondisiBrg, ['dalam perbaikan', 'rusak'], true);
+                    $siapSewa       = !$perluPerbaikan && $stokTersedia > 0;
+                    $labelStatus    = $perluPerbaikan
+                        ? (string)$brg['kondisi']
+                        : ($stokTersedia > 0 ? "Tersedia ({$stokTersedia})" : 'Habis');
+                    $detailUrl      = $baseUrl . '/index.php?page=inventaris-detail&id=' . urlencode((string)$brg['id_barang']);
+                    $fotoSrc        = $baseUrl . '/assets/uploads/' . htmlspecialchars($brg['foto'] ?: 'default.png', ENT_QUOTES, 'UTF-8');
                     ?>
                     <article class="rp-card rp-card-hover">
-                        <a href="<?= $baseUrl ?>/index.php?page=detail&id=<?= urlencode($brg['id_barang']) ?>" class="rp-card-img-wrap">
+                        <a href="<?= $detailUrl ?>" class="rp-card-img-wrap">
                             <img src="<?= $fotoSrc ?>" alt="<?= htmlspecialchars($brg['nama_barang'] ?? $brg['deskripsi'], ENT_QUOTES, 'UTF-8') ?>" onerror="this.style.visibility='hidden'">
                         </a>
                         <div class="rp-card-body">
-                            <a href="<?= $baseUrl ?>/index.php?page=detail&id=<?= urlencode($brg['id_barang']) ?>" class="rp-card-title">
+                            <a href="<?= $detailUrl ?>" class="rp-card-title">
                                 <?= htmlspecialchars($brg['nama_barang'] ?? $brg['deskripsi'], ENT_QUOTES, 'UTF-8') ?>
                             </a>
                             <p class="rp-card-price">
                                 Rp <?= number_format((float)$brg['harga_sewa'], 0, ',', '.') ?> <span>/ hari</span>
                             </p>
                             <div class="rp-card-meta-row">
-                                <span class="rp-dot-status <?= $stokTersedia > 0 ? 'ready' : 'empty' ?>">
-                                    <i></i> <?= $stokTersedia > 0 ? "Tersedia ({$stokTersedia})" : 'Habis' ?>
+                                <span class="rp-dot-status <?= $siapSewa ? 'ready' : 'empty' ?>">
+                                    <i></i> <?= htmlspecialchars($labelStatus, ENT_QUOTES, 'UTF-8') ?>
                                 </span>
-                                <a href="<?= $baseUrl ?>/index.php?page=detail&id=<?= urlencode($brg['id_barang']) ?>" class="rp-card-detail-link">Detail &rarr;</a>
+                                <a href="<?= $detailUrl ?>" class="rp-card-detail-link">Detail &rarr;</a>
                             </div>
                         </div>
                     </article>
