@@ -155,15 +155,6 @@ require __DIR__ . '/../layouts/admin_header.php';
     </form>
 </div>
 
-<script>
-    function toggleSpecKategori() {
-        const kat = document.getElementById('id_kategori')?.value || '';
-        const boxKostum = document.getElementById('specKostum');
-        const boxProperti = document.getElementById('specProperti');
-        if (boxKostum) boxKostum.style.display = (kat === 'KAT00001') ? 'block' : 'none';
-        if (boxProperti) boxProperti.style.display = (kat === 'KAT00002') ? 'block' : 'none';
-    }
-    document.addEventListener('DOMContentLoaded', toggleSpecKategori);
-</script>
+<script src="<?= $baseUrl ?>/assets/js/inventaris.js" defer></script>
 
 <?php require __DIR__ . '/../layouts/admin_footer.php'; ?>

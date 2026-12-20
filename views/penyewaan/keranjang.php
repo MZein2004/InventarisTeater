@@ -5,8 +5,13 @@ $cartItems    = $cartItems ?? [];
 $userProfile  = $userProfile ?? null;
 $errorMessage = $errorMessage ?? '';
 $infoMessage  = $infoMessage ?? '';
+$ongkirFlat   = max(0, (float)($ongkirFlat ?? 0));
+$csrfToken    = (string)($csrfToken ?? ($_SESSION['csrf_token'] ?? ''));
 $isLoggedIn   = isset($_SESSION['id_pengguna']);
 $isCheckout   = $isLoggedIn && ((($_GET['step'] ?? '') === 'checkout') || ($errorMessage !== ''));
+
+$namaDefault = (string)($userProfile['nama'] ?? ($_SESSION['nama'] ?? ''));
+$telpDefault = (string)($userProfile['no_telp'] ?? '');
 
 require __DIR__ . '/../layouts/header.php';
 ?>
@@ -115,6 +120,7 @@ require __DIR__ . '/../layouts/header.php';
 
                                 <td style="text-align:right;">
                                     <form method="post" action="<?= $baseUrl ?>/index.php?action=keranjang-hapus&id_barang=<?= urlencode($idBarang) ?>" style="display:inline; margin:0;">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="id_barang" value="<?= htmlspecialchars($idBarang, ENT_QUOTES, 'UTF-8') ?>">
                                         <button type="submit"
                                             class="rp-cart-trash"
@@ -171,7 +177,7 @@ require __DIR__ . '/../layouts/header.php';
                 <div>
                     <h1 class="rp-checkout-title">Checkout Penyewaan</h1>
                     <p style="color:var(--rp-muted); margin:0; font-size:14px;">
-                        Lengkapi informasi penyewa dan metode pembayaran untuk mengonfirmasi pesanan.
+                        Lengkapi informasi penyewa, metode pengambilan, dan pembayaran untuk mengonfirmasi pesanan.
                     </p>
                 </div>
                 <button type="button" class="rp-btn-outline" onclick="kembaliKeKeranjang()">
@@ -179,8 +185,10 @@ require __DIR__ . '/../layouts/header.php';
                 </button>
             </div>
 
-            <form method="post" action="<?= $baseUrl ?>/index.php?action=keranjang-checkout" class="rp-checkout-layout">
-                <!-- KOLOM KIRI: Informasi Penyewa & Metode Pembayaran -->
+            <form method="post" action="<?= $baseUrl ?>/index.php?action=keranjang-checkout" class="rp-checkout-layout" id="formCheckoutKeranjang">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+
+                <!-- KOLOM KIRI: Informasi Penyewa, Pengambilan & Pembayaran -->
                 <div>
                     <section class="rp-form-section">
                         <h2 class="rp-section-heading">Informasi Penyewa</h2>
@@ -189,7 +197,7 @@ require __DIR__ . '/../layouts/header.php';
                             <label for="checkoutNama">Nama Lengkap *</label>
                             <input type="text" id="checkoutNama" class="rp-input"
                                 placeholder="Masukkan nama lengkap"
-                                value="<?= htmlspecialchars($userProfile['nama'] ?? ($_SESSION['nama'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                                value="<?= htmlspecialchars($namaDefault, ENT_QUOTES, 'UTF-8') ?>"
                                 <?= isset($_SESSION['id_pengguna']) ? 'readonly' : 'required' ?>>
                         </div>
 
@@ -205,7 +213,7 @@ require __DIR__ . '/../layouts/header.php';
                             <label for="checkoutTelp">No. Telepon *</label>
                             <input type="text" id="checkoutTelp" class="rp-input"
                                 placeholder="Masukkan nomor WhatsApp"
-                                value="<?= htmlspecialchars($userProfile['no_telp'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                value="<?= htmlspecialchars($telpDefault, ENT_QUOTES, 'UTF-8') ?>"
                                 <?= isset($_SESSION['id_pengguna']) ? 'readonly' : 'required' ?>>
                         </div>
 
@@ -220,6 +228,54 @@ require __DIR__ . '/../layouts/header.php';
                                 <label for="tgl_rencana_kembali">Tanggal Kembali *</label>
                                 <input type="date" id="tgl_rencana_kembali" name="tgl_rencana_kembali"
                                     class="rp-input" value="<?= date('Y-m-d', strtotime('+3 days')) ?>" min="<?= date('Y-m-d') ?>" required>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="rp-form-section">
+                        <h2 class="rp-section-heading">Metode Pengambilan</h2>
+
+                        <div class="rp-payment-list">
+                            <label class="rp-payment-option">
+                                <input type="radio" name="metode_pengambilan" value="Ambil Sendiri" checked required>
+                                <span>Ambil Sendiri di Ruang Peran (Gratis)</span>
+                            </label>
+
+                            <label class="rp-payment-option">
+                                <input type="radio" name="metode_pengambilan" value="Dikirim">
+                                <span>Dikirim via Kurir / Ekspedisi (+ Rp <?= number_format($ongkirFlat, 0, ',', '.') ?>)</span>
+                            </label>
+                        </div>
+
+                        <div id="wrapAlamatKeranjang" style="display:none; margin-top:16px; padding-top:16px; border-top:1px solid var(--rp-border, #e6ddd8);">
+                            <div class="rp-date-grid" style="margin-bottom:14px;">
+                                <div class="rp-input-group" style="margin-bottom:0;">
+                                    <label for="nama_penerima">Nama Penerima</label>
+                                    <input type="text" id="nama_penerima" name="nama_penerima" class="rp-input"
+                                        maxlength="100" placeholder="Nama penerima paket"
+                                        value="<?= htmlspecialchars($namaDefault, ENT_QUOTES, 'UTF-8') ?>" disabled>
+                                </div>
+
+                                <div class="rp-input-group" style="margin-bottom:0;">
+                                    <label for="no_telp_penerima">No. Telepon Penerima</label>
+                                    <input type="text" id="no_telp_penerima" name="no_telp_penerima" class="rp-input"
+                                        maxlength="25" placeholder="Contoh: 081234567890"
+                                        value="<?= htmlspecialchars($telpDefault, ENT_QUOTES, 'UTF-8') ?>" disabled>
+                                </div>
+                            </div>
+
+                            <div class="rp-input-group">
+                                <label for="alamat_pengiriman">Alamat Pengiriman Lengkap *</label>
+                                <textarea id="alamat_pengiriman" name="alamat_pengiriman" class="rp-input"
+                                    rows="3" maxlength="500"
+                                    placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan, kecamatan, kota, dan patokan."
+                                    disabled></textarea>
+                            </div>
+
+                            <div class="rp-input-group" style="margin-bottom:0;">
+                                <label for="catatan_pengiriman">Catatan untuk Kurir (Opsional)</label>
+                                <input type="text" id="catatan_pengiriman" name="catatan_pengiriman" class="rp-input"
+                                    maxlength="255" placeholder="Contoh: Titip di pos satpam / jam antar sore" disabled>
                             </div>
                         </div>
                     </section>
@@ -247,7 +303,7 @@ require __DIR__ . '/../layouts/header.php';
                 </div>
 
                 <!-- KOLOM KANAN: Ringkasan Pesanan -->
-                <aside class="rp-summary-card">
+                <aside class="rp-summary-card" data-ongkir-flat="<?= htmlspecialchars((string)$ongkirFlat, ENT_QUOTES, 'UTF-8') ?>">
                     <h2 class="rp-section-heading">Ringkasan Pesanan</h2>
 
                     <div class="rp-summary-list">
@@ -258,7 +314,8 @@ require __DIR__ . '/../layouts/header.php';
                             $qtyItem   = (int)$item['qty_keranjang'];
                             $subHarian = $hargaItem * $qtyItem;
                             $totalHarianCheckout += $subHarian;
-                            $thumbSrc  = $baseUrl . '/assets/uploads/' . htmlspecialchars($item['foto'] ?: 'default.png', ENT_QUOTES, 'UTF-8');
+                            $fotoFile  = !empty($item['foto']) ? basename((string)$item['foto']) : 'default.png';
+                            $thumbSrc  = htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8') . '/assets/uploads/' . rawurlencode($fotoFile);
                             ?>
                             <div class="rp-summary-item" data-harian="<?= $subHarian ?>">
                                 <img src="<?= $thumbSrc ?>"
@@ -283,6 +340,16 @@ require __DIR__ . '/../layouts/header.php';
                     </div>
 
                     <hr class="rp-summary-divider">
+
+                    <div style="display:flex; justify-content:space-between; font-size:14px; color:var(--rp-muted); margin-bottom:8px;">
+                        <span>Subtotal Sewa</span>
+                        <span id="teksSubtotalCheckout">Rp <?= number_format($totalHarianCheckout * 3, 0, ',', '.') ?></span>
+                    </div>
+
+                    <div id="rowOngkirCheckout" style="display:none; justify-content:space-between; font-size:14px; color:var(--rp-muted); margin-bottom:10px;">
+                        <span>Biaya Pengiriman</span>
+                        <span id="teksOngkirCheckout">Rp <?= number_format($ongkirFlat, 0, ',', '.') ?></span>
+                    </div>
 
                     <div class="rp-summary-total-row">
                         <span class="rp-summary-total-label">Total</span>

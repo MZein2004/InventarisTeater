@@ -288,39 +288,15 @@ require __DIR__ . '/../layouts/admin_header.php';
 </section>
 
 <script>
-    function unduhLaporanCSV() {
-        const periode = <?= json_encode($periodeLabel) ?>;
-        const periodeYm = <?= json_encode($periodeYm) ?>;
-        const lines = [
-            ['"LAPORAN OPERASIONAL RUANG PERAN"'],
-            ['"Periode"', '"' + periode + '"'],
-            [],
-            ['"RINGKASAN KINERJA"', '"NILAI"'],
-            ['"Penyewaan baru"', '"<?= $penyewaanBaru ?>"'],
-            ['"Pengembalian selesai"', '"<?= $pengembalianSelesai ?>"'],
-            ['"Denda tertagih"', '"Rp<?= number_format($dendaTertagih, 0, ',', '.') ?>"'],
-            ['"Tingkat ketersediaan"', '"<?= number_format($persenTersedia, 1, ',', '.') ?>% (<?= $unitTersedia ?> dari <?= $totalUnit ?> unit)"'],
-            [],
-            ['"REKAP PER KATEGORI"']
-        ];
-
-        const rows = document.querySelectorAll('#tabelLaporanKategori tr');
-        rows.forEach(row => {
-            const cols = Array.from(row.querySelectorAll('th, td')).map(col =>
-                '"' + col.innerText.trim().replace(/\s+/g, ' ').replace(/"/g, '""') + '"'
-            );
-            if (cols.length) lines.push(cols);
-        });
-
-        const csvContent = lines.map(r => r.join(',')).join('\n');
-        const blob = new Blob([csvContent], {
-            type: 'text/csv;charset=utf-8;'
-        });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = 'laporan-ruang-peran-' + periodeYm + '.csv';
-        link.click();
-    }
+    window.laporanCsvData = <?= json_encode([
+        'periode' => $periodeLabel,
+        'periodeYm' => $periodeYm,
+        'penyewaanBaru' => (string)$penyewaanBaru,
+        'pengembalianSelesai' => (string)$pengembalianSelesai,
+        'dendaTertagih' => 'Rp' . number_format($dendaTertagih, 0, ',', '.'),
+        'tingkatKetersediaan' => number_format($persenTersedia, 1, ',', '.') . '% (' . $unitTersedia . ' dari ' . $totalUnit . ' unit)',
+    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 </script>
+<script src="<?= $baseUrl ?>/assets/js/laporan.js" defer></script>
 
 <?php require __DIR__ . '/../layouts/admin_footer.php'; ?>

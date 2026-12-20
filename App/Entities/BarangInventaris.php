@@ -67,46 +67,7 @@ class BarangInventaris
                 $foto = (new \App\Services\FileUploadValidator(2))
                     ->validateAndStoreImage($file, $dir);
             } catch (\Throwable $e) {
-                if ($foto !== '' && is_file($dir . $foto)) {
-                    @unlink($dir . $foto);
-                }
                 $this->lastError = $e->getMessage();
-                return false;
-            }
-
-
-            $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
-            $allowedMimes = [
-                'jpg'  => 'image/jpeg',
-                'jpeg' => 'image/jpeg',
-                'png'  => 'image/png',
-                'webp' => 'image/webp',
-            ];
-
-            if (!isset($allowedMimes[$ext])) {
-                $this->lastError = 'Format foto harus JPG, PNG, atau WEBP.';
-                return false;
-            }
-
-            if (function_exists('finfo_open')) {
-                $finfo = finfo_open(FILEINFO_MIME_TYPE);
-                $mime  = $finfo ? (string)finfo_file($finfo, (string)$file['tmp_name']) : '';
-                if ($finfo) {
-                    finfo_close($finfo);
-                }
-                if (!in_array($mime, $allowedMimes, true)) {
-                    $this->lastError = 'Isi berkas foto tidak valid atau bukan gambar asli.';
-                    return false;
-                }
-            }
-
-            $dir = __DIR__ . '/../../assets/uploads/';
-            if (!is_dir($dir)) {
-                mkdir($dir, 0755, true);
-            }
-            $foto = uniqid('item_', true) . '.' . $ext;
-            if (!move_uploaded_file((string)$file['tmp_name'], $dir . $foto)) {
-                $this->lastError = 'Gagal menyimpan file foto ke server.';
                 return false;
             }
         }
@@ -152,9 +113,12 @@ class BarangInventaris
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
             return true;
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
+            }
+            if ($foto !== '' && is_file($dir . $foto)) {
+                @unlink($dir . $foto);
             }
             $this->lastError = $e->getMessage();
             return false;

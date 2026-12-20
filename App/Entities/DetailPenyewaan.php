@@ -29,12 +29,17 @@ class DetailPenyewaan
     {
         return Database::fetchAll(
             "SELECT p.id_penyewaan, p.tgl_rencana_sewa, p.tgl_rencana_kembali, p.status_penyewaan,
+                    p.metode_pengambilan,
+                    krm.nama_penerima, krm.no_telp_penerima, krm.alamat_pengiriman,
+                    krm.kurir, krm.no_resi, krm.status_pengiriman,
+                    krm.tgl_kirim, krm.tgl_diterima, krm.catatan_pengiriman,
                     pg.nama AS nama_penyewa,
                     kmb.id_pengembalian, kmb.tgl_pengembalian_aktual, kmb.catatan_kondisi,
                     COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x)') SEPARATOR '\n'), '-') AS nama_barang,
                     COALESCE(SUM(CAST(dp.jml_disewa AS UNSIGNED)), 0) AS total_unit
              FROM penyewaan p
              JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
+             LEFT JOIN pengiriman krm ON p.id_penyewaan = krm.id_penyewaan
              LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
              LEFT JOIN (
@@ -48,6 +53,10 @@ class DetailPenyewaan
              ) kmb ON p.id_penyewaan = kmb.id_penyewaan
              WHERE p.status_penyewaan IN ('Disetujui', 'Disewa', 'Selesai')
              GROUP BY p.id_penyewaan, p.tgl_rencana_sewa, p.tgl_rencana_kembali, p.status_penyewaan,
+                      p.metode_pengambilan,
+                      krm.nama_penerima, krm.no_telp_penerima, krm.alamat_pengiriman,
+                      krm.kurir, krm.no_resi, krm.status_pengiriman,
+                      krm.tgl_kirim, krm.tgl_diterima, krm.catatan_pengiriman,
                       pg.nama, kmb.id_pengembalian, kmb.tgl_pengembalian_aktual, kmb.catatan_kondisi
              ORDER BY
                  CASE

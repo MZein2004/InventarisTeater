@@ -7,10 +7,21 @@ $infoMessage  = $infoMessage ?? '';
 
 require __DIR__ . '/../layouts/header.php';
 
-$idPenyewaan = (string)($transaksi['id_penyewaan'] ?? '');
-$metode      = trim((string)($transaksi['metode_pembayaran'] ?? 'QRIS'));
-$totalBayar  = (float)($transaksi['total_biaya'] ?? 0);
-$statusBayar = (string)($transaksi['status_pembayaran'] ?? 'Belum dibayar');
+$idPenyewaan  = (string)($transaksi['id_penyewaan'] ?? '');
+$metode       = trim((string)($transaksi['metode_pembayaran'] ?? 'QRIS'));
+$totalBayar   = (float)($transaksi['total_biaya'] ?? 0);
+$statusBayar  = (string)($transaksi['status_pembayaran'] ?? 'Belum dibayar');
+$metodeAmbil  = (string)($transaksi['metode_pengambilan'] ?? 'Ambil Sendiri');
+$isDikirim    = $metodeAmbil === 'Dikirim';
+$biayaKirim   = $isDikirim ? (float)($transaksi['biaya_pengiriman'] ?? $transaksi['ongkir'] ?? 0) : 0.0;
+$subtotalSewa = max(0, $totalBayar - $biayaKirim);
+
+$namaPenerima = trim((string)($transaksi['nama_penerima'] ?? ''));
+$telpPenerima = trim((string)($transaksi['no_telp_penerima'] ?? ''));
+$alamatKirim  = trim((string)($transaksi['alamat_pengiriman'] ?? ''));
+$kurir        = trim((string)($transaksi['kurir'] ?? ''));
+$noResi       = trim((string)($transaksi['no_resi'] ?? ''));
+$statusKirim  = trim((string)($transaksi['status_pengiriman'] ?? 'Menunggu'));
 
 $isQris     = strcasecmp($metode, 'QRIS') === 0;
 $isTunai    = stripos($metode, 'Tunai') !== false;
@@ -53,8 +64,15 @@ $statusAlertClass = match (strtolower(trim($statusBayar))) {
             <div class="rp-pay-total-box">
                 <p class="rp-pay-label">Total yang Harus Dibayar</p>
                 <p class="rp-pay-amount">Rp <?= number_format($totalBayar, 0, ',', '.') ?></p>
+                <?php if ($isDikirim): ?>
+                    <p class="rp-pay-meta" style="margin-bottom:4px;">
+                        Subtotal sewa: Rp <?= number_format($subtotalSewa, 0, ',', '.') ?>
+                        &bull; Ongkir: Rp <?= number_format($biayaKirim, 0, ',', '.') ?>
+                    </p>
+                <?php endif; ?>
                 <p class="rp-pay-meta">
-                    Metode: <strong><?= htmlspecialchars($metode, ENT_QUOTES, 'UTF-8') ?></strong>
+                    Metode bayar: <strong><?= htmlspecialchars($metode, ENT_QUOTES, 'UTF-8') ?></strong>
+                    &bull; Pengambilan: <strong><?= htmlspecialchars($metodeAmbil, ENT_QUOTES, 'UTF-8') ?></strong>
                 </p>
             </div>
 
@@ -75,7 +93,7 @@ $statusAlertClass = match (strtolower(trim($statusBayar))) {
                     </svg>
 
                     <p class="rp-pay-muted">
-                        Pindai kode QRIS di atas sesuai nominal tagihan. admin akan memverifikasi setelah notifikasi diterima.
+                        Pindai kode QRIS di atas sesuai nominal tagihan. Admin akan memverifikasi setelah notifikasi diterima.
                     </p>
                 </div>
 
@@ -94,7 +112,7 @@ $statusAlertClass = match (strtolower(trim($statusBayar))) {
                         <strong id="noTujuanBayar" class="rp-pay-account"><?= $isBri ? '0987654321' : '1234567890' ?></strong>
                         <button type="button" class="rp-btn-outline" onclick="salinTujuanBayar()">Salin</button>
                     </div>
-                    <p class="rp-pay-muted">a.n. Bendahara Teater. admin memverifikasi otomatis dari notifikasi transfer.</p>
+                    <p class="rp-pay-muted">a.n. Bendahara Teater. Admin memverifikasi otomatis dari notifikasi transfer.</p>
                 </div>
 
             <?php else: ?>
@@ -104,7 +122,28 @@ $statusAlertClass = match (strtolower(trim($statusBayar))) {
                         <strong id="noTujuanBayar" class="rp-pay-account">081234567890</strong>
                         <button type="button" class="rp-btn-outline" onclick="salinTujuanBayar()">Salin</button>
                     </div>
-                    <p class="rp-pay-muted">a.n. Bendahara Teater. admin memverifikasi otomatis dari notifikasi transfer.</p>
+                    <p class="rp-pay-muted">a.n. Bendahara Teater. Admin memverifikasi otomatis dari notifikasi transfer.</p>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($isDikirim): ?>
+                <div class="rp-pay-dest-box">
+                    <p class="rp-pay-label">Detail Pengiriman (<?= htmlspecialchars($statusKirim, ENT_QUOTES, 'UTF-8') ?>)</p>
+                    <?php if ($namaPenerima !== '' || $telpPenerima !== ''): ?>
+                        <p class="rp-pay-muted" style="margin:0 0 4px;">
+                            Penerima: <strong><?= htmlspecialchars(trim($namaPenerima . ($telpPenerima !== '' ? ' • ' . $telpPenerima : '')), ENT_QUOTES, 'UTF-8') ?></strong>
+                        </p>
+                    <?php endif; ?>
+                    <?php if ($alamatKirim !== ''): ?>
+                        <p class="rp-pay-muted" style="margin:0 0 4px;">
+                            Alamat: <?= htmlspecialchars($alamatKirim, ENT_QUOTES, 'UTF-8') ?>
+                        </p>
+                    <?php endif; ?>
+                    <?php if ($kurir !== '' || $noResi !== ''): ?>
+                        <p class="rp-pay-muted" style="margin:0;">
+                            Ekspedisi: <?= htmlspecialchars(trim($kurir . ($noResi !== '' ? ' / Resi: ' . $noResi : '')), ENT_QUOTES, 'UTF-8') ?>
+                        </p>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
 
@@ -124,30 +163,7 @@ $statusAlertClass = match (strtolower(trim($statusBayar))) {
     </section>
 </div>
 
-<script>
-    async function salinTujuanBayar() {
-        const teks = (document.getElementById('noTujuanBayar')?.textContent || '').replace(/\s+/g, '');
-        if (!teks) return;
+<scrip src="<?= $baseUrl ?>/assets/js/pembayaran.js" defer>
+    </script>
 
-        try {
-            if (navigator.clipboard && window.isSecureContext) {
-                await navigator.clipboard.writeText(teks);
-            } else {
-                const area = document.createElement('textarea');
-                area.value = teks;
-                area.setAttribute('readonly', '');
-                area.style.position = 'fixed';
-                area.style.opacity = '0';
-                document.body.appendChild(area);
-                area.select();
-                document.execCommand('copy');
-                document.body.removeChild(area);
-            }
-            alert('Nomor tujuan pembayaran berhasil disalin: ' + teks);
-        } catch (err) {
-            alert('Gagal menyalin otomatis. Silakan salin manual: ' + teks);
-        }
-    }
-</script>
-
-<?php require __DIR__ . '/../layouts/footer.php'; ?>
+    <?php require __DIR__ . '/../layouts/footer.php'; ?>

@@ -18,8 +18,9 @@ class Database
         'kategori'          => ['id_kategori'],
         'barang_inventaris' => ['id_barang'],
         'unit_barang'       => ['id_unit'],
-        'penyewaan'        => ['id_penyewaan'],
-        'detail_penyewaan' => ['id_detail'],
+        'penyewaan'         => ['id_penyewaan'],
+        'detail_penyewaan'  => ['id_detail'],
+        'pengiriman'        => ['id_pengiriman'],
         'pengembalian'      => ['id_pengembalian'],
         'denda'             => ['id_denda'],
     ];
