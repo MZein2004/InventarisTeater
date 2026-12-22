@@ -45,6 +45,7 @@
     </div>
 </footer>
 
+<script src="<?= $baseUrl ?>/assets/js/progress.js" defer></script>
 <script src="<?= $baseUrl ?>/assets/js/main.js"></script>
 </body>
 

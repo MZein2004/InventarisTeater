@@ -109,8 +109,11 @@ class UserController extends BaseController
         try {
             (new Admin())->hapusPengguna($id);
             $this->redirect('page=pengguna&success=deleted');
-        } catch (\Throwable $e) {
+        } catch (\RuntimeException $e) {
             $this->redirect('page=pengguna&error=' . urlencode($e->getMessage()));
+        } catch (\Throwable $e) {
+            error_log('[UserController::delete] ' . $e->getMessage());
+            $this->redirect('page=pengguna&error=' . urlencode('Gagal menghapus pengguna. Silakan coba lagi.'));
         }
     }
 
@@ -124,17 +127,26 @@ class UserController extends BaseController
     {
         AuthMiddleware::check();
         $this->requirePost();
+
         $pengguna = new Pengguna();
         if ($err = $pengguna->validate($_POST, false)) {
             $this->redirect('page=profil&error=' . urlencode(implode(' ', $err)));
         }
+
+        $alamat = trim((string)($_POST['alamat'] ?? ''));
+        if ($alamat !== '' && mb_strlen($alamat) < 10) {
+            $this->redirect('page=profil&error=' . urlencode('Alamat pengiriman minimal 10 karakter, atau kosongkan jika belum ingin diisi.'));
+        }
+
         $ok = $pengguna->updateProfil((string)$_SESSION['id_pengguna'], $_POST);
         if (!$ok) {
             $this->redirect('page=profil&error=' . urlencode('Email sudah digunakan akun lain atau gagal memperbarui profil.'));
         }
+
         $_SESSION['nama']    = trim((string)$_POST['nama']);
         $_SESSION['email']   = strtolower(trim((string)$_POST['email']));
         $_SESSION['telepon'] = trim((string)($_POST['no_telp'] ?? ''));
+        $_SESSION['alamat']  = $alamat;
         $this->redirect('page=profil&success=1');
     }
 }

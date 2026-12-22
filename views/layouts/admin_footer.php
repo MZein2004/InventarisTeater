@@ -9,6 +9,7 @@ $baseUrl      = $baseUrl ?? rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIP
 </div>
 </div>
 
+<script src="<?= $baseUrl ?>/assets/js/progress.js" defer></script>
 <script src="<?= $baseUrl ?>/assets/js/footer.js" defer>
 
 </script>

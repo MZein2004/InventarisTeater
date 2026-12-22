@@ -24,7 +24,7 @@ $totalSemuaUnit = max(1, (int)$stats['total']);
 require __DIR__ . '/../layouts/admin_header.php';
 ?>
 
-<!-- 1. BANNER OPERASIONAL RUANG PERAN -->
+
 <section class="rp-admin-banner" aria-label="Status Operasional Hari Ini">
     <div class="rp-admin-banner-copy">
         <span class="rp-admin-banner-eyebrow">OPERASIONAL INVENTARIS &amp; PEMENTASAN</span>
@@ -54,7 +54,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </section>
 
-<!-- 2. 5 KARTU METRIK UTAMA -->
+
 <section class="rp-admin-kpi-grid-5" aria-label="Ringkasan Statistik">
     <article class="rp-admin-kpi-card">
         <div class="rp-admin-kpi-icon is-burgundy" aria-hidden="true">
@@ -127,9 +127,9 @@ require __DIR__ . '/../layouts/admin_header.php';
     </article>
 </section>
 
-<!-- 3. ANTREAN TINDAKAN CEPAT ADMIN -->
+
 <?php if (!empty($actionQueue)): ?>
-    <section class="rp-admin-card" style="margin-bottom: 20px;" aria-label="Antrean Verifikasi Cepat">
+    <section class="rp-admin-card rp-u-margin-bottom-20px" aria-label="Antrean Verifikasi Cepat">
         <div class="rp-admin-card-head">
             <div>
                 <h2 class="rp-admin-card-title">Perlu Tindakan Segera</h2>
@@ -148,7 +148,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                         <th>Jadwal Sewa</th>
                         <th>Total &amp; Pembayaran</th>
                         <th>Status</th>
-                        <th style="text-align:right;">Tindakan Cepat</th>
+                        <th class="rp-u-text-align-right">Tindakan Cepat</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -163,7 +163,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                             <td><?= htmlspecialchars($item['nama_barang'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td>
                                 <?= htmlspecialchars($item['tgl_rencana_sewa'], ENT_QUOTES, 'UTF-8') ?>
-                                <span style="color:var(--rp-muted);">s.d.</span>
+                                <span class="rp-u-color-var-rp-muted">s.d.</span>
                                 <?= htmlspecialchars($item['tgl_rencana_kembali'], ENT_QUOTES, 'UTF-8') ?>
                             </td>
                             <td>
@@ -177,7 +177,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                     <?= htmlspecialchars($stSewa, ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                             </td>
-                            <td style="text-align:right;">
+                            <td class="rp-u-text-align-right">
                                 <div class="rp-admin-inline-actions">
                                     <?php if ($stSewa === 'Menunggu'): ?>
                                         <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi">
@@ -212,7 +212,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </section>
 <?php endif; ?>
 
-<!-- 4. GRAFIK TREN 6 BULAN & KOMPOSISI KATEGORI INVENTARIS -->
+
 <section class="rp-admin-main-grid">
     <article class="rp-admin-card">
         <div class="rp-admin-card-head">
@@ -233,7 +233,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <div class="rp-admin-bar-col" title="<?= htmlspecialchars($bln['label'] . ': ' . $jml . ' penyewaan (' . $pendapatanFmt . ')', ENT_QUOTES, 'UTF-8') ?>">
                     <span class="rp-admin-bar-count"><?= $jml ?></span>
                     <div class="rp-admin-bar-track">
-                        <div class="rp-admin-bar-fill <?= $jml > 0 ? 'has-data' : '' ?>" style="height: <?= $persen ?>%;"></div>
+                        <div class="rp-admin-bar-fill <?= $jml > 0 ? 'has-data' : '' ?>" data-rp-percent="<?= $persen ?>"></div>
                     </div>
                     <span class="rp-admin-bar-label"><?= htmlspecialchars($bln['label'], ENT_QUOTES, 'UTF-8') ?></span>
                 </div>
@@ -266,7 +266,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                             <span><?= $tersediaKat ?> / <?= $unitKat ?> unit tersedia</span>
                         </div>
                         <div class="rp-admin-progress-track">
-                            <div class="rp-admin-progress-fill" style="width: <?= $lebarPersen ?>%;"></div>
+                            <div class="rp-admin-progress-fill" data-rp-percent="<?= $lebarPersen ?>"></div>
                         </div>
                     </div>
                 <?php endforeach; ?>
@@ -275,8 +275,8 @@ require __DIR__ . '/../layouts/admin_header.php';
     </article>
 </section>
 
-<!-- 5. TABEL TRANSAKSI PENYEWAAN TERBARU -->
-<section class="rp-admin-card" style="margin-bottom: 20px;">
+
+<section class="rp-admin-card rp-u-margin-bottom-20px">
     <div class="rp-admin-card-head">
         <div>
             <h2 class="rp-admin-card-title">Riwayat Penyewaan Terbaru</h2>
@@ -325,7 +325,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                             <td><?= htmlspecialchars($sewa['nama_barang'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td>
                                 <?= htmlspecialchars($sewa['tgl_rencana_sewa'], ENT_QUOTES, 'UTF-8') ?>
-                                <span style="color:var(--rp-muted);">s.d.</span>
+                                <span class="rp-u-color-var-rp-muted">s.d.</span>
                                 <?= htmlspecialchars($sewa['tgl_rencana_kembali'], ENT_QUOTES, 'UTF-8') ?>
                             </td>
                             <td><strong>Rp <?= number_format((float)($sewa['total_biaya'] ?? 0), 0, ',', '.') ?></strong></td>
@@ -339,7 +339,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     <?php endif; ?>
 </section>
 
-<!-- 6. MONITORING BAWAH: JADWAL PENGEMBALIAN & KESEHATAN INVENTARIS / DENDA -->
+
 <section class="rp-admin-bottom-grid">
     <article class="rp-admin-card">
         <div class="rp-admin-card-head">
@@ -383,18 +383,18 @@ require __DIR__ . '/../layouts/admin_header.php';
             <a href="<?= $baseUrl ?>/index.php?page=denda" class="rp-admin-link">Kelola denda &rarr;</a>
         </div>
 
-        <div class="rp-admin-fine-boxes" style="margin-bottom: 14px;">
+        <div class="rp-admin-fine-boxes rp-u-margin-bottom-14px">
             <div class="rp-admin-fine-box">
                 <span>Kasus Denda Aktif</span>
                 <strong><?= (int)$fineSummary['kasus_aktif'] ?> Kasus</strong>
             </div>
             <div class="rp-admin-fine-box">
                 <span>Denda Belum Lunas</span>
-                <strong style="color: var(--rp-danger);">Rp <?= number_format((float)$fineSummary['total_belum'], 0, ',', '.') ?></strong>
+                <strong class="rp-u-color-var-rp-danger">Rp <?= number_format((float)$fineSummary['total_belum'], 0, ',', '.') ?></strong>
             </div>
             <div class="rp-admin-fine-box">
                 <span>Denda Lunas</span>
-                <strong style="color: var(--rp-success);">Rp <?= number_format((float)$fineSummary['total_lunas'], 0, ',', '.') ?></strong>
+                <strong class="rp-u-color-var-rp-success">Rp <?= number_format((float)$fineSummary['total_lunas'], 0, ',', '.') ?></strong>
             </div>
         </div>
 

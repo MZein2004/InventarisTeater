@@ -4,6 +4,7 @@ $activeStatus = $activeStatus ?? '';
 $loans        = $loans ?? [];
 $penyewaList  = $penyewaList ?? [];
 $barangList   = $barangList ?? [];
+$varianMap    = $varianMap ?? [];
 $ongkirFlat   = max(0, (float)($ongkirFlat ?? 0));
 $csrfToken    = (string)($csrfToken ?? ($_SESSION['csrf_token'] ?? ''));
 $csrfField    = '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') . '">';
@@ -117,7 +118,7 @@ if ($isAdmin):
     require __DIR__ . '/../layouts/admin_header.php';
 ?>
 
-    <!-- Header Konten Penyewaan -->
+
     <div class="rp-inv-page-head">
         <div>
             <div class="rp-inv-eyebrow">OPERASIONAL TEATER</div>
@@ -142,7 +143,7 @@ if ($isAdmin):
         </div>
     <?php endif; ?>
 
-    <!-- 4 Kartu Ringkasan -->
+
     <section class="rp-sewa-stats-4" aria-label="Ringkasan Data Penyewaan">
         <article class="rp-inv-stat-card is-featured">
             <div class="rp-inv-stat-top">
@@ -192,7 +193,7 @@ if ($isAdmin):
         </article>
     </section>
 
-    <!-- Panel Utama Daftar Penyewaan -->
+
     <section class="rp-inv-panel">
         <div class="rp-inv-panel-head">
             <div>
@@ -210,7 +211,7 @@ if ($isAdmin):
             </button>
         </div>
 
-        <!-- Toolbar Tab Status, Pencarian & Filter Status -->
+
         <form method="get" action="<?= $baseUrl ?>/index.php" class="rp-inv-toolbar">
             <input type="hidden" name="page" value="penyewaan">
 
@@ -266,7 +267,7 @@ if ($isAdmin):
             </div>
         </form>
 
-        <!-- Tabel Penyewaan -->
+
         <div class="rp-table-wrap">
             <table class="rp-inv-table" id="tabelPenyewaan">
                 <thead>
@@ -482,7 +483,7 @@ if ($isAdmin):
             </table>
         </div>
 
-        <!-- Footer Tabel -->
+
         <div class="rp-inv-panel-foot">
             <span>Menampilkan <?= $jumlahTampil > 0 ? '1–' . $jumlahTampil : '0' ?> dari <?= $jumlahTampil ?> hasil</span>
             <div class="rp-inv-pagination">
@@ -493,7 +494,7 @@ if ($isAdmin):
         </div>
     </section>
 
-    <!-- MODAL DETAIL TRANSAKSI, PEMBAYARAN & PENGIRIMAN -->
+
     <div class="rp-modal-backdrop" id="modalDetailSewa" aria-hidden="true">
         <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalDetailSewa">
             <div class="rp-modal-head">
@@ -532,8 +533,8 @@ if ($isAdmin):
                     </div>
                 </div>
 
-                <div id="detailSewaPengirimanWrap" style="display:none; padding-top:12px; border-top:1px solid var(--rp-border, #e6ddd8);">
-                    <div class="rp-grid-2" style="margin-bottom:10px;">
+                <div id="detailSewaPengirimanWrap" class="rp-u-display-none rp-u-padding-top-12px rp-u-border-top-1px-solid-var-rp-border-e6ddd8">
+                    <div class="rp-grid-2 rp-u-margin-bottom-10px">
                         <div>
                             <span class="rp-detail-label">Status pengiriman</span>
                             <strong id="detailSewaStatusKirim">-</strong>
@@ -544,7 +545,7 @@ if ($isAdmin):
                         </div>
                     </div>
 
-                    <div class="rp-grid-2" style="margin-bottom:10px;">
+                    <div class="rp-grid-2 rp-u-margin-bottom-10px">
                         <div>
                             <span class="rp-detail-label">Penerima</span>
                             <span id="detailSewaPenerima">-</span>
@@ -555,12 +556,12 @@ if ($isAdmin):
                         </div>
                     </div>
 
-                    <div style="margin-bottom:10px;">
+                    <div class="rp-u-margin-bottom-10px">
                         <span class="rp-detail-label">Alamat pengiriman</span>
                         <span id="detailSewaAlamat">-</span>
                     </div>
 
-                    <div class="rp-grid-2" style="margin-bottom:10px;">
+                    <div class="rp-grid-2 rp-u-margin-bottom-10px">
                         <div>
                             <span class="rp-detail-label">Tanggal kirim</span>
                             <span id="detailSewaTglKirim">-</span>
@@ -584,7 +585,7 @@ if ($isAdmin):
         </div>
     </div>
 
-    <!-- MODAL UPDATE PENGIRIMAN (ADMIN) -->
+
     <div class="rp-modal-backdrop" id="modalUpdatePengiriman" aria-hidden="true">
         <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalUpdateKirim">
             <div class="rp-modal-head">
@@ -608,12 +609,12 @@ if ($isAdmin):
                         <option value="Diterima">Diterima</option>
                         <option value="Dibatalkan">Dibatalkan</option>
                     </select>
-                    <small id="krmStatusHint" style="display:block; margin-top:4px; color:var(--rp-muted); font-size:12px;"></small>
+                    <small id="krmStatusHint" class="rp-u-display-block rp-u-margin-top-4px rp-u-color-var-rp-muted rp-u-font-size-12px"></small>
                 </div>
 
                 <div class="rp-grid-2">
                     <div class="rp-modal-field">
-                        <label for="krmKurir">Kurir / Ekspedisi <span id="krmKurirReqMark" style="display:none;">*</span></label>
+                        <label for="krmKurir">Kurir / Ekspedisi <span id="krmKurirReqMark" class="rp-u-display-none">*</span></label>
                         <input type="text" id="krmKurir" name="kurir" class="rp-input" maxlength="50" placeholder="Contoh: JNE / Gosend / Lalamove">
                     </div>
 
@@ -626,7 +627,7 @@ if ($isAdmin):
                 <div class="rp-modal-field">
                     <label for="krmBiaya">Biaya pengiriman (Rp)</label>
                     <input type="number" id="krmBiaya" name="biaya_pengiriman" class="rp-input" min="0" step="100" value="0">
-                    <small id="krmBiayaHint" style="display:block; margin-top:4px; color:var(--rp-muted); font-size:12px;"></small>
+                    <small id="krmBiayaHint" class="rp-u-display-block rp-u-margin-top-4px rp-u-color-var-rp-muted rp-u-font-size-12px"></small>
                 </div>
 
                 <div class="rp-modal-field">
@@ -642,7 +643,7 @@ if ($isAdmin):
         </div>
     </div>
 
-    <!-- MODAL PENYEWAAN BARU (ADMIN) -->
+
     <div class="rp-modal-backdrop" id="modalPenyewaanBaru" aria-hidden="true">
         <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalSewaBaru">
             <div class="rp-modal-head">
@@ -672,7 +673,7 @@ if ($isAdmin):
 
                 <div class="rp-modal-field">
                     <label for="adminSewaBarang">Barang inventaris *</label>
-                    <select id="adminSewaBarang" name="id_barang" class="rp-input" required>
+                    <select id="adminSewaBarang" name="id_barang" class="rp-input" required onchange="muatVarianAdminSewa(this.value)">
                         <option value="">-- Pilih Barang Tersedia --</option>
                         <?php foreach ($barangList as $brg): ?>
                             <option value="<?= htmlspecialchars((string)$brg['id_barang'], ENT_QUOTES, 'UTF-8') ?>">
@@ -680,6 +681,14 @@ if ($isAdmin):
                             </option>
                         <?php endforeach; ?>
                     </select>
+                </div>
+
+                <div class="rp-modal-field">
+                    <label for="adminSewaVarian">Ukuran / Varian *</label>
+                    <select id="adminSewaVarian" name="id_varian" class="rp-input" required onchange="terapkanStokVarianAdminSewa(this)">
+                        <option value="">-- Pilih Barang Terlebih Dahulu --</option>
+                    </select>
+                    <small id="adminSewaVarianHint" class="rp-u-display-block rp-u-margin-top-4px rp-u-color-var-rp-muted rp-u-font-size-12px"></small>
                 </div>
 
                 <div class="rp-grid-2">
@@ -717,7 +726,7 @@ if ($isAdmin):
                     </select>
                 </div>
 
-                <div id="wrapAdminPengiriman" style="display:none; padding-top:10px; border-top:1px solid var(--rp-border, #e6ddd8);">
+                <div id="wrapAdminPengiriman" class="rp-u-display-none rp-u-padding-top-10px rp-u-border-top-1px-solid-var-rp-border-e6ddd8">
                     <div class="rp-grid-2">
                         <div class="rp-modal-field">
                             <label for="adminNamaPenerima">Nama penerima</label>
@@ -748,6 +757,9 @@ if ($isAdmin):
         </div>
     </div>
 
+    <script>
+        window.VARIAN_BY_BARANG = <?= json_encode((object)$varianMap, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    </script>
     <script src="<?= $baseUrl ?>/assets/js/penyewaan.js" defer></script>
 
 
@@ -788,7 +800,7 @@ else:
             <p class="rp-payment-info-sub">Silakan lakukan transfer pembayaran sewa ke salah satu rekening atau dompet digital resmi di bawah ini:</p>
 
             <div class="rp-payment-cards">
-                <!-- BCA -->
+
                 <article class="rp-payment-card">
                     <div class="rp-payment-card-head">
                         <span class="rp-payment-bank-badge is-bca" aria-hidden="true">
@@ -812,7 +824,7 @@ else:
                     <p class="rp-payment-account-owner">a.n. Bendahara Teater</p>
                 </article>
 
-                <!-- BRI -->
+
                 <article class="rp-payment-card">
                     <div class="rp-payment-card-head">
                         <span class="rp-payment-bank-badge is-bri" aria-hidden="true">
@@ -836,7 +848,7 @@ else:
                     <p class="rp-payment-account-owner">a.n. Bendahara Teater</p>
                 </article>
 
-                <!-- E-Wallet -->
+
                 <article class="rp-payment-card">
                     <div class="rp-payment-card-head">
                         <span class="rp-ewallet-group" aria-hidden="true">

@@ -17,7 +17,7 @@ $rekapKategori       = $laporan['rekap_kategori'] ?? [];
 
 $filterKategori = trim((string)($_GET['kategori'] ?? ''));
 
-// Hitung nilai maksimum untuk skala proporsional grafik batang horizontal
+
 $maxTren = 1;
 foreach ($trenBulanan as $tb) {
     $maxTren = max($maxTren, (int)($tb['penyewaan'] ?? 0), (int)($tb['pengembalian'] ?? 0));
@@ -35,7 +35,7 @@ $jumlahTampil = count($filteredRekap);
 require __DIR__ . '/../layouts/admin_header.php';
 ?>
 
-<!-- Header Konten Laporan -->
+
 <div class="rp-inv-page-head">
     <div>
         <div class="rp-inv-eyebrow">ADMINISTRASI</div>
@@ -68,7 +68,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </select>
         </form>
 
-        <button type="button" class="rp-btn-primary rp-btn-pill-crimson" style="display:inline-flex; align-items:center; gap:8px;" onclick="unduhLaporanCSV()">
+        <button type="button" class="rp-btn-primary rp-btn-pill-crimson rp-u-display-inline-flex rp-u-align-items-center rp-u-gap-8px" onclick="unduhLaporanCSV()">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
@@ -79,7 +79,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </div>
 
-<!-- 4 Kartu Ringkasan Kinerja -->
+
 <section class="rp-sewa-stats-4" aria-label="Ringkasan Kinerja Penyewaan">
     <article class="rp-inv-stat-card is-featured">
         <div class="rp-inv-stat-top">
@@ -127,8 +127,8 @@ require __DIR__ . '/../layouts/admin_header.php';
     </article>
 </section>
 
-<!-- Panel Grafik: Tren Penyewaan 4 Bulan Terakhir -->
-<section class="rp-inv-panel" style="margin-bottom:22px;">
+
+<section class="rp-inv-panel rp-u-margin-bottom-22px">
     <div class="rp-inv-panel-head">
         <div>
             <h2 class="rp-inv-panel-title">Tren penyewaan</h2>
@@ -169,14 +169,14 @@ require __DIR__ . '/../layouts/admin_header.php';
                     <div class="rp-lap-chart-bars">
                         <div class="rp-lap-bar-line">
                             <div class="rp-lap-bar-track">
-                                <div class="rp-lap-bar-fill is-primary" style="width: <?= $pctSewa ?>%;"></div>
+                                <div class="rp-lap-bar-fill is-primary" data-rp-percent="<?= $pctSewa ?>"></div>
                             </div>
                             <span class="rp-lap-bar-val"><?= $valSewa ?></span>
                         </div>
 
                         <div class="rp-lap-bar-line">
                             <div class="rp-lap-bar-track">
-                                <div class="rp-lap-bar-fill is-secondary" style="width: <?= $pctKmb ?>%;"></div>
+                                <div class="rp-lap-bar-fill is-secondary" data-rp-percent="<?= $pctKmb ?>"></div>
                             </div>
                             <span class="rp-lap-bar-val is-muted"><?= $valKmb ?></span>
                         </div>
@@ -187,9 +187,9 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </section>
 
-<!-- Panel Tabel: Rekap Per Kategori -->
+
 <section class="rp-inv-panel">
-    <div class="rp-inv-panel-head" style="margin-bottom:14px;">
+    <div class="rp-inv-panel-head rp-u-margin-bottom-14px">
         <div>
             <h2 class="rp-inv-panel-title">Rekap per kategori</h2>
             <p class="rp-inv-panel-sub">Ringkasan transaksi berdasarkan kategori barang utama.</p>
@@ -240,8 +240,8 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <?php if (empty($filteredRekap)): ?>
                     <tr>
                         <td colspan="6" class="rp-table-empty">
-                            <p style="font-weight:700; margin:0 0 6px;">Belum ada data kategori.</p>
-                            <p style="font-size:13px; color:var(--rp-muted); margin:0;">
+                            <p class="rp-u-font-weight-700 rp-u-margin-0-0-6px">Belum ada data kategori.</p>
+                            <p class="rp-u-font-size-13px rp-u-color-var-rp-muted rp-u-margin-0">
                                 Tambahkan kategori barang inventaris terlebih dahulu untuk melihat rekapitulasi.
                             </p>
                         </td>
@@ -261,7 +261,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 <?= htmlspecialchars($kodeKat, ENT_QUOTES, 'UTF-8') ?>
                             </td>
                             <td>
-                                <strong style="color:var(--rp-text);">
+                                <strong class="rp-u-color-var-rp-text">
                                     <?= htmlspecialchars($namaKat, ENT_QUOTES, 'UTF-8') ?>
                                 </strong>
                             </td>

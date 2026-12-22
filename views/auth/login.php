@@ -34,7 +34,7 @@ $redirectTarget = $redirect ?? ($_GET['redirect'] ?? ($_SESSION['redirect_after_
             <a href="<?= $baseUrl ?>/index.php?page=home" class="rp-brand">
                 <img src="<?= $baseUrl ?>/assets/images/logo-ruang-peran.png" alt="Ruang Peran" class="rp-brand-img">
             </a>
-            <a href="<?= $baseUrl ?>/index.php?page=register" class="rp-btn-outline" style="border-radius:999px;">Daftar</a>
+            <a href="<?= $baseUrl ?>/index.php?page=register" class="rp-btn-outline rp-u-border-radius-999px">Daftar</a>
         </div>
     </header>
 
@@ -79,8 +79,8 @@ $redirectTarget = $redirect ?? ($_GET['redirect'] ?? ($_SESSION['redirect_after_
                 </div>
 
                 <div class="rp-auth-dual-btn">
-                    <button type="submit" class="rp-btn-primary" style="border-radius:16px; height:52px;">Masuk</button>
-                    <a href="<?= $baseUrl ?>/index.php?page=register" class="rp-btn-outline" style="border-radius:16px; height:52px;">Buat Akun</a>
+                    <button type="submit" class="rp-btn-primary rp-u-border-radius-16px rp-u-height-52px">Masuk</button>
+                    <a href="<?= $baseUrl ?>/index.php?page=register" class="rp-btn-outline rp-u-border-radius-16px rp-u-height-52px">Buat Akun</a>
                 </div>
             </form>
         </section>

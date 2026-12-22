@@ -14,21 +14,24 @@ $totalJenis     = count($items);
 $totalUnit      = 0;
 $totalUnitReady = 0;
 $totalDisewa    = 0;
+$totalPerbaikan = 0;
 
 foreach ($items as $row) {
     $stokRow        = (int)($row['jumlah_stok'] ?? 0);
     $readyRow       = (int)($row['jumlah_tersedia'] ?? 0);
     $disewaRow      = (int)($row['jumlah_disewa'] ?? 0);
+    $perbaikanRow   = (int)($row['jumlah_perbaikan'] ?? 0);
 
-    $totalUnit      += ($stokRow > 0) ? $stokRow : ($readyRow + $disewaRow);
+    $totalUnit      += ($stokRow > 0) ? $stokRow : ($readyRow + $disewaRow + $perbaikanRow);
     $totalUnitReady += $readyRow;
     $totalDisewa    += $disewaRow;
+    $totalPerbaikan += $perbaikanRow;
 }
 
 require __DIR__ . '/../layouts/admin_header.php';
 ?>
 
-<!-- Header Konten Inventaris -->
+
 <div class="rp-inv-page-head">
     <div>
         <div class="rp-inv-eyebrow">OPERASIONAL TEATER</div>
@@ -47,7 +50,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 <?php endif; ?>
 
-<!-- 3 Kartu Ringkasan Sesuai Desain -->
+
 <section class="rp-inv-stats-3" aria-label="Ringkasan Data Inventaris">
     <article class="rp-inv-stat-card is-featured">
         <div class="rp-inv-stat-top">
@@ -58,7 +61,9 @@ require __DIR__ . '/../layouts/admin_header.php';
             </svg>
         </div>
         <strong class="rp-inv-stat-num"><?= number_format($totalUnit, 0, ',', '.') ?></strong>
-        <span class="rp-inv-stat-hint"><?= $totalJenis ?> jenis barang tercatat</span>
+        <span class="rp-inv-stat-hint">
+            <?= $totalJenis ?> jenis barang tercatat<?= $totalPerbaikan > 0 ? ' &middot; ' . number_format($totalPerbaikan, 0, ',', '.') . ' perawatan' : '' ?>
+        </span>
     </article>
 
     <article class="rp-inv-stat-card">
@@ -84,7 +89,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </article>
 </section>
 
-<!-- Panel Utama Daftar Inventaris -->
+
 <section class="rp-inv-panel">
     <div class="rp-inv-panel-head">
         <div>
@@ -102,7 +107,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         </button>
     </div>
 
-    <!-- Toolbar Tab Status, Pencarian & Filter Kategori (Tetap memakai GET backend) -->
+
     <form method="get" action="<?= $baseUrl ?>/index.php" class="rp-inv-toolbar">
         <input type="hidden" name="page" value="inventaris">
         <input type="hidden" id="filterStatusInv" name="status" value="<?= htmlspecialchars($filterStatus, ENT_QUOTES, 'UTF-8') ?>">
@@ -159,7 +164,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         </div>
     </form>
 
-    <!-- Tabel Inventaris -->
+
     <div class="rp-table-wrap">
         <table class="rp-inv-table" id="tabelInventaris">
             <thead>
@@ -170,15 +175,15 @@ require __DIR__ . '/../layouts/admin_header.php';
                     <th>Stok tersedia</th>
                     <th>Kondisi</th>
                     <th>Status</th>
-                    <th style="width:48px; text-align:right;"></th>
+                    <th class="rp-u-width-48px rp-u-text-align-right"></th>
                 </tr>
             </thead>
             <tbody id="tabelInventarisBody">
                 <?php if (empty($items)): ?>
                     <tr>
                         <td colspan="7" class="rp-table-empty">
-                            <p style="font-weight:700; margin:0 0 6px;">Data inventaris tidak ditemukan.</p>
-                            <p style="font-size:13px; color:var(--rp-muted); margin:0 0 14px;">
+                            <p class="rp-u-font-weight-700 rp-u-margin-0-0-6px">Data inventaris tidak ditemukan.</p>
+                            <p class="rp-u-font-size-13px rp-u-color-var-rp-muted rp-u-margin-0-0-14px">
                                 <?= $hasFilter ? 'Tidak ada barang yang cocok dengan filter pencarian saat ini.' : 'Belum ada koleksi kostum atau properti yang ditambahkan.' ?>
                             </p>
                             <?php if ($hasFilter): ?>
@@ -191,11 +196,14 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <?php else: ?>
                     <?php foreach ($items as $item): ?>
                         <?php
-                        $tersedia       = (int)($item['jumlah_tersedia'] ?? 0);
-                        $stokTotal      = (int)($item['jumlah_stok'] ?? 0);
-                        $disewa         = (int)($item['jumlah_disewa'] ?? 0);
-                        $kondisiText    = trim((string)($item['kondisi'] ?? '')) !== '' ? (string)$item['kondisi'] : 'Baik';
-                        $dalamPerbaikan = (strcasecmp($kondisiText, 'Dalam Perbaikan') === 0 || strcasecmp($kondisiText, 'Perlu servis') === 0);
+                        $tersedia            = (int)($item['jumlah_tersedia'] ?? 0);
+                        $stokTotal           = (int)($item['jumlah_stok'] ?? 0);
+                        $disewa              = (int)($item['jumlah_disewa'] ?? 0);
+                        $perbaikan           = (int)($item['jumlah_perbaikan'] ?? 0);
+                        $kondisiText         = trim((string)($item['kondisi'] ?? '')) !== '' ? (string)$item['kondisi'] : 'Baik';
+                        $kondisiRusak        = in_array(strtolower($kondisiText), ['dalam perbaikan', 'rusak', 'perlu servis'], true);
+                        $dalamPerbaikanSemua = ($stokTotal > 0 && $perbaikan >= $stokTotal) || ($perbaikan === 0 && $kondisiRusak);
+                        $adaPerawatan        = ($perbaikan > 0) || $dalamPerbaikanSemua;
                         ?>
                         <tr>
                             <td class="rp-inv-td-code">
@@ -210,13 +218,28 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 <?= htmlspecialchars((string)$item['nama_kategori'], ENT_QUOTES, 'UTF-8') ?>
                             </td>
                             <td>
-                                <?= $tersedia ?> / <?= $stokTotal ?>
+                                <div><?= $tersedia ?> / <?= $stokTotal ?></div>
+                                <?php if (!empty($item['varian_list'])): ?>
+                                    <div class="rp-u-font-size-11px rp-u-color-var-rp-muted rp-u-margin-top-2px">
+                                        <?= htmlspecialchars(implode(' · ', array_map(
+                                            static fn(array $v): string => (string)$v['ukuran'] . ':' . (int)$v['jumlah_tersedia'],
+                                            $item['varian_list']
+                                        )), ENT_QUOTES, 'UTF-8') ?>
+                                    </div>
+                                <?php endif; ?>
                             </td>
                             <td>
-                                <?= htmlspecialchars($kondisiText, ENT_QUOTES, 'UTF-8') ?>
+                                <?php if ($perbaikan > 0 && !$dalamPerbaikanSemua): ?>
+                                    <div class="rp-stack-xs">
+                                        <span><?= htmlspecialchars($kondisiText, ENT_QUOTES, 'UTF-8') ?></span>
+                                        <span class="rp-sub-note"><?= $perbaikan ?> unit perawatan</span>
+                                    </div>
+                                <?php else: ?>
+                                    <?= htmlspecialchars($kondisiText, ENT_QUOTES, 'UTF-8') ?>
+                                <?php endif; ?>
                             </td>
                             <td>
-                                <?php if ($dalamPerbaikan): ?>
+                                <?php if ($dalamPerbaikanSemua): ?>
                                     <span class="rp-badge rp-badge-warning">Perawatan</span>
                                 <?php elseif ($disewa > 0 && $tersedia === 0): ?>
                                     <span class="rp-badge rp-badge-danger">Disewa</span>
@@ -227,6 +250,8 @@ require __DIR__ . '/../layouts/admin_header.php';
                                     </div>
                                 <?php elseif ($tersedia > 0): ?>
                                     <span class="rp-badge rp-badge-success">Tersedia</span>
+                                <?php elseif ($perbaikan > 0): ?>
+                                    <span class="rp-badge rp-badge-warning">Perawatan</span>
                                 <?php else: ?>
                                     <span class="rp-badge rp-badge-danger">Stok Habis</span>
                                 <?php endif; ?>
@@ -244,17 +269,36 @@ require __DIR__ . '/../layouts/admin_header.php';
                                         Edit
                                     </a>
 
-                                    <?php if ($dalamPerbaikan): ?>
+                                    <?php if ($adaPerawatan): ?>
                                         <?php
-                                        $sisaPerbaikan = $stokTotal - $tersedia - $disewa;
-                                        $maxPulih      = $sisaPerbaikan > 0 ? $sisaPerbaikan : max(1, $stokTotal);
+                                        $varianRusak = array_values(array_filter(
+                                            $item['varian_list'] ?? [],
+                                            static fn(array $v): bool => (int)($v['jumlah_perbaikan'] ?? 0) > 0
+                                        ));
                                         ?>
-                                        <form method="post" action="<?= $baseUrl ?>/index.php?action=inventaris-perbaikan" class="rp-inv-drop-form">
-                                            <input type="hidden" name="id_barang" value="<?= htmlspecialchars((string)$item['id_barang'], ENT_QUOTES, 'UTF-8') ?>">
-                                            <input type="number" name="jumlah_pulih" value="1" min="1" max="<?= $maxPulih ?>"
-                                                class="rp-repair-qty" title="Jumlah unit selesai diperbaiki" aria-label="Jumlah unit pulih">
-                                            <button type="submit" class="rp-inv-drop-btn is-success">Pulihkan</button>
-                                        </form>
+                                        <?php if (!empty($varianRusak)): ?>
+                                            <?php foreach ($varianRusak as $vr): ?>
+                                                <form method="post" action="<?= $baseUrl ?>/index.php?action=inventaris-perbaikan" class="rp-inv-drop-form">
+                                                    <input type="hidden" name="id_varian" value="<?= htmlspecialchars((string)$vr['id_varian'], ENT_QUOTES, 'UTF-8') ?>">
+                                                    <input type="number" name="jumlah_pulih" value="1" min="1" max="<?= (int)$vr['jumlah_perbaikan'] ?>"
+                                                        class="rp-repair-qty" title="Jumlah unit selesai diperbaiki" aria-label="Jumlah unit pulih">
+                                                    <button type="submit" class="rp-inv-drop-btn is-success">
+                                                        Pulihkan <?= htmlspecialchars((string)$vr['ukuran'], ENT_QUOTES, 'UTF-8') ?>
+                                                    </button>
+                                                </form>
+                                            <?php endforeach; ?>
+                                        <?php else: ?>
+                                            <?php
+                                            $sisaPerbaikan = $perbaikan > 0 ? $perbaikan : max(0, $stokTotal - $tersedia - $disewa);
+                                            $maxPulih      = $sisaPerbaikan > 0 ? $sisaPerbaikan : max(1, $stokTotal);
+                                            ?>
+                                            <form method="post" action="<?= $baseUrl ?>/index.php?action=inventaris-perbaikan" class="rp-inv-drop-form">
+                                                <input type="hidden" name="id_barang" value="<?= htmlspecialchars((string)$item['id_barang'], ENT_QUOTES, 'UTF-8') ?>">
+                                                <input type="number" name="jumlah_pulih" value="1" min="1" max="<?= $maxPulih ?>"
+                                                    class="rp-repair-qty" title="Jumlah unit selesai diperbaiki" aria-label="Jumlah unit pulih">
+                                                <button type="submit" class="rp-inv-drop-btn is-success">Pulihkan</button>
+                                            </form>
+                                        <?php endif; ?>
                                     <?php endif; ?>
 
                                     <form method="post" action="<?= $baseUrl ?>/index.php?action=inventaris-delete"
@@ -271,7 +315,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         </table>
     </div>
 
-    <!-- Footer Tabel -->
+
     <div class="rp-inv-panel-foot">
         <span>Menampilkan <?= $totalJenis > 0 ? '1–' . $totalJenis : '0' ?> dari <?= $totalJenis ?> hasil</span>
         <div class="rp-inv-pagination">

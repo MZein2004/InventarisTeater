@@ -8,9 +8,9 @@ class SecurityMiddleware
 {
     private const CSRF_SESSION_KEY = 'csrf_token';
 
-    /**
-     * Inisialisasi seluruh proteksi dasar di entry point (index.php)
-     */
+
+
+
     public static function boot(): void
     {
         self::sendSecurityHeaders();

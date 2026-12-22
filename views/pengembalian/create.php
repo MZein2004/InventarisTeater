@@ -49,7 +49,7 @@ $badgePengiriman = static function (string $status): string {
     };
 };
 
-// Indeks fallback info pengiriman dari $activeLoans (sudah JOIN pengiriman)
+
 $activeById = [];
 foreach ($activeLoans as $al) {
     $aid = (string)($al['id_penyewaan'] ?? '');
@@ -73,7 +73,7 @@ foreach ($returnQueue as $row) {
     $tglAktual  = (string)($row['tgl_pengembalian_aktual'] ?? '');
     $catatanRaw = trim((string)($row['catatan_kondisi'] ?? ''));
 
-    // Tentukan status antrean pengembalian
+
     if ($stSewa === 'Selesai') {
         $statusAntrean = 'Dikembalikan';
         if (str_starts_with($tglAktual, $bulanIniYm) || ($tglAktual === '' && str_starts_with($tenggat, $bulanIniYm))) {
@@ -93,7 +93,7 @@ foreach ($returnQueue as $row) {
         }
     }
 
-    // Ekstrak label kondisi dari format "[Kondisi] Catatan..."
+
     $kondisiKembali = 'Belum diperiksa';
     if ($stSewa === 'Selesai') {
         if (preg_match('/^\[([^\]]+)\]/', $catatanRaw, $m)) {
@@ -140,10 +140,48 @@ $filteredQueue = array_values(array_filter($enrichedQueue, function (array $row)
 
 $jumlahTampil = count($filteredQueue);
 
+$detailItemsByLoan = [];
+foreach ($returnQueue as $r) {
+    if (($r['status_penyewaan'] ?? '') === 'Selesai') {
+        continue;
+    }
+    $lid = (string)($r['id_penyewaan'] ?? '');
+    $raw = trim((string)($r['detail_items_raw'] ?? ''));
+    if ($lid === '' || $raw === '') {
+        continue;
+    }
+    $parsed = [];
+    foreach (explode('||', $raw) as $part) {
+        $seg = explode('::', $part);
+        if (count($seg) < 4) {
+            continue;
+        }
+        $vid   = trim($seg[0]);
+        $bid   = trim($seg[1]);
+        $label = trim($seg[2]);
+        $qty   = max(1, (int)$seg[3]);
+        $key   = ($vid !== '') ? $vid : $bid;
+        if (isset($parsed[$key])) {
+            $parsed[$key]['jml_disewa'] += $qty;
+        } else {
+            $parsed[$key] = [
+                'item_key'    => $key,
+                'id_varian'   => $vid,
+                'id_barang'   => $bid,
+                'nama_barang' => $label,
+                'jml_disewa'  => $qty,
+            ];
+        }
+    }
+    if (!empty($parsed)) {
+        $detailItemsByLoan[$lid] = array_values($parsed);
+    }
+}
+
 require __DIR__ . '/../layouts/admin_header.php';
 ?>
 
-<!-- Header Konten Pengembalian -->
+
 <div class="rp-inv-page-head">
     <div>
         <div class="rp-inv-eyebrow">OPERASIONAL TEATER</div>
@@ -151,7 +189,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         <p class="rp-inv-sub">Catat penerimaan barang dan periksa kondisinya saat kembali.</p>
     </div>
 
-    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" style="display:inline-flex; align-items:center; gap:8px;" onclick="bukaModalCatatPengembalian('')">
+    <button type="button" class="rp-btn-primary rp-btn-pill-crimson rp-u-display-inline-flex rp-u-align-items-center rp-u-gap-8px" onclick="bukaModalCatatPengembalian('')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
             <path d="M3 3v5h5" />
@@ -172,7 +210,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 <?php endif; ?>
 
-<!-- 4 Kartu Ringkasan -->
+
 <section class="rp-sewa-stats-4" aria-label="Ringkasan Data Pengembalian">
     <article class="rp-inv-stat-card is-featured">
         <div class="rp-inv-stat-top">
@@ -221,7 +259,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </article>
 </section>
 
-<!-- Panel Utama Antrean Pengembalian -->
+
 <section class="rp-inv-panel">
     <div class="rp-inv-panel-head">
         <div>
@@ -239,7 +277,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         </button>
     </div>
 
-    <!-- Toolbar Tab Status, Pencarian & Filter Status -->
+
     <form method="get" action="<?= $baseUrl ?>/index.php" class="rp-inv-toolbar">
         <input type="hidden" name="page" value="pengembalian">
 
@@ -293,7 +331,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         </div>
     </form>
 
-    <!-- Tabel Antrean Pengembalian -->
+
     <div class="rp-table-wrap">
         <table class="rp-inv-table" id="tabelPengembalian">
             <thead>
@@ -305,15 +343,15 @@ require __DIR__ . '/../layouts/admin_header.php';
                     <th>Tenggat</th>
                     <th>Kondisi kembali</th>
                     <th>Status</th>
-                    <th style="width:48px; text-align:right;"></th>
+                    <th class="rp-u-width-48px rp-u-text-align-right"></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($filteredQueue)): ?>
                     <tr>
                         <td colspan="8" class="rp-table-empty">
-                            <p style="font-weight:700; margin:0 0 6px;">Data antrean pengembalian tidak ditemukan.</p>
-                            <p style="font-size:13px; color:var(--rp-muted); margin:0 0 14px;">
+                            <p class="rp-u-font-weight-700 rp-u-margin-0-0-6px">Data antrean pengembalian tidak ditemukan.</p>
+                            <p class="rp-u-font-size-13px rp-u-color-var-rp-muted rp-u-margin-0-0-14px">
                                 <?= $hasFilter ? 'Tidak ada transaksi yang cocok dengan filter pencarian saat ini.' : 'Belum ada transaksi penyewaan aktif maupun selesai.' ?>
                             </p>
                             <?php if ($hasFilter): ?>
@@ -358,26 +396,26 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 <?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>
                             </td>
                             <td>
-                                <strong style="color:var(--rp-text);">
+                                <strong class="rp-u-color-var-rp-text">
                                     <?= htmlspecialchars($namaPenyewa, ENT_QUOTES, 'UTF-8') ?>
                                 </strong>
                             </td>
                             <td>
                                 <span><?= htmlspecialchars((string)$barangUtama, ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php if ($sisaItem > 0): ?>
-                                    <span style="display:block; font-size:11.5px; color:var(--rp-muted);">
+                                    <span class="rp-u-display-block rp-u-font-size-11-5px rp-u-color-var-rp-muted">
                                         +<?= $sisaItem ?> barang lainnya
                                     </span>
                                 <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ($isDikirim): ?>
-                                    <div style="display:flex; flex-direction:column; align-items:flex-start; gap:3px;">
+                                    <div class="rp-u-display-flex rp-u-flex-direction-column rp-u-align-items-flex-start rp-u-gap-3px">
                                         <span class="rp-badge <?= $badgePengiriman($statusKirim) ?>">
                                             Dikirim &bull; <?= htmlspecialchars($statusKirim, ENT_QUOTES, 'UTF-8') ?>
                                         </span>
                                         <?php if ($kurir !== '' || $noResi !== ''): ?>
-                                            <span style="font-size:11.5px; color:var(--rp-muted);">
+                                            <span class="rp-u-font-size-11-5px rp-u-color-var-rp-muted">
                                                 <?= htmlspecialchars(trim($kurir . ($noResi !== '' ? ' / ' . $noResi : '')), ENT_QUOTES, 'UTF-8') ?>
                                             </span>
                                         <?php endif; ?>
@@ -389,9 +427,9 @@ require __DIR__ . '/../layouts/admin_header.php';
                             <td><?= htmlspecialchars($tglTenggat, ENT_QUOTES, 'UTF-8') ?></td>
                             <td>
                                 <?php if ($kondisiKembali === 'Belum diperiksa'): ?>
-                                    <span style="color:var(--rp-muted);">Belum diperiksa</span>
+                                    <span class="rp-u-color-var-rp-muted">Belum diperiksa</span>
                                 <?php elseif (stripos($kondisiKembali, 'Rusak') !== false || strcasecmp($kondisiKembali, 'Hilang') === 0): ?>
-                                    <span style="color:#9E1B1E; font-weight:600;"><?= htmlspecialchars($kondisiKembali, ENT_QUOTES, 'UTF-8') ?></span>
+                                    <span class="rp-u-color-9e1b1e rp-u-font-weight-600"><?= htmlspecialchars($kondisiKembali, ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php else: ?>
                                     <span><?= htmlspecialchars($kondisiKembali, ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php endif; ?>
@@ -412,7 +450,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                     &bull;&bull;&bull;
                                 </button>
 
-                                <div class="rp-inv-dropdown" style="min-width:190px;">
+                                <div class="rp-inv-dropdown rp-u-min-width-190px">
                                     <?php if (!$isSelesai): ?>
                                         <button type="button" class="rp-inv-drop-btn is-success"
                                             onclick="bukaModalCatatPengembalian('<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>')">
@@ -450,7 +488,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         </table>
     </div>
 
-    <!-- Footer Tabel -->
+
     <div class="rp-inv-panel-foot">
         <span>Menampilkan <?= $jumlahTampil > 0 ? '1–' . $jumlahTampil : '0' ?> dari <?= $jumlahTampil ?> hasil</span>
         <div class="rp-inv-pagination">
@@ -461,9 +499,9 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </section>
 
-<!-- MODAL CATAT PENGEMBALIAN BARANG -->
+
 <div class="rp-modal-backdrop" id="modalCatatPengembalian" aria-hidden="true">
-    <div class="rp-modal-card" style="max-width:520px;" role="dialog" aria-modal="true" aria-labelledby="judulModalCatatKmb">
+    <div class="rp-modal-card rp-u-max-width-520px" role="dialog" aria-modal="true" aria-labelledby="judulModalCatatKmb">
         <div class="rp-modal-head">
             <div>
                 <h3 id="judulModalCatatKmb">Catat pengembalian barang</h3>
@@ -477,7 +515,7 @@ require __DIR__ . '/../layouts/admin_header.php';
 
             <div class="rp-modal-field">
                 <label for="id_penyewaan">Pilih penyewaan aktif *</label>
-                <select id="id_penyewaan" name="id_penyewaan" class="rp-input" required onchange="hitungPreviewKeterlambatan()">
+                <select id="id_penyewaan" name="id_penyewaan" class="rp-input" required onchange="hitungPreviewKeterlambatan(); renderRincianKondisiBarang();">
                     <option value="" data-tenggat="">-- Pilih Penyewaan Aktif --</option>
                     <?php foreach ($activeLoans as $item): ?>
                         <?php
@@ -501,11 +539,11 @@ require __DIR__ . '/../layouts/admin_header.php';
                 </select>
             </div>
 
-            <div id="previewPengirimanBox" style="display:none; padding:10px 12px; border-radius:10px; font-size:12.5px; font-weight:600;">
+            <div id="previewPengirimanBox" class="rp-u-display-none rp-u-padding-10px-12px rp-u-border-radius-10px rp-u-font-size-12-5px rp-u-font-weight-600">
                 -
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="rp-u-display-grid rp-u-grid-template-columns-1fr-1fr rp-u-gap-12px">
                 <div class="rp-modal-field">
                     <label for="tgl_kembali">Tanggal kembali *</label>
                     <input type="date" id="tgl_kembali" name="tgl_kembali" class="rp-input"
@@ -514,7 +552,7 @@ require __DIR__ . '/../layouts/admin_header.php';
 
                 <div class="rp-modal-field">
                     <label for="kondisi_barang">Kondisi barang *</label>
-                    <select id="kondisi_barang" name="kondisi_barang" class="rp-input" required>
+                    <select id="kondisi_barang" name="kondisi_barang" class="rp-input" required onchange="renderRincianKondisiBarang()">
                         <option value="Baik">Baik</option>
                         <option value="Rusak Ringan">Rusak Ringan</option>
                         <option value="Rusak Berat">Rusak Berat</option>
@@ -523,8 +561,18 @@ require __DIR__ . '/../layouts/admin_header.php';
                 </div>
             </div>
 
-            <div id="previewTelatBox" style="display:none; padding:10px 12px; border-radius:10px; background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; font-size:12.5px; font-weight:600;">
+            <div id="previewTelatBox" class="rp-u-display-none rp-u-padding-10px-12px rp-u-border-radius-10px rp-u-background-fef2f2 rp-u-border-1px-solid-fecaca rp-u-color-991b1b rp-u-font-size-12-5px rp-u-font-weight-600">
                 -
+            </div>
+
+            <div id="rincianKondisiBox" class="rp-u-display-none rp-u-padding-12px rp-u-border-radius-10px rp-u-background-f8f6f2 rp-u-border-1px-solid-var-rp-border">
+                <div id="rincianKondisiJudul" class="rp-u-font-size-12-5px rp-u-font-weight-700 rp-u-margin-bottom-4px">
+                    Jumlah unit bermasalah per barang
+                </div>
+                <p class="rp-u-font-size-11-5px rp-u-color-var-rp-muted rp-u-margin-0-0-10px">
+                    Isi hanya unit yang rusak atau hilang. Sisa unit otomatis kembali ke stok tersedia.
+                </p>
+                <div id="rincianKondisiList" class="rp-u-display-flex rp-u-flex-direction-column rp-u-gap-8px"></div>
             </div>
 
             <div class="rp-modal-field">
@@ -533,7 +581,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                     placeholder="Barang dikembalikan dalam kondisi baik." required>Barang dikembalikan dalam kondisi baik.</textarea>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="rp-u-display-grid rp-u-grid-template-columns-1fr-1fr rp-u-gap-12px">
                 <div class="rp-modal-field">
                     <label for="jml_biaya">Denda kerusakan / tambahan (Rp)</label>
                     <input type="number" id="jml_biaya" name="jml_biaya" class="rp-input" min="0" step="1000" value="0">
@@ -552,7 +600,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </div>
 
-<!-- MODAL DETAIL PEMERIKSAAN PENGEMBALIAN -->
+
 <div class="rp-modal-backdrop" id="modalDetailPengembalian" aria-hidden="true">
     <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalDetailKmb">
         <div class="rp-modal-head">
@@ -563,71 +611,71 @@ require __DIR__ . '/../layouts/admin_header.php';
             <button type="button" class="rp-modal-close" onclick="tutupSemuaModalKmb()" aria-label="Tutup">&times;</button>
         </div>
 
-        <div class="rp-modal-form" style="font-size:13.5px;">
+        <div class="rp-modal-form rp-u-font-size-13-5px">
             <div>
-                <span style="display:block; font-size:12px; color:var(--rp-muted);">Daftar barang disewa</span>
-                <pre id="detailKmbBarang" style="margin:4px 0 0; font-family:inherit; white-space:pre-wrap; background:#F8F6F2; padding:10px 12px; border-radius:10px; border:1px solid var(--rp-border);">-</pre>
+                <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Daftar barang disewa</span>
+                <pre id="detailKmbBarang" class="rp-u-margin-4px-0-0 rp-u-font-family-inherit rp-u-white-space-pre-wrap rp-u-background-f8f6f2 rp-u-padding-10px-12px rp-u-border-radius-10px rp-u-border-1px-solid-var-rp-border">-</pre>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="rp-u-display-grid rp-u-grid-template-columns-1fr-1fr rp-u-gap-12px">
                 <div>
-                    <span style="display:block; font-size:12px; color:var(--rp-muted);">Tenggat pengembalian</span>
+                    <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Tenggat pengembalian</span>
                     <strong id="detailKmbTenggat">-</strong>
                 </div>
                 <div>
-                    <span style="display:block; font-size:12px; color:var(--rp-muted);">Tanggal diterima</span>
+                    <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Tanggal diterima</span>
                     <strong id="detailKmbAktual">-</strong>
                 </div>
             </div>
 
             <div>
-                <span style="display:block; font-size:12px; color:var(--rp-muted);">Metode pengambilan</span>
+                <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Metode pengambilan</span>
                 <strong id="detailKmbMetodeAmbil">-</strong>
             </div>
 
-            <div id="detailKmbPengirimanWrap" style="display:none; padding-top:12px; border-top:1px solid var(--rp-border);">
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px;">
+            <div id="detailKmbPengirimanWrap" class="rp-u-display-none rp-u-padding-top-12px rp-u-border-top-1px-solid-var-rp-border">
+                <div class="rp-u-display-grid rp-u-grid-template-columns-1fr-1fr rp-u-gap-12px rp-u-margin-bottom-10px">
                     <div>
-                        <span style="display:block; font-size:12px; color:var(--rp-muted);">Status pengiriman</span>
+                        <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Status pengiriman</span>
                         <strong id="detailKmbStatusKirim">-</strong>
                     </div>
                     <div>
-                        <span style="display:block; font-size:12px; color:var(--rp-muted);">Kurir / No. resi</span>
+                        <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Kurir / No. resi</span>
                         <span id="detailKmbKurirResi">-</span>
                     </div>
                 </div>
 
-                <div style="margin-bottom:10px;">
-                    <span style="display:block; font-size:12px; color:var(--rp-muted);">Penerima</span>
+                <div class="rp-u-margin-bottom-10px">
+                    <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Penerima</span>
                     <span id="detailKmbPenerima">-</span>
                 </div>
 
-                <div style="margin-bottom:10px;">
-                    <span style="display:block; font-size:12px; color:var(--rp-muted);">Alamat pengiriman</span>
+                <div class="rp-u-margin-bottom-10px">
+                    <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Alamat pengiriman</span>
                     <span id="detailKmbAlamat">-</span>
                 </div>
 
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px;">
+                <div class="rp-u-display-grid rp-u-grid-template-columns-1fr-1fr rp-u-gap-12px rp-u-margin-bottom-10px">
                     <div>
-                        <span style="display:block; font-size:12px; color:var(--rp-muted);">Tanggal kirim</span>
+                        <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Tanggal kirim</span>
                         <span id="detailKmbTglKirim">-</span>
                     </div>
                     <div>
-                        <span style="display:block; font-size:12px; color:var(--rp-muted);">Tanggal diterima penyewa</span>
+                        <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Tanggal diterima penyewa</span>
                         <span id="detailKmbTglDiterima">-</span>
                     </div>
                 </div>
 
                 <div>
-                    <span style="display:block; font-size:12px; color:var(--rp-muted);">Catatan pengiriman</span>
+                    <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Catatan pengiriman</span>
                     <span id="detailKmbCatatanKirim">-</span>
                 </div>
             </div>
 
-            <div style="padding-top:12px; border-top:1px solid var(--rp-border);">
-                <span style="display:block; font-size:12px; color:var(--rp-muted);">Hasil pemeriksaan kondisi</span>
+            <div class="rp-u-padding-top-12px rp-u-border-top-1px-solid-var-rp-border">
+                <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Hasil pemeriksaan kondisi</span>
                 <strong id="detailKmbKondisi">-</strong>
-                <p id="detailKmbCatatan" style="margin:4px 0 0; color:var(--rp-muted); font-size:13px;">-</p>
+                <p id="detailKmbCatatan" class="rp-u-margin-4px-0-0 rp-u-color-var-rp-muted rp-u-font-size-13px">-</p>
             </div>
 
             <div class="rp-modal-actions">
@@ -637,6 +685,9 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </div>
 
-<script src="<?= $baseUrl ?>/assets/js/admin_pengembalian.js" defer></script>
+<script>
+    window.DETAIL_ITEMS_SEWA = <?= json_encode((object)$detailItemsByLoan, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+</script>
+<script src="<?= $baseUrl ?>/assets/js/pengembalian.js" defer></script>
 
 <?php require __DIR__ . '/../layouts/admin_footer.php'; ?>

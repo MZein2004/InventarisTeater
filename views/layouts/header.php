@@ -9,7 +9,9 @@ $userName    = $_SESSION['nama'] ?? 'Pengguna';
 $cartCount = 0;
 if (!empty($_SESSION['keranjang']) && is_array($_SESSION['keranjang'])) {
     foreach ($_SESSION['keranjang'] as $itemCart) {
-        $cartCount += (int)($itemCart['qty'] ?? 1);
+        $cartCount += is_array($itemCart)
+            ? max(0, (int)($itemCart['qty'] ?? 1))
+            : max(0, (int)$itemCart);
     }
 }
 ?>
@@ -36,7 +38,7 @@ if (!empty($_SESSION['keranjang']) && is_array($_SESSION['keranjang'])) {
                     alt="Ruang Peran"
                     class="rp-brand-img"
                     onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
-                <span class="rp-brand-fallback" style="display:none;">
+                <span class="rp-brand-fallback rp-u-display-none">
                     <span class="rp-brand-badge">🎭</span> Ruang Peran
                 </span>
             </a>
@@ -54,6 +56,9 @@ if (!empty($_SESSION['keranjang']) && is_array($_SESSION['keranjang'])) {
                     <?php else: ?>
                         <li><a href="<?= $baseUrl ?>/index.php?page=home" class="<?= $activeMenu === 'home' ? 'active' : '' ?>">Beranda</a></li>
                         <li><a href="<?= $baseUrl ?>/index.php?page=katalog" class="<?= $activeMenu === 'katalog' ? 'active' : '' ?>">Katalog</a></li>
+                        <?php if ($isLoggedIn): ?>
+                            <li><a href="<?= $baseUrl ?>/index.php?page=penyewaan-saya" class="<?= $activeMenu === 'penyewaan-saya' ? 'active' : '' ?>">Pesanan Saya</a></li>
+                        <?php endif; ?>
                         <li><a href="<?= $baseUrl ?>/index.php?page=home#tentang">Tentang</a></li>
                         <li><a href="<?= $baseUrl ?>/index.php?page=home#cara-kerja">Cara Sewa</a></li>
                         <li><a href="#rpFooter">Kontak</a></li>
@@ -77,10 +82,11 @@ if (!empty($_SESSION['keranjang']) && is_array($_SESSION['keranjang'])) {
 
                 <?php if ($isLoggedIn): ?>
                     <div class="rp-user-menu">
-                        <a href="<?= $baseUrl ?>/index.php?page=dashboard" title="Ke Dashboard">
+                        <a href="<?= $baseUrl ?>/index.php?page=<?= $userRole === 'admin' ? 'dashboard' : 'profil' ?>"
+                            title="<?= $userRole === 'admin' ? 'Ke Dashboard' : 'Profil Saya' ?>">
                             <?= htmlspecialchars($userName, ENT_QUOTES, 'UTF-8') ?>
                         </a>
-                        <form method="post" action="<?= $baseUrl ?>/index.php?action=logout" style="margin:0;">
+                        <form method="post" action="<?= $baseUrl ?>/index.php?action=logout" class="rp-u-margin-0">
                             <button type="submit" class="rp-nav-logout">Keluar</button>
                         </form>
                     </div>

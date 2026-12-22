@@ -13,6 +13,7 @@ use App\Middleware\AuthMiddleware;
 use App\Entities\Denda;
 use App\Config\Database;
 use App\Entities\Pengiriman;
+use App\Entities\VarianBarang;
 
 class PenyewaanController extends BaseController
 {
@@ -25,11 +26,14 @@ class PenyewaanController extends BaseController
 
         if ($isAdmin) {
             $inventaris = new BarangInventaris();
+            $barangList = $inventaris->getAllFiltered('', '', '', null, null, true);
+
             $this->render('penyewaan/index', [
                 'loans'        => $trx->getAll(null, ''),
                 'activeStatus' => $status,
                 'penyewaList'  => (new Admin())->getAllPengguna(),
-                'barangList'   => $inventaris->getAllFiltered('', '', '', null, null, true),
+                'barangList'   => $barangList,
+                'varianMap'    => (new VarianBarang())->getByBarangIds(array_column($barangList, 'id_barang')),
                 'ongkirFlat'   => \App\Services\ProsesPenyewaan::ONGKIR_FLAT,
             ]);
             return;
@@ -43,10 +47,23 @@ class PenyewaanController extends BaseController
 
     public function create(): void
     {
-        $idBarang = trim($_GET['id_barang'] ?? '');
+        $idVarian = trim((string)($_GET['id_varian'] ?? ''));
+        $idBarang = trim((string)($_GET['id_barang'] ?? ''));
+
         if (!isset($_SESSION['id_pengguna'])) {
-            $_SESSION['redirect_after_login'] = 'page=penyewaan-create&id_barang=' . urlencode($idBarang);
+            $target = $idVarian !== ''
+                ? 'page=penyewaan-create&id_varian=' . urlencode($idVarian)
+                : 'page=penyewaan-create&id_barang=' . urlencode($idBarang);
+            $_SESSION['redirect_after_login'] = $target;
             $this->redirect('page=login&auth_required=1');
+        }
+
+        $varianEntity = new VarianBarang();
+        if ($idVarian !== '') {
+            $varian = $varianEntity->findById($idVarian);
+            if ($varian) {
+                $idBarang = (string)$varian['id_barang'];
+            }
         }
 
         $barang = (new BarangInventaris())->findRowById($idBarang);
@@ -54,16 +71,28 @@ class PenyewaanController extends BaseController
             $this->redirect('page=katalog&error=' . urlencode('Barang tidak tersedia atau stok habis.'));
         }
 
+        $daftarVarian = $varianEntity->getByBarang($idBarang);
+        if ($idVarian === '') {
+            foreach ($daftarVarian as $v) {
+                if ((int)$v['jumlah_tersedia'] > 0) {
+                    $idVarian = (string)$v['id_varian'];
+                    break;
+                }
+            }
+        }
+
         $userProfile = Database::fetchOne(
-            "SELECT nama, email, no_telp FROM pengguna WHERE id_pengguna = :id",
+            "SELECT nama, email, no_telp, alamat FROM pengguna WHERE id_pengguna = :id",
             [':id' => $_SESSION['id_pengguna']]
         );
 
         $this->render('penyewaan/create', [
-            'barang'       => $barang,
-            'userProfile'  => $userProfile,
-            'ongkirFlat'   => \App\Services\ProsesPenyewaan::ONGKIR_FLAT,
-            'errorMessage' => $_GET['error'] ?? '',
+            'barang'           => $barang,
+            'daftarVarian'     => $daftarVarian,
+            'selectedVarianId' => $idVarian,
+            'userProfile'      => $userProfile,
+            'ongkirFlat'       => \App\Services\ProsesPenyewaan::ONGKIR_FLAT,
+            'errorMessage'     => $_GET['error'] ?? '',
         ]);
     }
 
@@ -78,10 +107,25 @@ class PenyewaanController extends BaseController
         $hasil = (new Penyewa((string)$_SESSION['id_pengguna']))->ajukanSewa($_POST);
         if (!$hasil['success']) {
             $idBarang = trim((string)($_POST['id_barang'] ?? ''));
-            $tujuan   = $idBarang !== ''
-                ? 'page=penyewaan-create&id_barang=' . urlencode($idBarang) . '&error=' . urlencode((string)$hasil['message'])
-                : 'page=katalog&error=' . urlencode((string)$hasil['message']);
+            $idVarian = trim((string)($_POST['id_varian'] ?? ''));
+            if ($idVarian !== '') {
+                $tujuan = 'page=penyewaan-create&id_varian=' . urlencode($idVarian) . '&error=' . urlencode((string)$hasil['message']);
+            } elseif ($idBarang !== '') {
+                $tujuan = 'page=penyewaan-create&id_barang=' . urlencode($idBarang) . '&error=' . urlencode((string)$hasil['message']);
+            } else {
+                $tujuan = 'page=katalog&error=' . urlencode((string)$hasil['message']);
+            }
             $this->redirect($tujuan);
+        }
+
+        if (
+            (($_POST['simpan_alamat_profil'] ?? '') === '1')
+            && (trim((string)($_POST['metode_pengambilan'] ?? '')) === 'Dikirim')
+        ) {
+            $alamatInput = trim((string)($_POST['alamat_pengiriman'] ?? ''));
+            if ($alamatInput !== '') {
+                (new \App\Entities\Pengguna())->updateAlamat((string)$_SESSION['id_pengguna'], $alamatInput);
+            }
         }
 
         $idPenyewaan = (string)($hasil['id_penyewaan'] ?? '');
@@ -170,7 +214,7 @@ class PenyewaanController extends BaseController
         ]);
     }
 
-    /** FR-10, FR-12, FR-14: Proses Simpan Pengembalian & Kondisi Barang */
+
     public function pengembalianStore(): void
     {
         AuthMiddleware::check(true);
@@ -181,7 +225,7 @@ class PenyewaanController extends BaseController
             : 'page=pengembalian&error=' . urlencode('Gagal mencatat pengembalian barang. Pastikan transaksi masih aktif.'));
     }
 
-    /** FR-13: Laporan Inventaris & Penyewaan */
+
     public function laporan(): void
     {
         AuthMiddleware::check(true);
@@ -191,7 +235,7 @@ class PenyewaanController extends BaseController
         ]);
     }
 
-    /** Halaman Daftar Denda (Admin melihat semua & pelunasan; Penyewa melihat denda miliknya) */
+
     public function denda(): void
     {
         AuthMiddleware::check();
@@ -218,7 +262,7 @@ class PenyewaanController extends BaseController
         ]);
     }
 
-    /** Admin mencatat denda manual (misal kerusakan/kehilangan barang) */
+
     public function dendaStore(): void
     {
         AuthMiddleware::check(true);
@@ -234,29 +278,30 @@ class PenyewaanController extends BaseController
         $this->redirect('page=denda');
     }
 
-    /** Halaman Keranjang penyewaan Multi-Barang */
+
+
     public function keranjang(): void
     {
-        $keranjang  = $_SESSION['keranjang'] ?? [];
-        $ukuranMap  = $_SESSION['keranjang_ukuran'] ?? [];
-        $inventaris = new BarangInventaris();
-        $cartItems  = [];
+        $keranjang    = $_SESSION['keranjang'] ?? [];
+        $varianEntity = new VarianBarang();
+        $cartItems    = [];
 
-        foreach ($keranjang as $idBarang => $qty) {
-            $row = $inventaris->findRowById((string)$idBarang);
+        foreach ($keranjang as $idVarian => $qty) {
+            $row = $varianEntity->findById((string)$idVarian);
             if ($row && (int)$row['jumlah_tersedia'] > 0) {
                 $row['qty_keranjang']    = min((int)$qty, (int)$row['jumlah_tersedia']);
-                $row['ukuran_keranjang'] = $ukuranMap[$idBarang] ?? '-';
-                $cartItems[] = $row;
+                $row['ukuran_keranjang'] = (string)$row['ukuran'];
+                $cartItems[]             = $row;
             } else {
-                unset($_SESSION['keranjang'][$idBarang], $_SESSION['keranjang_ukuran'][$idBarang]);
+                unset($_SESSION['keranjang'][$idVarian]);
             }
         }
+        unset($_SESSION['keranjang_ukuran']);
 
         $userProfile = null;
         if (isset($_SESSION['id_pengguna'])) {
-            $userProfile = \App\Config\Database::fetchOne(
-                "SELECT nama, email, no_telp FROM pengguna WHERE id_pengguna = :id",
+            $userProfile = Database::fetchOne(
+                "SELECT nama, email, no_telp, alamat FROM pengguna WHERE id_pengguna = :id",
                 [':id' => $_SESSION['id_pengguna']]
             );
         }
@@ -265,27 +310,35 @@ class PenyewaanController extends BaseController
             'cartItems'    => $cartItems,
             'userProfile'  => $userProfile,
             'errorMessage' => $_GET['error'] ?? '',
-            'ongkirFlat' => \App\Services\ProsesPenyewaan::ONGKIR_FLAT,
+            'ongkirFlat'   => \App\Services\ProsesPenyewaan::ONGKIR_FLAT,
             'infoMessage'  => isset($_GET['added']) ? 'Barang berhasil ditambahkan ke keranjang.' : '',
         ]);
     }
 
-    /** Menambahkan barang ke $_SESSION['keranjang'] tanpa wajib login */
+
     public function keranjangTambah(): void
     {
         $this->requirePost();
 
-        $idBarang = trim((string)($_POST['id_barang'] ?? ''));
-        $jumlah   = max(1, (int)($_POST['jml_disewa'] ?? 1));
-        $ukuran   = trim((string)($_POST['ukuran'] ?? ''));
-        $barang   = (new BarangInventaris())->findRowById($idBarang);
+        $idVarian     = trim((string)($_POST['id_varian'] ?? ''));
+        $idBarang     = trim((string)($_POST['id_barang'] ?? ''));
+        $jumlah       = max(1, (int)($_POST['jml_disewa'] ?? 1));
+        $varianEntity = new VarianBarang();
 
-        if ($barang && (int)$barang['jumlah_tersedia'] > 0) {
-            $saatIni = (int)($_SESSION['keranjang'][$idBarang] ?? 0);
-            $_SESSION['keranjang'][$idBarang] = min((int)$barang['jumlah_tersedia'], $saatIni + $jumlah);
-            if ($ukuran !== '') {
-                $_SESSION['keranjang_ukuran'][$idBarang] = $ukuran;
+        if ($idVarian === '' && $idBarang !== '') {
+            $daftarVarian = $varianEntity->getByBarang($idBarang);
+            if (count($daftarVarian) === 1) {
+                $idVarian = (string)$daftarVarian[0]['id_varian'];
+            } else {
+                $this->redirect('page=inventaris-detail&id=' . urlencode($idBarang) . '&pilih_ukuran=1');
             }
+        }
+
+        $varian = $varianEntity->findById($idVarian);
+        if ($varian && (int)$varian['jumlah_tersedia'] > 0) {
+            $idBarang = (string)$varian['id_barang'];
+            $saatIni  = (int)($_SESSION['keranjang'][$idVarian] ?? 0);
+            $_SESSION['keranjang'][$idVarian] = min((int)$varian['jumlah_tersedia'], $saatIni + $jumlah);
         }
 
         $asal = trim((string)($_POST['redirect_to'] ?? 'katalog'));
@@ -297,7 +350,6 @@ class PenyewaanController extends BaseController
         $this->redirect('page=katalog&added=1');
     }
 
-    /** Mengubah jumlah item di dalam keranjang */
     public function keranjangUpdate(): void
     {
         $this->requirePost();
@@ -307,34 +359,33 @@ class PenyewaanController extends BaseController
             $this->redirect('page=keranjang');
         }
 
-        $inventaris = new BarangInventaris();
-
-        foreach ($quantities as $idBarang => $qty) {
-            $idBarang = trim((string)$idBarang);
+        $varianEntity = new VarianBarang();
+        foreach ($quantities as $idVarian => $qty) {
+            $idVarian = trim((string)$idVarian);
             $qty      = (int)$qty;
             if ($qty <= 0) {
-                unset($_SESSION['keranjang'][$idBarang], $_SESSION['keranjang_ukuran'][$idBarang]);
+                unset($_SESSION['keranjang'][$idVarian]);
                 continue;
             }
-            $barang = $inventaris->findRowById($idBarang);
-            if ($barang && (int)$barang['jumlah_tersedia'] > 0) {
-                $_SESSION['keranjang'][$idBarang] = min((int)$barang['jumlah_tersedia'], $qty);
+            $varian = $varianEntity->findById($idVarian);
+            if ($varian && (int)$varian['jumlah_tersedia'] > 0) {
+                $_SESSION['keranjang'][$idVarian] = min((int)$varian['jumlah_tersedia'], $qty);
+            } else {
+                unset($_SESSION['keranjang'][$idVarian]);
             }
         }
         $this->redirect('page=keranjang');
     }
 
-    /** Menghapus 1 item dari keranjang */
     public function keranjangHapus(): void
     {
         $this->requirePost();
 
-        $idBarang = trim((string)($_POST['id_barang'] ?? ''));
-        unset($_SESSION['keranjang'][$idBarang], $_SESSION['keranjang_ukuran'][$idBarang]);
+        $idVarian = trim((string)($_POST['id_varian'] ?? ''));
+        unset($_SESSION['keranjang'][$idVarian]);
         $this->redirect('page=keranjang');
     }
 
-    /** Checkout keranjang: wajib login saat pengajuan dikirim */
     public function keranjangCheckout(): void
     {
         $this->requirePost();
@@ -350,6 +401,17 @@ class PenyewaanController extends BaseController
         if (!$hasil['success']) {
             $this->redirect('page=keranjang&error=' . urlencode($hasil['message']));
         }
+
+        if (
+            (($_POST['simpan_alamat_profil'] ?? '') === '1')
+            && (trim((string)($_POST['metode_pengambilan'] ?? '')) === 'Dikirim')
+        ) {
+            $alamatInput = trim((string)($_POST['alamat_pengiriman'] ?? ''));
+            if ($alamatInput !== '') {
+                (new \App\Entities\Pengguna())->updateAlamat((string)$_SESSION['id_pengguna'], $alamatInput);
+            }
+        }
+
         unset($_SESSION['keranjang'], $_SESSION['keranjang_ukuran']);
 
         $idPenyewaan = (string)($hasil['id_penyewaan'] ?? '');
@@ -360,7 +422,7 @@ class PenyewaanController extends BaseController
     }
 
 
-    /** Admin memverifikasi bukti pembayaran sewa ('Lunas' atau 'Tolak') */
+
     public function verifikasiBayar(): void
     {
         AuthMiddleware::check(true);
@@ -377,7 +439,7 @@ class PenyewaanController extends BaseController
         $this->redirect($tujuan);
     }
 
-    /** Admin memverifikasi bukti pembayaran denda ('Dibayar' atau 'Tolak') */
+
     public function dendaLunasi(): void
     {
         AuthMiddleware::check(true);

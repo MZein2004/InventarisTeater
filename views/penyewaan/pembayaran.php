@@ -65,7 +65,7 @@ $statusAlertClass = match (strtolower(trim($statusBayar))) {
                 <p class="rp-pay-label">Total yang Harus Dibayar</p>
                 <p class="rp-pay-amount">Rp <?= number_format($totalBayar, 0, ',', '.') ?></p>
                 <?php if ($isDikirim): ?>
-                    <p class="rp-pay-meta" style="margin-bottom:4px;">
+                    <p class="rp-pay-meta rp-u-margin-bottom-4px">
                         Subtotal sewa: Rp <?= number_format($subtotalSewa, 0, ',', '.') ?>
                         &bull; Ongkir: Rp <?= number_format($biayaKirim, 0, ',', '.') ?>
                     </p>
@@ -130,17 +130,17 @@ $statusAlertClass = match (strtolower(trim($statusBayar))) {
                 <div class="rp-pay-dest-box">
                     <p class="rp-pay-label">Detail Pengiriman (<?= htmlspecialchars($statusKirim, ENT_QUOTES, 'UTF-8') ?>)</p>
                     <?php if ($namaPenerima !== '' || $telpPenerima !== ''): ?>
-                        <p class="rp-pay-muted" style="margin:0 0 4px;">
+                        <p class="rp-pay-muted rp-u-margin-0-0-4px">
                             Penerima: <strong><?= htmlspecialchars(trim($namaPenerima . ($telpPenerima !== '' ? ' • ' . $telpPenerima : '')), ENT_QUOTES, 'UTF-8') ?></strong>
                         </p>
                     <?php endif; ?>
                     <?php if ($alamatKirim !== ''): ?>
-                        <p class="rp-pay-muted" style="margin:0 0 4px;">
+                        <p class="rp-pay-muted rp-u-margin-0-0-4px">
                             Alamat: <?= htmlspecialchars($alamatKirim, ENT_QUOTES, 'UTF-8') ?>
                         </p>
                     <?php endif; ?>
                     <?php if ($kurir !== '' || $noResi !== ''): ?>
-                        <p class="rp-pay-muted" style="margin:0;">
+                        <p class="rp-pay-muted rp-u-margin-0">
                             Ekspedisi: <?= htmlspecialchars(trim($kurir . ($noResi !== '' ? ' / Resi: ' . $noResi : '')), ENT_QUOTES, 'UTF-8') ?>
                         </p>
                     <?php endif; ?>

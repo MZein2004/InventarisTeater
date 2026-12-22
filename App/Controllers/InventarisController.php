@@ -10,10 +10,12 @@ use App\Entities\BarangInventaris;
 use App\Entities\Kostum;
 use App\Entities\Properti;
 use App\Middleware\AuthMiddleware;
+use App\Entities\VarianBarang;
 
 class InventarisController extends BaseController
 {
     private BarangInventaris $inventaris;
+    private VarianBarang $varian;
 
     private const CLASS_MAP = [
         'KAT00001' => Kostum::class,
@@ -24,6 +26,7 @@ class InventarisController extends BaseController
     {
         parent::__construct();
         $this->inventaris = new BarangInventaris();
+        $this->varian     = new VarianBarang();
     }
 
     private function buatEntitasBarang(array $data): BarangInventaris
@@ -35,11 +38,19 @@ class InventarisController extends BaseController
     public function index(): void
     {
         AuthMiddleware::check(true);
+        $items     = $this->inventaris->getAllFiltered(trim($_GET['q'] ?? ''), trim($_GET['kategori'] ?? ''), trim($_GET['status'] ?? ''));
+        $varianMap = $this->varian->getByBarangIds(array_column($items, 'id_barang'));
+        foreach ($items as &$row) {
+            $row['varian_list'] = $varianMap[(string)$row['id_barang']] ?? [];
+        }
+        unset($row);
+
         $this->render('inventaris/index', [
-            'items'     => $this->inventaris->getAllFiltered(trim($_GET['q'] ?? ''), trim($_GET['kategori'] ?? ''), trim($_GET['status'] ?? '')),
+            'items'     => $items,
             'kategoris' => $this->inventaris->getAllKategori(),
         ]);
     }
+
     public function home(): void
     {
         $this->render('home', [
@@ -71,20 +82,25 @@ class InventarisController extends BaseController
 
     public function detail(): void
     {
-        $barang = $this->inventaris->findRowById(trim($_GET['id'] ?? ''));
+        $id     = trim($_GET['id'] ?? '');
+        $barang = $this->inventaris->findRowById($id);
         if (!$barang) {
             http_response_code(404);
             exit('Data barang tidak ditemukan.');
         }
-        $this->render('inventaris/detail', ['barang' => $barang]);
+        $this->render('inventaris/detail', [
+            'barang'       => $barang,
+            'daftarVarian' => $this->varian->getByBarang($id),
+        ]);
     }
 
     public function create(): void
     {
         AuthMiddleware::check(true);
         $this->render('inventaris/form', [
-            'kategoris' => $this->inventaris->getAllKategori(),
-            'barang'    => null,
+            'kategoris'    => $this->inventaris->getAllKategori(),
+            'barang'       => null,
+            'daftarVarian' => [],
         ]);
     }
 
@@ -105,14 +121,16 @@ class InventarisController extends BaseController
     public function edit(): void
     {
         AuthMiddleware::check(true);
-        $barang = $this->inventaris->findRowById(trim($_GET['id'] ?? ''));
+        $id     = trim($_GET['id'] ?? '');
+        $barang = $this->inventaris->findRowById($id);
         if (!$barang) {
             http_response_code(404);
             exit('Barang tidak ditemukan.');
         }
         $this->render('inventaris/form', [
-            'kategoris' => $this->inventaris->getAllKategori(),
-            'barang'    => $barang,
+            'kategoris'    => $this->inventaris->getAllKategori(),
+            'barang'       => $barang,
+            'daftarVarian' => $this->varian->getByBarang($id),
         ]);
     }
     public function update(): void
@@ -141,8 +159,11 @@ class InventarisController extends BaseController
         try {
             $this->inventaris->hapus($id);
             $this->redirect('page=inventaris');
-        } catch (\Throwable $e) {
+        } catch (\RuntimeException $e) {
             $this->redirect('page=inventaris&error=' . urlencode($e->getMessage()));
+        } catch (\Throwable $e) {
+            error_log('[InventarisController::delete] ' . $e->getMessage());
+            $this->redirect('page=inventaris&error=' . urlencode('Gagal menghapus barang. Silakan coba lagi.'));
         }
     }
 
@@ -150,15 +171,19 @@ class InventarisController extends BaseController
     {
         AuthMiddleware::check(true);
         $this->requirePost();
-        $id  = trim($_POST['id_barang'] ?? '');
-        $jml = max(1, (int)($_POST['jumlah_pulih'] ?? 1));
-        if ($id !== '') {
-            $this->inventaris->selesaiPerbaikan($id, $jml);
+        $idVarian = trim((string)($_POST['id_varian'] ?? ''));
+        $idBarang = trim((string)($_POST['id_barang'] ?? ''));
+        $jml      = max(1, (int)($_POST['jumlah_pulih'] ?? 1));
+
+        if ($idVarian !== '') {
+            $this->varian->selesaiPerbaikanVarian($idVarian, $jml);
+        } elseif ($idBarang !== '') {
+            $this->inventaris->selesaiPerbaikan($idBarang, $jml);
         }
         $this->redirect('page=inventaris');
     }
 
-    /* ================= KELOLA KATEGORI (FR-03) ================= */
+
 
     public function kategori(): void
     {

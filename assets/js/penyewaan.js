@@ -226,7 +226,6 @@
 
         const harga = parseFloat(card.dataset.harga || '0');
         const ongkirFlat = Math.max(0, parseFloat(card.dataset.ongkir || '0'));
-       const stokHabis =  $stokHabis ? 'true' : 'false' ;
 
         const qtyInput = document.getElementById('jml_disewa');
         const tglMulai = document.getElementById('tgl_rencana_sewa');
@@ -254,6 +253,7 @@
 
         function updateRingkasan() {
             const checked = document.querySelector('input[name="metode_pengambilan"]:checked');
+            const stokHabis = Math.max(0, parseInt(card.dataset.stok || '0', 10)) === 0;
             const dikirim = !stokHabis && checked && checked.value === 'Dikirim';
 
             if (wrapAlamat) {
@@ -283,3 +283,114 @@
 
         updateRingkasan();
     })();
+    window.gantiVarianCreate = function (sel) {
+        const opt = sel.options[sel.selectedIndex];
+        if (!opt) return;
+
+        const stok = Math.max(0, parseInt(opt.dataset.stok || '0', 10));
+        const input = document.getElementById('jml_disewa');
+        const card = document.getElementById('ringkasanCreateCard');
+        if (card) card.dataset.stok = String(stok);
+        if (input) {
+            input.max = String(stok);
+            if (stok > 0) {
+                const jumlahSaatIni = parseInt(input.value || '1', 10);
+                input.value = String(Math.min(stok, Math.max(1, jumlahSaatIni)));
+            } else {
+                input.value = '0';
+            }
+            input.dispatchEvent(new Event('input'));
+        }
+
+        const teks = document.getElementById('createStokTeks');
+        if (teks) teks.textContent = String(stok);
+    };
+        function muatVarianAdminSewa(idBarang) {
+            const selVarian = document.getElementById('adminSewaVarian');
+            const inpJumlah = document.getElementById('adminSewaJumlah');
+            const hint = document.getElementById('adminSewaVarianHint');
+            if (!selVarian) return;
+
+            selVarian.innerHTML = '';
+            if (hint) hint.textContent = '';
+
+            if (!idBarang) {
+                selVarian.innerHTML = '<option value="">-- Pilih Barang Terlebih Dahulu --</option>';
+                if (inpJumlah) inpJumlah.removeAttribute('max');
+                return;
+            }
+
+            const list = (window.VARIAN_BY_BARANG && window.VARIAN_BY_BARANG[idBarang]) || [];
+            if (list.length === 0) {
+                selVarian.innerHTML = '<option value="">-- Belum Ada Varian untuk Barang Ini --</option>';
+                if (inpJumlah) inpJumlah.removeAttribute('max');
+                if (hint) hint.textContent = 'Tambahkan minimal 1 varian ukuran di menu Inventaris terlebih dahulu.';
+                return;
+            }
+
+            let firstAvailable = '';
+            list.forEach(function (v) {
+                const stok = Math.max(0, parseInt(v.jumlah_tersedia || '0', 10));
+                const opt = document.createElement('option');
+                opt.value = v.id_varian;
+                opt.dataset.stok = String(stok);
+                opt.textContent = v.ukuran + ' (Tersedia: ' + stok + ' unit)';
+                if (stok <= 0) {
+                    opt.disabled = true;
+                } else if (firstAvailable === '') {
+                    firstAvailable = v.id_varian;
+                }
+                selVarian.appendChild(opt);
+            });
+
+            if (firstAvailable !== '') {
+                selVarian.value = firstAvailable;
+                terapkanStokVarianAdminSewa(selVarian);
+            } else {
+                const optHabis = document.createElement('option');
+                optHabis.value = '';
+                optHabis.textContent = '-- Semua Varian Sedang Habis --';
+                optHabis.selected = true;
+                selVarian.insertBefore(optHabis, selVarian.firstChild);
+                if (inpJumlah) inpJumlah.max = '0';
+                if (hint) hint.textContent = 'Tidak ada ukuran yang tersedia saat ini.';
+            }
+        }
+
+        function terapkanStokVarianAdminSewa(selVarian) {
+            const inpJumlah = document.getElementById('adminSewaJumlah');
+            const hint = document.getElementById('adminSewaVarianHint');
+            if (!selVarian || !inpJumlah) return;
+
+            const opt = selVarian.options[selVarian.selectedIndex];
+            const stok = opt && opt.value ? Math.max(0, parseInt(opt.dataset.stok || '0', 10)) : 0;
+
+            if (stok > 0) {
+                inpJumlah.max = String(stok);
+                const cur = parseInt(inpJumlah.value || '1', 10);
+                if (cur > stok) inpJumlah.value = String(stok);
+                if (cur < 1) inpJumlah.value = '1';
+                if (hint) hint.textContent = 'Maksimal ' + stok + ' unit untuk ukuran yang dipilih.';
+            } else {
+                inpJumlah.removeAttribute('max');
+                if (hint) hint.textContent = '';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const selBarang = document.getElementById('adminSewaBarang');
+            if (!selBarang) return;
+
+            if (selBarang.value) {
+                muatVarianAdminSewa(selBarang.value);
+            }
+
+            const form = selBarang.closest('form');
+            if (form) {
+                form.addEventListener('reset', function () {
+                    setTimeout(function () {
+                        muatVarianAdminSewa(selBarang.value || '');
+                    }, 0);
+                });
+            }
+        });

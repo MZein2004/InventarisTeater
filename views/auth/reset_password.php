@@ -33,7 +33,7 @@ $csrfToken = $_SESSION['csrf_token'];
             <a href="<?= $baseUrl ?>/index.php?page=home" class="rp-brand">
                 <img src="<?= $baseUrl ?>/assets/images/logo-ruang-peran.png" alt="Ruang Peran" class="rp-brand-img">
             </a>
-            <a href="<?= $baseUrl ?>/index.php?page=login" class="rp-btn-outline" style="border-radius:999px;">Batal</a>
+            <a href="<?= $baseUrl ?>/index.php?page=login" class="rp-btn-outline rp-u-border-radius-999px">Batal</a>
         </div>
     </header>
 
@@ -95,12 +95,12 @@ $csrfToken = $_SESSION['csrf_token'];
                     </div>
                 </div>
 
-                <button type="submit" class="rp-btn-primary" style="border-radius:16px; height:52px; margin-top:8px;">
+                <button type="submit" class="rp-btn-primary rp-u-border-radius-16px rp-u-height-52px rp-u-margin-top-8px">
                     Simpan Password Baru
                 </button>
             </form>
 
-            <div class="rp-auth-links-row" style="text-align:center; margin-top:18px; margin-bottom:0;">
+            <div class="rp-auth-links-row rp-u-text-align-center rp-u-margin-top-18px rp-u-margin-bottom-0">
                 <a href="<?= $baseUrl ?>/index.php?page=login">Batal mengubah password? <strong>Kembali ke Login</strong></a>
             </div>
         </section>

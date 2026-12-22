@@ -17,6 +17,23 @@ function gantiFotoUtama(btn, src) {
         input.value = Math.min(max, Math.max(min, val));
     }
 
+   function pilihVarianDetail(radio) {
+        if (!radio) return;
+        const stok   = Math.max(1, parseInt(radio.dataset.stok || '1', 10));
+        const ukuran = radio.dataset.ukuran || '';
+        const input  = document.getElementById('inputQtyDetail');
+        if (input) {
+            input.max = stok;
+            const current = parseInt(input.value || '1', 10);
+            if (current > stok) input.value = stok;
+            if (current < 1) input.value = 1;
+        }
+        const badge = document.getElementById('rpStockBadge');
+        if (badge) {
+            badge.textContent = '\u25CF Tersedia (' + stok + ' unit untuk ukuran ' + ukuran + ')';
+        }
+    }
+
     function bukaTab(btn, panelId) {
         document.querySelectorAll('.rp-tab-btn').forEach(el => el.classList.remove('active'));
         document.querySelectorAll('.rp-tab-panel').forEach(el => el.classList.remove('active'));
@@ -33,5 +50,9 @@ function gantiFotoUtama(btn, src) {
             formSewa.addEventListener('submit', function() {
                 sessionStorage.setItem('rp_durasi_pilihan', selectDurasi.value);
             });
+        }
+        const radioAktif = document.querySelector('input[name="id_varian"]:checked');
+        if (radioAktif) {
+            pilihVarianDetail(radioAktif);
         }
     })();

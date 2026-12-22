@@ -21,9 +21,9 @@ class FileUploadValidator
         $this->maxBytes = $maxSizeMb * 1024 * 1024;
     }
 
-    /**
-     * @param array<string, mixed> $file
-     */
+
+
+
     public function validateAndStoreImage(array $file, string $destinationDir): string
     {
         if (!isset($file['error']) || is_array($file['error'])) {

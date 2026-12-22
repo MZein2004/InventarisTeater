@@ -70,7 +70,7 @@ class AuthController extends BaseController
         $rateLimiter->clear($email);
         \App\Middleware\SecurityMiddleware::regenerateSessionOnLogin();
 
-        // Simpan data sesi setelah ID sesi dirotasi (anti Session Fixation)
+
         $_SESSION['id_pengguna'] = (string)$user['id_pengguna'];
         $_SESSION['nama']        = (string)$user['nama'];
         $_SESSION['no_id']       = (string)$user['no_id'];
@@ -86,10 +86,11 @@ class AuthController extends BaseController
             'page=keranjang',
             'page=penyewaan-saya',
             'page=katalog',
+            'page=profil',
         ];
 
         $isAllowedRedirect = in_array($tujuanRedirect, $allowedRedirects, true)
-            || preg_match('/^page=penyewaan-create&id_barang=[A-Za-z0-9_-]+$/', $tujuanRedirect) === 1;
+            || preg_match('/^page=penyewaan-create&(id_barang|id_varian)=[A-Za-z0-9_-]+$/', $tujuanRedirect) === 1;
 
         if ($tujuanRedirect !== '' && $isAllowedRedirect && $user['role'] !== 'admin') {
             $this->redirect($tujuanRedirect);
@@ -129,7 +130,7 @@ class AuthController extends BaseController
         if ($penyewa->findByEmail($email)) {
             $this->redirect('page=register&error=' . urlencode('Email sudah terdaftar. Silakan gunakan email lain.'));
         }
-        if ($penyewa->findByNoId($noId)) { // sesuaikan jika nama method di Pengguna.php berbeda
+        if ($penyewa->findByNoId($noId)) {
             $this->redirect('page=register&error=' . urlencode('Nomor identitas (NIM / NIK) sudah terdaftar.'));
         }
 
@@ -139,9 +140,9 @@ class AuthController extends BaseController
         $this->redirect('page=login&registered=1');
     }
 
-/* ================= ALUR RESET PASSWORD ================= */
 
-    /** Langkah 1: Halaman meminta input email & nomor identitas akun */
+
+
     public function showLupaPassword(): void
     {
         if (isset($_SESSION['id_pengguna'])) {
@@ -153,7 +154,7 @@ class AuthController extends BaseController
         ]);
     }
 
-    /** Langkah 2: Mencocokkan email + no_id dengan rate limiting dan sesi 10 menit */
+
     public function cekEmailReset(): void
     {
         $this->requirePost();
@@ -195,7 +196,7 @@ class AuthController extends BaseController
         $this->redirect('page=reset-password');
     }
 
-    /** Langkah 3: Halaman mengisi password baru */
+
     public function showResetPassword(): void
     {
         if (empty($_SESSION['reset_user_id']) || time() > (int)($_SESSION['reset_expires_at'] ?? 0)) {
@@ -211,7 +212,7 @@ class AuthController extends BaseController
         ]);
     }
 
-    /** Langkah 4: Menyimpan password baru dan kembali ke halaman login */
+
     public function prosesResetPassword(): void
     {
         $this->requirePost();
@@ -234,7 +235,7 @@ class AuthController extends BaseController
             $this->redirect('page=reset-password&error=' . urlencode('Konfirmasi password baru tidak cocok.'));
         }
 
-        // Ganti baris lama menjadi 4 baris ini:
+
         $berhasil = (new Pengguna())->simpanPasswordBaru($idPengguna, $passwordBaru);
         if (!$berhasil) {
             $this->redirect('page=reset-password&error=' . urlencode('Gagal memperbarui password. Silakan coba lagi.'));

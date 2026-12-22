@@ -7,17 +7,17 @@ $userStats  = $userStats ?? ['aktif' => 0, 'menunggu' => 0, 'riwayat' => 0];
 require __DIR__ . '/../layouts/header.php';
 ?>
 
-<section class="rp-hero" style="min-height: 300px; background-image: linear-gradient(90deg, rgba(20,5,4,0.90) 0%, rgba(20,5,4,0.68) 60%, rgba(20,5,4,0.28) 100%), url('<?= $baseUrl ?>/assets/images/hero-teater.png');">
-    <div class="rp-hero-inner" style="padding: 44px 24px;">
+<section class="rp-hero rp-hero--dashboard">
+    <div class="rp-hero-inner rp-u-padding-44px-24px">
         <div class="rp-hero-content">
             <span class="rp-hero-eyebrow">AREA PENYEWA</span>
-            <h1 style="font-size: clamp(28px, 3.6vw, 42px);">Selamat Datang, <?= htmlspecialchars($namaUser, ENT_QUOTES, 'UTF-8') ?></h1>
+            <h1 class="rp-u-font-size-clamp-28px-3-6vw-42px">Selamat Datang, <?= htmlspecialchars($namaUser, ENT_QUOTES, 'UTF-8') ?></h1>
             <p>Pantau pengajuan penyewaan kostum dan properti teater Anda, serta kelola riwayat transaksi.</p>
-            <div style="display:flex; flex-wrap:wrap; gap:12px;">
-                <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-hero-cta" style="padding:12px 24px; font-size:14px;">
+            <div class="rp-u-display-flex rp-u-flex-wrap-wrap rp-u-gap-12px">
+                <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-hero-cta rp-u-padding-12px-24px rp-u-font-size-14px">
                     Jelajahi Katalog <span>&rarr;</span>
                 </a>
-                <a href="<?= $baseUrl ?>/index.php?page=penyewaan-saya" class="rp-btn-outline" style="border-radius:999px; background:rgba(255,255,255,0.12); color:#FFFFFF; border-color:rgba(255,255,255,0.35);">
+                <a href="<?= $baseUrl ?>/index.php?page=penyewaan-saya" class="rp-btn-outline rp-u-border-radius-999px rp-u-background-rgba-255-255-255-0-12 rp-u-color-ffffff rp-u-border-color-rgba-255-255-255-0-35">
                     Riwayat Penyewaan
                 </a>
             </div>
@@ -25,7 +25,7 @@ require __DIR__ . '/../layouts/header.php';
     </div>
 </section>
 
-<div class="rp-container" style="padding-top: 32px;">
+<div class="rp-container rp-u-padding-top-32px">
     <section class="rp-inv-stats-3" aria-label="Statistik Penyewaan Saya">
         <article class="rp-inv-stat-card is-featured">
             <div class="rp-inv-stat-top">
@@ -63,13 +63,13 @@ require __DIR__ . '/../layouts/header.php';
         </article>
     </section>
 
-    <section class="rp-form-section" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+    <section class="rp-form-section rp-u-display-flex rp-u-justify-content-space-between rp-u-align-items-center rp-u-flex-wrap-wrap rp-u-gap-16px">
         <div>
-            <h2 class="rp-section-heading" style="margin-bottom:4px;">Akses Cepat Akun</h2>
-            <p style="margin:0; font-size:13.5px; color:var(--rp-muted);">Kelola transaksi penyewaan, cek tagihan denda, atau perbarui data kontak Anda.</p>
+            <h2 class="rp-section-heading rp-u-margin-bottom-4px">Akses Cepat Akun</h2>
+            <p class="rp-u-margin-0 rp-u-font-size-13-5px rp-u-color-var-rp-muted">Kelola transaksi penyewaan, cek tagihan denda, atau perbarui data kontak Anda.</p>
         </div>
 
-        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+        <div class="rp-u-display-flex rp-u-flex-wrap-wrap rp-u-gap-10px">
             <a href="<?= $baseUrl ?>/index.php?page=penyewaan-saya" class="rp-btn-outline">Penyewaan Saya</a>
             <a href="<?= $baseUrl ?>/index.php?page=denda" class="rp-btn-outline">Tagihan Denda</a>
             <a href="<?= $baseUrl ?>/index.php?page=profil" class="rp-btn-outline">Profil Akun</a>

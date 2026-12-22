@@ -79,7 +79,7 @@ $errorMessage = $errorMessage ?? '';
                     </div>
                 </div>
 
-                <button type="submit" class="rp-btn-primary" style="border-radius:16px; height:52px; margin-top:8px;">Daftar Sekarang</button>
+                <button type="submit" class="rp-btn-primary rp-u-border-radius-16px rp-u-height-52px rp-u-margin-top-8px">Daftar Sekarang</button>
             </form>
         </section>
     </main>

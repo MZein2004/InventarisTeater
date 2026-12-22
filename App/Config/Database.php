@@ -12,12 +12,13 @@ class Database
 {
     private static ?PDO $pdo = null;
 
-    // Whitelist tabel dan kolom yang diizinkan untuk generateId()
+
     private const ALLOWED_ID_TARGETS = [
         'pengguna'          => ['id_pengguna'],
         'kategori'          => ['id_kategori'],
         'barang_inventaris' => ['id_barang'],
         'unit_barang'       => ['id_unit'],
+        'varian_barang'     => ['id_varian'],
         'penyewaan'         => ['id_penyewaan'],
         'detail_penyewaan'  => ['id_detail'],
         'pengiriman'        => ['id_pengiriman'],
@@ -28,11 +29,29 @@ class Database
     public static function getConnection(): PDO
     {
         if (self::$pdo === null) {
+            $appEnv      = strtolower((string)(getenv('APP_ENV') ?: 'development'));
+            $dbHost      = (string)(getenv('DB_HOST') ?: 'localhost');
+            $dbName      = (string)(getenv('DB_NAME') ?: 'db_penyewaanproperti');
+            $dbUser      = getenv('DB_USER');
+            $dbPassword  = getenv('DB_PASSWORD');
+
+            if (
+                $appEnv === 'production'
+                && ($dbUser === false || trim($dbUser) === '' || $dbPassword === false || $dbPassword === '')
+            ) {
+                error_log('[DB Configuration Error] Production database credentials are required.');
+                http_response_code(500);
+                exit('Konfigurasi database belum lengkap.');
+            }
+
+            $dbUser     = $dbUser === false ? 'root' : $dbUser;
+            $dbPassword = $dbPassword === false ? '' : $dbPassword;
+
             try {
                 self::$pdo = new PDO(
-                    'mysql:host=localhost;dbname=db_penyewaanproperti;charset=utf8mb4',
-                    'root',
-                    '',
+                    "mysql:host={$dbHost};dbname={$dbName};charset=utf8mb4",
+                    $dbUser,
+                    $dbPassword,
                     [
                         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

@@ -19,11 +19,21 @@ class TransaksiPenyewaan
         string $tglKembali,
         string $metodePembayaran = 'Transfer Bank',
         string $metodePengambilan = 'Ambil Sendiri',
-        array $dataPengiriman = []
+        array $dataPengiriman = [],
+        ?string $idVarian = null
     ): bool {
+        $vid = trim((string)($idVarian ?? ''));
+        if ($vid === '') {
+            $variants = (new VarianBarang())->getByBarang($idBarang);
+            if (count($variants) !== 1) {
+                return false;
+            }
+            $vid = (string)$variants[0]['id_varian'];
+        }
+
         return $this->buatTransaksiKeranjang(
             $idPengguna,
-            [$idBarang => $jumlah],
+            [$vid => $jumlah],
             $tglSewa,
             $tglKembali,
             $metodePembayaran,
@@ -32,10 +42,10 @@ class TransaksiPenyewaan
         );
     }
 
-    /**
-     * Menghitung subtotal per item (harga_sewa * jumlah * lama_hari) + ongkir (jika Dikirim).
-     * @param array<string, int> $itemsKeranjang
-     */
+
+
+
+
     public function buatTransaksiKeranjang(
         string $idPengguna,
         array $itemsKeranjang,
@@ -56,9 +66,9 @@ class TransaksiPenyewaan
         ) !== null;
     }
 
-    /**
-     * @param array<string, int> $itemsKeranjang
-     */
+
+
+
     public function buatTransaksiKeranjangDenganId(
         string $idPengguna,
         array $itemsKeranjang,
@@ -102,29 +112,30 @@ class TransaksiPenyewaan
         $pdo = Database::getConnection();
         try {
             $pdo->beginTransaction();
-            $idTransaksi = Database::generateId('penyewaan', 'id_penyewaan', 'SWA');
-            $inventaris  = new BarangInventaris();
-            $detailList  = [];
-            $totalBiaya  = 0.0;
+            $idTransaksi  = Database::generateId('penyewaan', 'id_penyewaan', 'SWA');
+            $varianEntity = new VarianBarang();
+            $detailList   = [];
+            $totalBiaya   = 0.0;
 
-            foreach ($itemsKeranjang as $idBarang => $jumlah) {
+            foreach ($itemsKeranjang as $idVarian => $jumlah) {
                 $qty = (int)$jumlah;
                 if ($qty < 1) {
-                    throw new Exception("Jumlah sewa untuk barang {$idBarang} tidak valid.");
+                    throw new Exception("Jumlah sewa untuk varian {$idVarian} tidak valid.");
                 }
-                $row = $inventaris->findRowById((string)$idBarang);
+                $row = $varianEntity->findById((string)$idVarian);
                 if (!$row) {
-                    throw new Exception("Barang {$idBarang} tidak ditemukan.");
+                    throw new Exception("Varian barang {$idVarian} tidak ditemukan.");
                 }
                 $hargaSatuan = (float)($row['harga_sewa'] ?? 0);
                 if ($hargaSatuan < 0) {
-                    throw new Exception("Harga sewa barang {$idBarang} tidak valid.");
+                    throw new Exception("Harga sewa varian {$idVarian} tidak valid.");
                 }
                 $subtotal    = $hargaSatuan * $qty * $lamaHari;
                 $totalBiaya += $subtotal;
 
                 $detailList[] = [
-                    'id_barang' => (string)$idBarang,
+                    'id_barang' => (string)$row['id_barang'],
+                    'id_varian' => (string)$row['id_varian'],
                     'jumlah'    => $qty,
                     'subtotal'  => $subtotal,
                 ];
@@ -157,7 +168,13 @@ class TransaksiPenyewaan
 
             $detailEntity = new DetailPenyewaan();
             foreach ($detailList as $dtl) {
-                if (!$detailEntity->simpanDetail($idTransaksi, $dtl['id_barang'], $dtl['jumlah'], $dtl['subtotal'])) {
+                if (!$detailEntity->simpanDetail(
+                    $idTransaksi,
+                    $dtl['id_barang'],
+                    $dtl['jumlah'],
+                    $dtl['subtotal'],
+                    $dtl['id_varian']
+                )) {
                     throw new Exception('Gagal menyimpan detail barang penyewaan.');
                 }
             }
@@ -210,10 +227,10 @@ class TransaksiPenyewaan
         return false;
     }
 
-    // 3. updateStatus(): kunci status saat ini & rapikan double-loop stok
+
     public function updateStatus(string $idTransaksi, string $statusBaru): bool
     {
-        if (!in_array($statusBaru, ['Disetujui', 'Disewa', 'Ditolak', 'Selesai'], true)) {
+        if (!in_array($statusBaru, ['Disetujui', 'Disewa', 'Ditolak'], true)) {
             return false;
         }
 
@@ -222,7 +239,7 @@ class TransaksiPenyewaan
             $pdo->beginTransaction();
 
             $trx = Database::fetchOne(
-                "SELECT status_penyewaan, status_pembayaran, metode_pembayaran
+                "SELECT status_penyewaan, status_pembayaran, metode_pembayaran, metode_pengambilan
              FROM penyewaan WHERE id_penyewaan = :id FOR UPDATE",
                 [':id' => $idTransaksi]
             );
@@ -231,66 +248,90 @@ class TransaksiPenyewaan
             }
 
             $statusSaatIni = (string)$trx['status_penyewaan'];
+            $transisiValid = match ($statusBaru) {
+                'Disetujui', 'Ditolak' => $statusSaatIni === 'Menunggu',
+                'Disewa' => $statusSaatIni === 'Disetujui'
+                    && (string)($trx['metode_pengambilan'] ?? 'Ambil Sendiri') !== 'Dikirim',
+                default => false,
+            };
+            if (!$transisiValid) {
+                throw new Exception('Transisi status penyewaan tidak diizinkan.');
+            }
 
             if ($statusBaru === 'Disetujui') {
-                if ($statusSaatIni !== 'Menunggu') {
-                    throw new Exception('Hanya permohonan berstatus Menunggu yang dapat disetujui.');
-                }
                 $daftarItem = Database::fetchAll(
-                    "SELECT dp.id_barang, SUM(CAST(dp.jml_disewa AS UNSIGNED)) AS jml_disewa
+                    "SELECT dp.id_barang, dp.id_varian, SUM(CAST(dp.jml_disewa AS UNSIGNED)) AS jml_disewa
                      FROM detail_penyewaan dp
                      WHERE dp.id_penyewaan = :id
-                     GROUP BY dp.id_barang
-                     ORDER BY dp.id_barang ASC",
+                     GROUP BY dp.id_barang, dp.id_varian
+                     ORDER BY dp.id_barang ASC, dp.id_varian ASC",
                     [':id' => $idTransaksi]
                 );
                 if (empty($daftarItem)) {
                     throw new Exception('Detail barang penyewaan tidak ditemukan.');
                 }
+
+                $barangPerluSinkron = [];
                 foreach ($daftarItem as $dtl) {
                     $qty = (int)$dtl['jml_disewa'];
+                    $bid = (string)$dtl['id_barang'];
+                    $vid = trim((string)($dtl['id_varian'] ?? ''));
+
                     if ($qty < 1) {
                         throw new Exception('Jumlah unit penyewaan tidak valid.');
                     }
-                    $locked = Database::fetchOne(
-                        "SELECT jumlah_tersedia FROM unit_barang WHERE id_barang = :bid FOR UPDATE",
-                        [':bid' => $dtl['id_barang']]
-                    );
-                    if (!$locked || (int)$locked['jumlah_tersedia'] < $qty) {
-                        throw new Exception('Stok salah satu barang tidak mencukupi.');
-                    }
 
-                    $affected = Database::execAffected(
-                        "UPDATE unit_barang
-                         SET jumlah_tersedia = jumlah_tersedia - :jml
-                         WHERE id_barang = :bid AND jumlah_tersedia >= :jml_cek",
-                        [
-                            ':jml'     => $qty,
-                            ':bid'     => $dtl['id_barang'],
-                            ':jml_cek' => $qty,
-                        ]
-                    );
-                    if ($affected !== 1) {
-                        throw new Exception('Stok salah satu barang tidak mencukupi.');
+                    if ($vid !== '') {
+                        $locked = Database::fetchOne(
+                            "SELECT jumlah_tersedia FROM varian_barang WHERE id_varian = :vid FOR UPDATE",
+                            [':vid' => $vid]
+                        );
+                        if (!$locked || (int)$locked['jumlah_tersedia'] < $qty) {
+                            throw new Exception('Stok varian salah satu barang tidak mencukupi.');
+                        }
+
+                        $affected = Database::execAffected(
+                            "UPDATE varian_barang
+                             SET jumlah_tersedia = jumlah_tersedia - :jml
+                             WHERE id_varian = :vid AND jumlah_tersedia >= :jml_cek",
+                            [
+                                ':jml'     => $qty,
+                                ':vid'     => $vid,
+                                ':jml_cek' => $qty,
+                            ]
+                        );
+                        if ($affected !== 1) {
+                            throw new Exception('Stok varian salah satu barang tidak mencukupi.');
+                        }
+                        $barangPerluSinkron[$bid] = true;
+                    } else {
+
+                        $locked = Database::fetchOne(
+                            "SELECT jumlah_tersedia FROM unit_barang WHERE id_barang = :bid FOR UPDATE",
+                            [':bid' => $bid]
+                        );
+                        if (!$locked || (int)$locked['jumlah_tersedia'] < $qty) {
+                            throw new Exception('Stok salah satu barang tidak mencukupi.');
+                        }
+                        $affected = Database::execAffected(
+                            "UPDATE unit_barang
+                             SET jumlah_tersedia = jumlah_tersedia - :jml
+                             WHERE id_barang = :bid AND jumlah_tersedia >= :jml_cek",
+                            [
+                                ':jml'     => $qty,
+                                ':bid'     => $bid,
+                                ':jml_cek' => $qty,
+                            ]
+                        );
+                        if ($affected !== 1) {
+                            throw new Exception('Stok salah satu barang tidak mencukupi.');
+                        }
                     }
                 }
 
-                // Pastikan pengurangan jumlah_tersedia memang ditangani satu tempat saja (cek Admin::verifikasiPenyewaan)
-            } elseif ($statusBaru === 'Disewa') {
-                if ($statusSaatIni !== 'Disetujui') {
-                    throw new Exception('Barang hanya dapat diserahkan jika permohonan berstatus Disetujui.');
-                }
-                // Opsional jika pembayaran wajib lunas sebelum barang diserahkan (kecuali tunai):
-                // if ($trx['status_pembayaran'] !== 'Lunas' && stripos((string)$trx['metode_pembayaran'], 'Tunai') === false) {
-                //     throw new Exception('Pembayaran harus lunas sebelum barang diserahkan.');
-                // }
-            } elseif ($statusBaru === 'Ditolak') {
-                if ($statusSaatIni !== 'Menunggu') {
-                    throw new Exception('Hanya permohonan berstatus Menunggu yang dapat ditolak.');
-                }
-            } elseif ($statusBaru === 'Selesai') {
-                if (!in_array($statusSaatIni, ['Disetujui', 'Disewa'], true)) {
-                    throw new Exception('Status transaksi tidak valid untuk diselesaikan.');
+                $varianEntity = new VarianBarang();
+                foreach (array_keys($barangPerluSinkron) as $bidSinkron) {
+                    $varianEntity->sinkronRingkasanBarang((string)$bidSinkron);
                 }
             }
 
@@ -374,13 +415,14 @@ class TransaksiPenyewaan
                     krm.kurir, krm.no_resi, COALESCE(krm.biaya_pengiriman, 0) AS biaya_pengiriman,
                     krm.status_pengiriman, krm.tgl_kirim, krm.tgl_diterima, krm.catatan_pengiriman,
                     pg.nama AS nama_penyewa,
-                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x - Rp ', FORMAT(dp.subtotal, 0), ')') SEPARATOR '\n'), '-') AS nama_barang,
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), CASE WHEN v.ukuran IS NOT NULL THEN CONCAT(' - ', v.ukuran) ELSE '' END, ' (', dp.jml_disewa, 'x - Rp ', FORMAT(dp.subtotal, 0), ')') SEPARATOR '\n'), '-') AS nama_barang,
                     COALESCE(SUM(CAST(dp.jml_disewa AS UNSIGNED)), 0) AS jml_disewa
              FROM ({$subPenyewaan}) p
              JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
              LEFT JOIN pengiriman krm ON p.id_penyewaan = krm.id_penyewaan
              LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
+             LEFT JOIN varian_barang v ON dp.id_varian = v.id_varian
              GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
                       p.status_penyewaan, p.total_biaya, p.status_pembayaran, p.metode_pembayaran,
                       p.metode_pengambilan,
@@ -401,12 +443,13 @@ class TransaksiPenyewaan
                     p.status_penyewaan, p.status_pembayaran, p.metode_pengambilan, p.total_biaya,
                     krm.status_pengiriman,
                     pg.nama AS nama_penyewa,
-                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x)') SEPARATOR ', '), '-') AS nama_barang
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), CASE WHEN v.ukuran IS NOT NULL THEN CONCAT(' - ', v.ukuran) ELSE '' END, ' (', dp.jml_disewa, 'x)') SEPARATOR ', '), '-') AS nama_barang
              FROM (SELECT * FROM penyewaan ORDER BY tgl_pengajuan DESC, id_penyewaan DESC LIMIT {$limit}) p
              JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
              LEFT JOIN pengiriman krm ON p.id_penyewaan = krm.id_penyewaan
              LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
+             LEFT JOIN varian_barang v ON dp.id_varian = v.id_varian
              GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
                       p.status_penyewaan, p.status_pembayaran, p.metode_pengambilan, p.total_biaya,
                       krm.status_pengiriman, pg.nama
@@ -414,15 +457,6 @@ class TransaksiPenyewaan
         );
     }
 
-    public function countMenunggu(): int
-    {
-        $row = Database::fetchOne("SELECT COUNT(*) AS c FROM penyewaan WHERE status_penyewaan = 'Menunggu'");
-        return (int)($row['c'] ?? 0);
-    }
-
-    /**
-     * Menghasilkan data tren penyewaan 6 bulan terakhir untuk grafik dashboard admin.
-     */
     public function getTrenBulanan(int $jumlahBulan = 6): array
     {
         return AlgoritmaDAA::memoize("tren_bulanan_{$jumlahBulan}", function () use ($jumlahBulan) {
@@ -499,46 +533,20 @@ class TransaksiPenyewaan
             "SELECT p.id_penyewaan, p.tgl_rencana_kembali, p.status_penyewaan, p.metode_pengambilan,
                     krm.kurir, krm.no_resi, krm.status_pengiriman,
                     pg.nama AS nama_penyewa,
-                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, ')') SEPARATOR ', '), '-') AS nama_barang,
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), CASE WHEN v.ukuran IS NOT NULL THEN CONCAT(' - ', v.ukuran) ELSE '' END, ' (', dp.jml_disewa, ')') SEPARATOR ', '), '-') AS nama_barang,
                     COALESCE(SUM(CAST(dp.jml_disewa AS UNSIGNED)), 0) AS jml_disewa
              FROM (SELECT * FROM penyewaan WHERE status_penyewaan IN ('Disetujui', 'Disewa')) p
              JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
              LEFT JOIN pengiriman krm ON p.id_penyewaan = krm.id_penyewaan
              LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
+             LEFT JOIN varian_barang v ON dp.id_varian = v.id_varian
              GROUP BY p.id_penyewaan, p.tgl_rencana_kembali, p.status_penyewaan, p.metode_pengambilan,
                       krm.kurir, krm.no_resi, krm.status_pengiriman, pg.nama
              ORDER BY p.tgl_rencana_kembali ASC"
         );
     }
 
-    public function getLaporan(string $mulai = '', string $selesai = ''): array
-    {
-        $filter = ($mulai !== '' && $selesai !== '') ? ' AND p.tgl_rencana_sewa BETWEEN :mulai AND :selesai' : '';
-        $params = ($filter !== '') ? [':mulai' => $mulai, ':selesai' => $selesai] : [];
-
-        return Database::fetchAll(
-            "SELECT COALESCE(u.nama_barang, b.id_barang) AS nama_barang,
-                    COALESCE(k.nama_kategori, '-') AS nama_kategori,
-                    COUNT(p.id_penyewaan) AS total_penyewaan,
-                    CASE
-                        WHEN b.kondisi = 'Dalam Perbaikan' THEN 'Dalam Perbaikan'
-                        WHEN COALESCE(u.jumlah_tersedia, b.jumlah_stok) > 0 THEN 'Aktif'
-                        ELSE 'Kosong'
-                    END AS status
-             FROM barang_inventaris b
-             LEFT JOIN unit_barang u ON b.id_barang = u.id_barang
-             LEFT JOIN kategori k ON b.id_kategori = k.id_kategori
-             LEFT JOIN detail_penyewaan dp ON b.id_barang = dp.id_barang
-             LEFT JOIN penyewaan p ON dp.id_penyewaan = p.id_penyewaan {$filter}
-             GROUP BY b.id_barang, u.nama_barang, k.nama_kategori, u.jumlah_tersedia, b.jumlah_stok, b.kondisi
-             ORDER BY total_penyewaan DESC",
-            $params
-        );
-    }
-    /**
-     * Menghasilkan ringkasan kinerja penyewaan, tren 4 bulan terakhir, dan rekap per kategori per periode (YYYY-MM).
-     */
     public function getLaporanBulanan(string $periodeYm = ''): array
     {
         if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $periodeYm)) {
@@ -565,7 +573,7 @@ class TransaksiPenyewaan
             return ($namaBulanLengkap[$bulan] ?? $bulan) . ' ' . $tahun;
         };
 
-        // Daftar periode (6 bulan terakhir + seluruh bulan yang memiliki transaksi)
+
         $periodeSet = [$periodeYm => true, date('Y-m') => true];
         for ($i = 1; $i <= 5; $i++) {
             $periodeSet[date('Y-m', strtotime("-{$i} months"))] = true;
@@ -583,7 +591,7 @@ class TransaksiPenyewaan
         $daftarPeriode = array_keys($periodeSet);
         rsort($daftarPeriode);
 
-        // 1. Kartu: Penyewaan baru pada periode terpilih
+
         $rowSewaBaru = Database::fetchOne(
             "SELECT COUNT(*) AS total
              FROM penyewaan
@@ -593,7 +601,7 @@ class TransaksiPenyewaan
         );
         $penyewaanBaru = (int)($rowSewaBaru['total'] ?? 0);
 
-        // 2. Kartu: Pengembalian selesai pada periode terpilih
+
         $rowKmbSelesai = Database::fetchOne(
             "SELECT COUNT(*) AS total
              FROM penyewaan p
@@ -608,7 +616,7 @@ class TransaksiPenyewaan
         );
         $pengembalianSelesai = (int)($rowKmbSelesai['total'] ?? 0);
 
-        // 3. Kartu: Denda tertagih (Dibayar) pada periode terpilih
+
         $rowDenda = Database::fetchOne(
             "SELECT COALESCE(SUM(d.jml_biaya), 0) AS total
              FROM denda d
@@ -627,7 +635,7 @@ class TransaksiPenyewaan
         );
         $dendaTertagih = (float)($rowDenda['total'] ?? 0);
 
-        // 4. Kartu: Tingkat ketersediaan unit inventaris saat ini
+
         $rowUnit = Database::fetchOne(
             "SELECT COALESCE(SUM(jumlah_stok), 0) AS total_unit,
                     COALESCE(SUM(jumlah_tersedia), 0) AS unit_tersedia
@@ -637,7 +645,7 @@ class TransaksiPenyewaan
         $unitTersedia      = (int)($rowUnit['unit_tersedia'] ?? 0);
         $persenTersedia    = $totalUnit > 0 ? round(($unitTersedia / $totalUnit) * 100, 1) : 0.0;
 
-        // 5. Tren 4 bulan terakhir berakhir pada $periodeYm
+
         $baseTs     = strtotime($periodeYm . '-01');
         $targetYms  = [];
         for ($i = 3; $i >= 0; $i--) {
@@ -691,7 +699,7 @@ class TransaksiPenyewaan
             ];
         }
 
-        // 6. Rekap per kategori pada periode terpilih
+
         $kategoriRows = Database::fetchAll(
             "SELECT id_kategori, nama_kategori FROM kategori ORDER BY id_kategori ASC"
         );
@@ -821,7 +829,7 @@ class TransaksiPenyewaan
                     p.status_penyewaan, p.status_pembayaran, p.metode_pembayaran, p.metode_pengambilan,
                     p.total_biaya, krm.status_pengiriman,
                     pg.nama AS nama_penyewa,
-                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), ' (', dp.jml_disewa, 'x)') SEPARATOR ', '), '-') AS nama_barang
+                    COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), CASE WHEN v.ukuran IS NOT NULL THEN CONCAT(' - ', v.ukuran) ELSE '' END, ' (', dp.jml_disewa, 'x)') SEPARATOR ', '), '-') AS nama_barang
              FROM (
                  SELECT id_penyewaan, id_pengguna, tgl_pengajuan, tgl_rencana_sewa, tgl_rencana_kembali,
                         status_penyewaan, status_pembayaran, metode_pembayaran, metode_pengambilan, total_biaya
@@ -835,6 +843,7 @@ class TransaksiPenyewaan
              LEFT JOIN pengiriman krm ON p.id_penyewaan = krm.id_penyewaan
              LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
+             LEFT JOIN varian_barang v ON dp.id_varian = v.id_varian
              GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
                       p.status_penyewaan, p.status_pembayaran, p.metode_pembayaran, p.metode_pengambilan,
                       p.total_biaya, krm.status_pengiriman, pg.nama
