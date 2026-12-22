@@ -1,5 +1,5 @@
 <?php
-// app/Entities/Pengguna.php
+
 declare(strict_types=1);
 
 namespace App\Entities;
@@ -15,6 +15,7 @@ class Pengguna implements AutentikasiInterface
     protected string $no_telp = '';
     protected string $no_id = '';
     protected string $role = 'penyewa';
+    protected string $alamat = '';
 
     public function login(string $email, string $password): ?array
     {
@@ -33,6 +34,7 @@ class Pengguna implements AutentikasiInterface
         $this->no_telp      = (string)($user['no_telp'] ?? '');
         $this->no_id        = (string)($user['no_id'] ?? '');
         $this->role         = (string)($user['role'] ?? 'penyewa');
+        $this->alamat       = (string)($user['alamat'] ?? '');
 
         unset($user['password']);
         return $user;
@@ -69,6 +71,20 @@ class Pengguna implements AutentikasiInterface
             return false;
         }
 
+        if (array_key_exists('alamat', $data)) {
+            $alamat = mb_substr(trim((string)$data['alamat']), 0, 500);
+            return Database::exec(
+                'UPDATE pengguna SET nama = :nama, email = :email, no_telp = :telp, alamat = :alamat WHERE id_pengguna = :id',
+                [
+                    ':nama'   => trim((string)$data['nama']),
+                    ':email'  => $emailNorm,
+                    ':telp'   => trim((string)($data['no_telp'] ?? '')),
+                    ':alamat' => $alamat !== '' ? $alamat : null,
+                    ':id'     => $idPengguna,
+                ]
+            );
+        }
+
         return Database::exec(
             'UPDATE pengguna SET nama = :nama, email = :email, no_telp = :telp WHERE id_pengguna = :id',
             [
@@ -80,10 +96,26 @@ class Pengguna implements AutentikasiInterface
         );
     }
 
+    public function updateAlamat(string $idPengguna, string $alamat): bool
+    {
+        $alamatBersih = mb_substr(trim($alamat), 0, 500);
+        if ($alamatBersih === '' || mb_strlen($alamatBersih) < 10) {
+            return false;
+        }
+
+        return Database::exec(
+            'UPDATE pengguna SET alamat = :alamat WHERE id_pengguna = :id',
+            [
+                ':alamat' => $alamatBersih,
+                ':id'     => trim($idPengguna),
+            ]
+        );
+    }
+
     public function findById(string $id): ?array
     {
         return Database::fetchOne(
-            'SELECT id_pengguna, nama, email, no_telp, no_id, role
+            'SELECT id_pengguna, nama, email, no_telp, no_id, alamat, role
              FROM pengguna
              WHERE id_pengguna = :id
              LIMIT 1',
@@ -94,7 +126,7 @@ class Pengguna implements AutentikasiInterface
     public function findByNoId(string $noId): ?array
     {
         return Database::fetchOne(
-            'SELECT id_pengguna, nama, email, no_telp, no_id, role
+            'SELECT id_pengguna, nama, email, no_telp, no_id, alamat, role
              FROM pengguna
              WHERE no_id = :no_id
              LIMIT 1',
@@ -105,20 +137,20 @@ class Pengguna implements AutentikasiInterface
     public function findByEmail(string $email): ?array
     {
         return Database::fetchOne(
-            "SELECT id_pengguna, nama, email, no_telp, no_id, role FROM pengguna WHERE LOWER(email) = :email LIMIT 1",
+            "SELECT id_pengguna, nama, email, no_telp, no_id, alamat, role FROM pengguna WHERE LOWER(email) = :email LIMIT 1",
             [':email' => strtolower(trim($email))]
         );
     }
 
-    /**
-     * Mencari akun pengguna berdasarkan kecocokan Email dan Nomor Identitas (NIM/NIK)
-     *
-     * @return array<string, mixed>|null
-     */
+
+
+
+
+
     public function findByEmailAndNoId(string $email, string $noId): ?array
     {
         return Database::fetchOne(
-            'SELECT id_pengguna, nama, email, no_telp, no_id, role
+            'SELECT id_pengguna, nama, email, no_telp, no_id, alamat, role
              FROM pengguna
              WHERE LOWER(email) = :email AND no_id = :no_id
              LIMIT 1',
@@ -135,15 +167,18 @@ class Pengguna implements AutentikasiInterface
         if (trim($data['nama'] ?? '') === '') $err[] = 'Nama wajib diisi.';
         if (!filter_var(trim($data['email'] ?? ''), FILTER_VALIDATE_EMAIL)) $err[] = 'Format email tidak valid.';
         if ($requirePass && strlen($data['password'] ?? '') < 6) $err[] = 'Password minimal 6 karakter.';
+        if (array_key_exists('alamat', $data) && mb_strlen(trim((string)$data['alamat'])) > 500) {
+            $err[] = 'Alamat maksimal 500 karakter.';
+        }
         return $err;
     }
 
-    /**
-     * Menyimpan password baru dalam bentuk hash bcrypt.
-     */
-    /**
-     * Memperbarui password baru dengan hash bcrypt
-     */
+
+
+
+
+
+
     public function simpanPasswordBaru(string $idPengguna, string $passwordBaru): bool
     {
         $hash = password_hash($passwordBaru, PASSWORD_DEFAULT);

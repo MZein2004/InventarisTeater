@@ -142,4 +142,86 @@
         link.href = URL.createObjectURL(blob);
         link.download = 'antrean-pengembalian-ruang-peran.csv';
         link.click();
+}
+window.renderRincianKondisiBarang = function () {
+    const selSewa    = document.getElementById('id_penyewaan');
+    const selKondisi = document.getElementById('kondisi_barang');
+    const box        = document.getElementById('rincianKondisiBox');
+    const list       = document.getElementById('rincianKondisiList');
+    const judul      = document.getElementById('rincianKondisiJudul');
+    if (!selSewa || !selKondisi || !box || !list || !judul) return;
+
+    const kondisi    = selKondisi.value;
+    const idSewa     = selSewa.value;
+    const items      = (window.DETAIL_ITEMS_SEWA && window.DETAIL_ITEMS_SEWA[idSewa]) || [];
+    const perluInput = kondisi !== 'Baik' && idSewa !== '' && items.length > 0;
+
+    list.innerHTML = '';
+    if (!perluInput) {
+        box.style.display = 'none';
+        return;
     }
+
+    const labelTipe = kondisi === 'Hilang' ? 'hilang' : 'rusak';
+    judul.textContent = 'Jumlah unit ' + labelTipe + ' per barang';
+
+    items.forEach(function (item) {
+        const itemKey = item.item_key || item.id_varian || item.id_barang;
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:10px;';
+
+        const label = document.createElement('label');
+        label.htmlFor = 'jml_masalah_' + itemKey;
+        label.style.cssText = 'font-size:12.5px; color:var(--rp-text); flex:1;';
+        label.textContent = item.nama_barang + ' (disewa: ' + item.jml_disewa + ' unit)';
+
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.id = 'jml_masalah_' + itemKey;
+        input.name = 'jumlah_bermasalah[' + itemKey + ']';
+        input.className = 'rp-input';
+        input.style.width = '76px';
+        input.min = '0';
+        input.max = String(item.jml_disewa);
+        input.value = items.length === 1 ? '1' : '0';
+        input.dataset.jmlBermasalah = '1';
+
+        row.appendChild(label);
+        row.appendChild(input);
+        list.appendChild(row);
+    });
+
+    box.style.display = 'block';
+};
+
+document.addEventListener('DOMContentLoaded', function () {
+    if (typeof window.bukaModalCatatPengembalian === 'function') {
+        const origBuka = window.bukaModalCatatPengembalian;
+        window.bukaModalCatatPengembalian = function (id) {
+            origBuka(id);
+            window.renderRincianKondisiBarang();
+        };
+    }
+
+    const form = document.getElementById('formPengembalian');
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            const selKondisi = document.getElementById('kondisi_barang');
+            if (!selKondisi || selKondisi.value === 'Baik') return;
+
+            const inputs = form.querySelectorAll('input[data-jml-bermasalah="1"]');
+            if (inputs.length === 0) return;
+
+            let total = 0;
+            inputs.forEach(function (inp) {
+                total += Math.max(0, parseInt(inp.value || '0', 10));
+            });
+            if (total === 0) {
+                e.preventDefault();
+                alert('Isi minimal 1 unit yang ' + (selKondisi.value === 'Hilang' ? 'hilang.' : 'rusak.'));
+            }
+        });
+    }
+
+    window.renderRincianKondisiBarang();
+});

@@ -63,16 +63,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-async function fetchBarangJson(keyword = '', kategori = '') {
-    const basePath = window.location.pathname.replace(/\/[^/]*$/, '');
-    const url = `${basePath}/api/barang.php?search=${encodeURIComponent(keyword)}&kategori=${encodeURIComponent(kategori)}`;
-    const response = await fetch(url);
-    if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-    }
-    return await response.json();
-}
-
 // 3. Toggle Show/Hide Password
 function rpTogglePassword(inputId, btn) {
     const input = document.getElementById(inputId);

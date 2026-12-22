@@ -1,4 +1,3 @@
-# Blokir seluruh akses HTTP langsung ke folder backend (termasuk Database.php)
 <IfModule mod_authz_core.c>
     Require all denied
 </IfModule>

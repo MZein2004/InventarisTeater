@@ -9,7 +9,7 @@ $keyword       = $keyword ?? '';
 require __DIR__ . '/../layouts/header.php';
 ?>
 
-<section class="rp-cat-hero rp-cat-hero-curtain" style="background-image: linear-gradient(90deg, rgba(74,8,12,0.96) 0%, rgba(74,8,12,0.86) 55%, rgba(74,8,12,0.42) 100%), url('<?= $baseUrl ?>/assets/images/banner-katalog.jpg');">
+<section class="rp-cat-hero rp-cat-hero-curtain rp-cat-hero--catalog">
     <div class="rp-cat-hero-inner">
         <p class="rp-cat-eyebrow">KATALOG KOLEKSI</p>
         <h1 class="rp-cat-title">Kostum &amp; Peralatan Teater</h1>
@@ -66,12 +66,12 @@ require __DIR__ . '/../layouts/header.php';
                     <p class="rp-card-price">
                         Rp <?= number_format((float)$brg['harga_sewa'], 0, ',', '.') ?> <span>/ hari</span>
                     </p>
-                    <div class="rp-card-meta-row" style="margin-bottom:12px;">
+                    <div class="rp-card-meta-row rp-u-margin-bottom-12px">
                         <span class="rp-dot-status <?= $stok > 0 ? 'ready' : 'empty' ?>">
                             <i></i> <?= $stok > 0 ? "Stok: {$stok}" : 'Stok Habis' ?>
                         </span>
                     </div>
-                    <a href="<?= $baseUrl ?>/index.php?page=inventaris-detail&id=<?= urlencode($brg['id_barang']) ?>" class="rp-btn-primary" style="padding:10px 14px; font-size:13px;">
+                    <a href="<?= $baseUrl ?>/index.php?page=inventaris-detail&id=<?= urlencode($brg['id_barang']) ?>" class="rp-btn-primary rp-u-padding-10px-14px rp-u-font-size-13px">
                         Lihat Detail &amp; Sewa
                     </a>
                 </div>
@@ -79,9 +79,9 @@ require __DIR__ . '/../layouts/header.php';
         <?php endforeach; ?>
     </div>
 
-    <div id="rpKatalogKosong" class="rp-form-section" style="text-align:center; padding:42px 24px; <?= empty($daftarBarang) ? '' : 'display:none;' ?>">
-        <p style="font-weight:700; margin:0 0 6px;">Produk tidak ditemukan.</p>
-        <p style="color:var(--rp-muted); font-size:13px; margin:0;">Coba ubah kata kunci pencarian atau pilih kategori lain.</p>
+    <div id="rpKatalogKosong" class="rp-form-section rp-katalog-empty-state <?= empty($daftarBarang) ? '' : 'rp-js-hidden' ?>">
+        <p class="rp-u-font-weight-700 rp-u-margin-0-0-6px">Produk tidak ditemukan.</p>
+        <p class="rp-u-color-var-rp-muted rp-u-font-size-13px rp-u-margin-0">Coba ubah kata kunci pencarian atau pilih kategori lain.</p>
     </div>
 </div>
 

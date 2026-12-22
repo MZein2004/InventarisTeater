@@ -28,8 +28,8 @@ if ($isAdmin):
         $biaya  = (float)($fine['jml_biaya'] ?? 0);
         $rawAls = trim((string)($fine['alasan'] ?? '-'));
 
-        // Ekstrak alasan bersih, ID transaksi, dan nama penyewa dari format:
-        // "Alasan [SWA00001 | Nama Penyewa - USR00001]"
+
+
         $alasanBersih = $rawAls;
         $idTransaksi  = '-';
         $namaPenyewa  = '-';
@@ -91,7 +91,7 @@ if ($isAdmin):
     require __DIR__ . '/../layouts/admin_header.php';
 ?>
 
-    <!-- Header Konten Denda -->
+
     <div class="rp-inv-page-head">
         <div>
             <div class="rp-inv-eyebrow">OPERASIONAL TEATER</div>
@@ -113,7 +113,7 @@ if ($isAdmin):
         </div>
     </div>
 
-    <!-- 4 Kartu Ringkasan Sesuai Desain -->
+
     <section class="rp-sewa-stats-4" aria-label="Ringkasan Data Denda">
         <article class="rp-inv-stat-card is-featured">
             <div class="rp-inv-stat-top">
@@ -162,7 +162,7 @@ if ($isAdmin):
         </article>
     </section>
 
-    <!-- Panel Utama Daftar Denda -->
+
     <section class="rp-inv-panel">
         <div class="rp-inv-panel-head">
             <div>
@@ -180,7 +180,7 @@ if ($isAdmin):
             </button>
         </div>
 
-        <!-- Toolbar Tab Status, Pencarian & Filter Status -->
+
         <form method="get" action="<?= $baseUrl ?>/index.php" class="rp-inv-toolbar">
             <input type="hidden" name="page" value="denda">
 
@@ -228,7 +228,7 @@ if ($isAdmin):
             </div>
         </form>
 
-        <!-- Tabel Denda -->
+
         <div class="rp-table-wrap">
             <table class="rp-inv-table" id="tabelDenda">
                 <thead>
@@ -339,7 +339,7 @@ if ($isAdmin):
             </table>
         </div>
 
-        <!-- Footer Tabel -->
+
         <div class="rp-inv-panel-foot">
             <span>Menampilkan <?= $jumlahTampil > 0 ? '1–' . $jumlahTampil : '0' ?> dari <?= $jumlahTampil ?> hasil</span>
             <div class="rp-inv-pagination">
@@ -350,7 +350,7 @@ if ($isAdmin):
         </div>
     </section>
 
-    <!-- MODAL CATAT PEMBAYARAN DENDA -->
+
     <div class="rp-modal-backdrop" id="modalCatatPembayaran" aria-hidden="true">
         <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalBayarDenda">
             <div class="rp-modal-head">
@@ -396,7 +396,7 @@ if ($isAdmin):
         </div>
     </div>
 
-    <!-- MODAL TAMBAH DENDA MANUAL -->
+
     <div class="rp-modal-backdrop" id="modalTambahDenda" aria-hidden="true">
         <div class="rp-modal-card rp-modal-card-md" role="dialog" aria-modal="true" aria-labelledby="judulModalTambahDenda">
             <div class="rp-modal-head">
@@ -452,7 +452,7 @@ if ($isAdmin):
         </div>
     </div>
 
-    <!-- MODAL DETAIL TAGIHAN DENDA -->
+
     <div class="rp-modal-backdrop" id="modalDetailDenda" aria-hidden="true">
         <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalDetailDenda">
             <div class="rp-modal-head">
@@ -670,7 +670,7 @@ else:
         </div>
     </div>
 
-    <!-- Modal Detail Denda -->
+
     <div class="rp-modal-backdrop" id="rpDendaDetailModal" aria-hidden="true">
         <div class="rp-modal-card rp-modal-card-md" role="dialog" aria-modal="true" aria-labelledby="rpDendaModalTitle">
             <div class="rp-modal-head">
@@ -706,7 +706,7 @@ else:
         </div>
     </div>
 
-    <script src="<?= $baseUrl ?>/assets/js/denda_user.js" defer></script>
+    <script src="<?= $baseUrl ?>/assets/js/denda.js" defer></script>
 
 <?php
     require __DIR__ . '/../layouts/footer.php';

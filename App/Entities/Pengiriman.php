@@ -20,10 +20,10 @@ class Pengiriman
         'Dibatalkan' => ['Dibatalkan'],
     ];
 
-    /**
-     * Dipanggil dari dalam transaksi aktif TransaksiPenyewaan::buatTransaksiKeranjangDenganId()
-     * sehingga sengaja tidak membuka transaksi baru (menghindari nested transaction PDO).
-     */
+
+
+
+
     public function buatUntukTransaksi(string $idTransaksi, array $data): bool
     {
         $alamat = trim((string)($data['alamat_pengiriman'] ?? ''));
@@ -64,28 +64,13 @@ class Pengiriman
         );
     }
 
-    public function findByPenyewaan(string $idPenyewaan): ?array
-    {
-        return Database::fetchOne(
-            "SELECT * FROM pengiriman WHERE id_penyewaan = :id LIMIT 1",
-            [':id' => $idPenyewaan]
-        );
-    }
-
-    /**
-     * Memperbarui data ekspedisi, resi, ongkir, dan status pengiriman.
-     * Jika status berubah ke 'Dikirim' saat penyewaan masih 'Disetujui',
-     * status penyewaan otomatis berpindah ke 'Disewa' dalam satu transaksi atomik.
-     *
-     * @return array{success: bool, message: string}
-     */
     public function updatePengiriman(string $idPenyewaan, array $data): array
     {
         $pdo = Database::getConnection();
         try {
             $pdo->beginTransaction();
 
-            // Kunci baris induk (penyewaan) terlebih dahulu agar urutan lock konsisten dan bebas deadlock
+
             $trx = Database::fetchOne(
                 "SELECT id_penyewaan, status_penyewaan, status_pembayaran, metode_pengambilan
                  FROM penyewaan
@@ -149,7 +134,7 @@ class Pengiriman
                 $biayaBaru = (float)$rawBiaya;
             }
 
-            // Sinkronkan total_biaya penyewaan bila ongkir berubah dan tagihan belum dibayar/diproses
+
             if (abs($biayaBaru - $biayaLama) > 0.009) {
                 if (($trx['status_pembayaran'] ?? '') !== 'Belum dibayar') {
                     throw new DomainException('Biaya pengiriman tidak dapat diubah karena pembayaran sudah diproses atau lunas.');

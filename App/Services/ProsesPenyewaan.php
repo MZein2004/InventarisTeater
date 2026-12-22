@@ -4,38 +4,47 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Entities\BarangInventaris;
 use App\Entities\TransaksiPenyewaan;
+use App\Entities\VarianBarang;
 use DateTimeImmutable;
 
 class ProsesPenyewaan
 {
-    /**
-     * Ubah nilai ini (mis. 25000.0) bila ingin menerapkan ongkir flat otomatis.
-     * Nilai 0.0 berarti ongkir dikonfirmasi manual oleh admin (atau ditanggung di luar web).
-     */
     public const ONGKIR_FLAT = 0.0;
 
-    private BarangInventaris $barang;
+    private VarianBarang $varian;
     private TransaksiPenyewaan $transaksi;
 
     public function __construct()
     {
-        $this->barang    = new BarangInventaris();
+        $this->varian    = new VarianBarang();
         $this->transaksi = new TransaksiPenyewaan();
     }
 
     public function prosesPengajuan(string $idPengguna, array $input): array
     {
+        $idVarian = trim((string)($input['id_varian'] ?? ''));
         $idBarang = trim((string)($input['id_barang'] ?? ''));
         $jumlah   = (int)($input['jml_disewa'] ?? 0);
-        return $this->prosesPengajuanKeranjang($idPengguna, [$idBarang => $jumlah], $input);
+
+        if ($idVarian === '' && $idBarang !== '') {
+            $variants = $this->varian->getByBarang($idBarang);
+            if (count($variants) === 1) {
+                $idVarian = (string)$variants[0]['id_varian'];
+            } elseif (count($variants) > 1) {
+                return ['success' => false, 'message' => 'Silakan pilih ukuran/varian barang terlebih dahulu.'];
+            } else {
+                return ['success' => false, 'message' => "Varian ukuran untuk barang {$idBarang} belum tersedia."];
+            }
+        }
+
+        return $this->prosesPengajuanKeranjang($idPengguna, [$idVarian => $jumlah], $input);
     }
 
-    /**
-     * Memvalidasi seluruh isi keranjang sebelum menyimpan 1 transaksi multi-barang.
-     * @param array<string, int> $keranjang
-     */
+
+
+
+
     public function prosesPengajuanKeranjang(string $idPengguna, array $keranjang, array $input): array
     {
         $idPengguna = trim($idPengguna);
@@ -122,36 +131,36 @@ class ProsesPenyewaan
             return ['success' => false, 'message' => 'Keranjang penyewaan masih kosong.'];
         }
 
-        $qtyPerBarang = [];
-        foreach ($keranjang as $idBarang => $jumlah) {
-            $idNorm = trim((string)$idBarang);
+        $qtyPerVarian = [];
+        foreach ($keranjang as $idVarian => $jumlah) {
+            $idNorm = trim((string)$idVarian);
             $qty    = (int)$jumlah;
             if ($idNorm === '' || $qty < 1) {
-                return ['success' => false, 'message' => 'Jumlah unit penyewaan tidak valid.'];
+                return ['success' => false, 'message' => 'Varian atau jumlah unit penyewaan tidak valid.'];
             }
-            $qtyPerBarang[$idNorm] = ($qtyPerBarang[$idNorm] ?? 0) + $qty;
+            $qtyPerVarian[$idNorm] = ($qtyPerVarian[$idNorm] ?? 0) + $qty;
         }
 
         $itemsValid = [];
-        foreach ($qtyPerBarang as $idBarang => $jumlah) {
-            $row     = $this->barang->findRowById($idBarang);
-            $entitas = $this->barang->findById($idBarang);
-            if (!$row || !$entitas) {
-                return ['success' => false, 'message' => "Barang {$idBarang} tidak ditemukan."];
+        foreach ($qtyPerVarian as $idVarian => $jumlah) {
+            $varian = $this->varian->findById($idVarian);
+            if (!$varian) {
+                return ['success' => false, 'message' => "Varian barang {$idVarian} tidak ditemukan."];
             }
 
-            $kondisi = strtolower(trim((string)($row['kondisi'] ?? '')));
+            $nama    = (string)($varian['nama_barang'] ?? $varian['id_barang']);
+            $ukuran  = (string)($varian['ukuran'] ?? '');
+            $kondisi = strtolower(trim((string)($varian['kondisi'] ?? '')));
             if ($kondisi === 'dalam perbaikan' || $kondisi === 'rusak') {
-                $nama = (string)($row['nama_barang'] ?? $idBarang);
-                return ['success' => false, 'message' => "Barang {$nama} sedang tidak dapat disewakan ({$row['kondisi']})."];
+                return ['success' => false, 'message' => "Barang {$nama} sedang tidak dapat disewakan ({$varian['kondisi']})."];
             }
 
-            if (!$entitas->cekKetersediaan($jumlah)) {
-                $nama = (string)($row['nama_barang'] ?? $idBarang);
-                return ['success' => false, 'message' => "Stok tersedia untuk {$nama} tidak mencukupi."];
+            $stokVarian = (int)($varian['jumlah_tersedia'] ?? 0);
+            if ($stokVarian < $jumlah) {
+                return ['success' => false, 'message' => "Stok tersedia untuk {$nama} (ukuran {$ukuran}) tidak mencukupi (tersisa {$stokVarian} unit)."];
             }
 
-            $itemsValid[$idBarang] = $jumlah;
+            $itemsValid[$idVarian] = $jumlah;
         }
 
         $idTransaksi = $this->transaksi->buatTransaksiKeranjangDenganId(

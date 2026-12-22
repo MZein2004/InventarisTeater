@@ -38,8 +38,8 @@ $pilihGambarKategori = static function (string $namaKat, int $idx) use ($baseUrl
 };
 ?>
 
-<!-- 1. HERO BANNER -->
-<section class="rp-hero" style="background-image: linear-gradient(90deg, rgba(20,5,4,0.88) 0%, rgba(20,5,4,0.62) 55%, rgba(20,5,4,0.20) 100%), url('<?= $baseUrl ?>/assets/images/hero-teater.png');">
+
+<section class="rp-hero rp-hero--home">
     <div class="rp-hero-inner">
         <div class="rp-hero-content">
             <span class="rp-hero-eyebrow">KOLEKSI PANGGUNG &amp; TEATER</span>
@@ -52,7 +52,7 @@ $pilihGambarKategori = static function (string $namaKat, int $idx) use ($baseUrl
     </div>
 </section>
 
-<!-- 2. KATEGORI UNGGULAN (DINAMIS DARI TABEL KATEGORI) -->
+
 <section class="rp-home-section">
     <div class="rp-home-wrap">
         <div class="rp-section-head">
@@ -77,12 +77,12 @@ $pilihGambarKategori = static function (string $namaKat, int $idx) use ($baseUrl
                 <?php endforeach; ?>
             </div>
         <?php else: ?>
-            <p style="color:var(--rp-muted);">Belum ada kategori aktif yang tersedia.</p>
+            <p class="rp-u-color-var-rp-muted">Belum ada kategori aktif yang tersedia.</p>
         <?php endif; ?>
     </div>
 </section>
 
-<!-- 3. KOLEKSI UNGGULAN (DINAMIS DARI DATABASE) -->
+
 <section class="rp-home-section rp-bg-cream-alt">
     <div class="rp-home-wrap">
         <div class="rp-section-head">
@@ -126,26 +126,26 @@ $pilihGambarKategori = static function (string $namaKat, int $idx) use ($baseUrl
                 <?php endforeach; ?>
             </div>
         <?php else: ?>
-            <p style="color:var(--rp-muted);">Koleksi katalog sedang disiapkan. <a href="<?= $baseUrl ?>/index.php?page=katalog">Buka halaman katalog &rarr;</a></p>
+            <p class="rp-u-color-var-rp-muted">Koleksi katalog sedang disiapkan. <a href="<?= $baseUrl ?>/index.php?page=katalog">Buka halaman katalog &rarr;</a></p>
         <?php endif; ?>
     </div>
 </section>
 
-<!-- 4. TENTANG LAYANAN KAMI -->
-<section id="tentang" class="rp-about-banner" style="background-image: linear-gradient(90deg, rgba(29,11,9,0.88) 0%, rgba(29,11,9,0.68) 55%, rgba(29,11,9,0.22) 100%), url('<?= $baseUrl ?>/assets/images/banner-tentang.png');">
+
+<section id="tentang" class="rp-about-banner rp-about-banner--home">
     <div class="rp-home-wrap">
         <div class="rp-about-content">
             <h2>Tentang Layanan Kami</h2>
             <h3>Lebih dari Sekadar Kostum —<br>Kunci Keberhasilan Penampilanmu.</h3>
             <p>Ruang Peran membantu kelompok teater, mahasiswa, dan kreator panggung mengelola pendataan serta penyewaan kostum dan properti secara transparan dan terjadwal.</p>
-            <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-hero-cta" style="padding: 12px 24px; font-size: 14px;">
+            <a href="<?= $baseUrl ?>/index.php?page=katalog" class="rp-hero-cta rp-u-padding-12px-24px rp-u-font-size-14px">
                 Jelajahi Katalog <span>&rarr;</span>
             </a>
         </div>
     </div>
 </section>
 
-<!-- 5. BAGAIMANA CARA KERJANYA -->
+
 <section id="cara-kerja" class="rp-home-section rp-bg-cream-alt">
     <div class="rp-home-wrap">
         <div class="rp-section-head">

@@ -44,7 +44,7 @@ $jumlahTampil = count($filteredKategoris);
 require __DIR__ . '/../layouts/admin_header.php';
 ?>
 
-<!-- Header Konten Kategori -->
+
 <div class="rp-inv-page-head">
     <div>
         <div class="rp-inv-eyebrow">OPERASIONAL TEATER</div>
@@ -63,7 +63,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 <?php endif; ?>
 
-<!-- 2 Kartu Ringkasan Sesuai Desain -->
+
 <section class="rp-kat-stats-2" aria-label="Ringkasan Data Kategori">
     <article class="rp-inv-stat-card is-featured">
         <div class="rp-inv-stat-top">
@@ -89,7 +89,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </article>
 </section>
 
-<!-- Panel Utama Daftar Kategori -->
+
 <section class="rp-inv-panel">
     <div class="rp-inv-panel-head">
         <div>
@@ -107,7 +107,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         </button>
     </div>
 
-    <!-- Toolbar Tab Status, Pencarian & Filter Status -->
+
     <form method="get" action="<?= $baseUrl ?>/index.php" class="rp-inv-toolbar">
         <input type="hidden" name="page" value="kategori">
 
@@ -151,7 +151,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         </div>
     </form>
 
-    <!-- Tabel Kategori -->
+
     <div class="rp-table-wrap">
         <table class="rp-inv-table" id="tabelKategori">
             <thead>
@@ -162,15 +162,15 @@ require __DIR__ . '/../layouts/admin_header.php';
                     <th>Jenis barang</th>
                     <th>Total unit</th>
                     <th>Status</th>
-                    <th style="width:48px; text-align:right;"></th>
+                    <th class="rp-u-width-48px rp-u-text-align-right"></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($filteredKategoris)): ?>
                     <tr>
                         <td colspan="7" class="rp-table-empty">
-                            <p style="font-weight:700; margin:0 0 6px;">Data kategori tidak ditemukan.</p>
-                            <p style="font-size:13px; color:var(--rp-muted); margin:0 0 14px;">
+                            <p class="rp-u-font-weight-700 rp-u-margin-0-0-6px">Data kategori tidak ditemukan.</p>
+                            <p class="rp-u-font-size-13px rp-u-color-var-rp-muted rp-u-margin-0-0-14px">
                                 <?= $hasFilter ? 'Tidak ada kategori yang cocok dengan filter pencarian saat ini.' : 'Belum ada kategori koleksi yang ditambahkan.' ?>
                             </p>
                             <?php if ($hasFilter): ?>
@@ -198,11 +198,11 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 <?= htmlspecialchars($idKat, ENT_QUOTES, 'UTF-8') ?>
                             </td>
                             <td>
-                                <strong style="color:var(--rp-text);">
+                                <strong class="rp-u-color-var-rp-text">
                                     <?= htmlspecialchars($namaKat, ENT_QUOTES, 'UTF-8') ?>
                                 </strong>
                             </td>
-                            <td style="color:var(--rp-muted);">
+                            <td class="rp-u-color-var-rp-muted">
                                 <?= htmlspecialchars($deskKat !== '' ? $deskKat : '-', ENT_QUOTES, 'UTF-8') ?>
                             </td>
                             <td>
@@ -257,7 +257,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         </table>
     </div>
 
-    <!-- Footer Tabel -->
+
     <div class="rp-inv-panel-foot">
         <span>Menampilkan <?= $jumlahTampil > 0 ? '1–' . $jumlahTampil : '0' ?> dari <?= $jumlahTampil ?> hasil</span>
         <div class="rp-inv-pagination">
@@ -268,7 +268,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </section>
 
-<!-- MODAL TAMBAH KATEGORI -->
+
 <div class="rp-modal-backdrop" id="modalTambahKategori" aria-hidden="true">
     <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalTambahKat">
         <div class="rp-modal-head">
@@ -300,7 +300,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </div>
 
-<!-- MODAL EDIT KATEGORI -->
+
 <div class="rp-modal-backdrop" id="modalEditKategori" aria-hidden="true">
     <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalEditKat">
         <div class="rp-modal-head">
@@ -340,7 +340,6 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </div>
 
-<script src="<?= $baseUrl ?>/assets/js/inventaris-kategori.js" defer>
-</script>
+<script src="<?= $baseUrl ?>/assets/js/inventaris.js" defer></script>
 
 <?php require __DIR__ . '/../layouts/admin_footer.php'; ?>

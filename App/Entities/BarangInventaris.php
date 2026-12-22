@@ -16,9 +16,11 @@ class BarangInventaris
     protected string $deskripsi = '';
     protected int $jumlah_stok = 0;
     protected int $jumlah_tersedia = 0;
+    protected ?int $jumlah_perbaikan = null;
     protected float $harga_sewa = 0.0;
     protected string $kondisi = 'Baik';
     protected string $lastError = '';
+    protected array $varian = [];
 
     public function __construct(array $data = [])
     {
@@ -38,6 +40,12 @@ class BarangInventaris
             ? (int)$data['jumlah_tersedia']
             : $this->jumlah_stok;
         $this->jumlah_tersedia = max(0, min($this->jumlah_stok, $tersediaRaw));
+        if (array_key_exists('jumlah_perbaikan', $data) && $data['jumlah_perbaikan'] !== '') {
+            $this->jumlah_perbaikan = max(0, (int)$data['jumlah_perbaikan']);
+        }
+        if (isset($data['varian']) && is_array($data['varian'])) {
+            $this->varian = $data['varian'];
+        }
         $this->harga_sewa      = max(0.0, (float)($data['harga_sewa'] ?? $this->harga_sewa));
         $this->kondisi         = trim((string)($data['kondisi'] ?? $this->kondisi));
     }
@@ -45,11 +53,6 @@ class BarangInventaris
     public function getLastError(): string
     {
         return $this->lastError;
-    }
-
-    public function cekKetersediaan(int $jumlahDiminta = 1): bool
-    {
-        return $this->jumlah_tersedia >= $jumlahDiminta && $jumlahDiminta > 0;
     }
 
     public function buildDeskripsiLengkap(): string
@@ -78,6 +81,8 @@ class BarangInventaris
             $idBrg = Database::generateId('barang_inventaris', 'id_barang', 'BRG');
             $idUnt = Database::generateId('unit_barang', 'id_unit', 'UNT');
             $desc  = $this->buildDeskripsiLengkap();
+            $perbaikanAwal = max(0, min($this->jumlah_stok, $this->jumlah_perbaikan ?? 0));
+            $tersediaAwal  = max(0, min($this->jumlah_stok - $perbaikanAwal, $this->jumlah_tersedia));
 
             Database::exec(
                 "INSERT INTO barang_inventaris (id_barang, id_kategori, deskripsi, jumlah_stok, harga_sewa, kondisi, foto)
@@ -94,21 +99,31 @@ class BarangInventaris
             );
 
             Database::exec(
-                "INSERT INTO unit_barang (id_unit, id_barang, id_kategori, nama_barang, deskripsi, jumlah_stok, jumlah_tersedia, harga_sewa, kondisi, foto)
-                 VALUES (:uid, :bid, :kat, :nama, :desc, :stok, :tersedia, :harga, :kondisi, :foto)",
+                "INSERT INTO unit_barang (id_unit, id_barang, id_kategori, nama_barang, deskripsi, jumlah_stok, jumlah_tersedia, jumlah_perbaikan, harga_sewa, kondisi, foto)
+                 VALUES (:uid, :bid, :kat, :nama, :desc, :stok, :tersedia, :perbaikan, :harga, :kondisi, :foto)",
                 [
-                    ':uid'      => $idUnt,
-                    ':bid'      => $idBrg,
-                    ':kat'      => $this->id_kategori,
-                    ':nama'     => $this->nama_barang,
-                    ':desc'     => $desc,
-                    ':stok'     => $this->jumlah_stok,
-                    ':tersedia' => $this->jumlah_stok,
-                    ':harga'    => $this->harga_sewa,
-                    ':kondisi'  => $this->kondisi,
-                    ':foto'     => $foto,
+                    ':uid'       => $idUnt,
+                    ':bid'       => $idBrg,
+                    ':kat'       => $this->id_kategori,
+                    ':nama'      => $this->nama_barang,
+                    ':desc'      => $desc,
+                    ':stok'      => $this->jumlah_stok,
+                    ':tersedia'  => $tersediaAwal,
+                    ':perbaikan' => $perbaikanAwal,
+                    ':harga'     => $this->harga_sewa,
+                    ':kondisi'   => $this->kondisi,
+                    ':foto'      => $foto,
                 ]
             );
+
+            $daftarVarian = !empty($this->varian) ? $this->varian : [[
+                'ukuran'           => VarianBarang::UKURAN_STANDAR,
+                'jumlah_stok'      => $this->jumlah_stok,
+                'jumlah_perbaikan' => $perbaikanAwal,
+            ]];
+
+
+            (new VarianBarang())->simpanBanyakUntukBarang($idBrg, $daftarVarian);
 
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
@@ -134,38 +149,50 @@ class BarangInventaris
 
             Database::exec(
                 "UPDATE barang_inventaris
-                 SET id_kategori = :kat, deskripsi = :desc, jumlah_stok = :stok, harga_sewa = :harga, kondisi = :kondisi
+                 SET id_kategori = :kat, deskripsi = :desc, harga_sewa = :harga
                  WHERE id_barang = :id",
                 [
-                    ':kat'     => $this->id_kategori,
-                    ':desc'    => $desc,
-                    ':stok'    => $this->jumlah_stok,
-                    ':harga'   => $this->harga_sewa,
-                    ':kondisi' => $this->kondisi,
-                    ':id'      => $this->id_barang,
+                    ':kat'   => $this->id_kategori,
+                    ':desc'  => $desc,
+                    ':harga' => $this->harga_sewa,
+                    ':id'    => $this->id_barang,
                 ]
             );
 
             Database::exec(
                 "UPDATE unit_barang
-                 SET id_kategori = :kat, nama_barang = :nama, deskripsi = :desc, jumlah_stok = :stok, jumlah_tersedia = :tersedia, harga_sewa = :harga, kondisi = :kondisi
+                 SET id_kategori = :kat, nama_barang = :nama, deskripsi = :desc, harga_sewa = :harga
                  WHERE id_barang = :id",
                 [
-                    ':kat'      => $this->id_kategori,
-                    ':nama'     => $this->nama_barang,
-                    ':desc'     => $desc,
-                    ':stok'     => $this->jumlah_stok,
-                    ':tersedia' => $this->jumlah_tersedia,
-                    ':harga'    => $this->harga_sewa,
-                    ':kondisi'  => $this->kondisi,
-                    ':id'       => $this->id_barang,
+                    ':kat'   => $this->id_kategori,
+                    ':nama'  => $this->nama_barang,
+                    ':desc'  => $desc,
+                    ':harga' => $this->harga_sewa,
+                    ':id'    => $this->id_barang,
                 ]
             );
+
+            $varianEntity = new VarianBarang();
+            if (!empty($this->varian)) {
+                $varianEntity->simpanBanyakUntukBarang($this->id_barang, $this->varian);
+            } else {
+                $existingVarian = $varianEntity->getByBarang($this->id_barang);
+                if (!empty($existingVarian)) {
+                    $varianEntity->sinkronRingkasanBarang($this->id_barang);
+                } else {
+                    $perbaikanAwal = max(0, min($this->jumlah_stok, $this->jumlah_perbaikan ?? 0));
+                    $varianEntity->simpanBanyakUntukBarang($this->id_barang, [[
+                        'ukuran'           => VarianBarang::UKURAN_STANDAR,
+                        'jumlah_stok'      => $this->jumlah_stok,
+                        'jumlah_perbaikan' => $perbaikanAwal,
+                    ]]);
+                }
+            }
 
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
             return true;
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
@@ -181,13 +208,24 @@ class BarangInventaris
             $pdo->beginTransaction();
 
             $unit = Database::fetchOne(
-                "SELECT jumlah_stok, jumlah_tersedia, kondisi
+                "SELECT jumlah_stok, jumlah_tersedia,
+                        COALESCE(jumlah_perbaikan, 0) AS jumlah_perbaikan, kondisi
                  FROM unit_barang
                  WHERE id_barang = :id
                  FOR UPDATE",
                 [':id' => $idBarang]
             );
-            if (!$unit || !in_array($unit['kondisi'], ['Dalam Perbaikan', 'Rusak'], true)) {
+            if (!$unit) {
+                $pdo->rollBack();
+                return false;
+            }
+
+            $stok          = (int)$unit['jumlah_stok'];
+            $tersediaLama  = (int)$unit['jumlah_tersedia'];
+            $perbaikanLama = (int)$unit['jumlah_perbaikan'];
+            $statusRusak   = in_array($unit['kondisi'], ['Dalam Perbaikan', 'Rusak'], true);
+
+            if ($perbaikanLama <= 0 && !$statusRusak) {
                 $pdo->rollBack();
                 return false;
             }
@@ -200,16 +238,37 @@ class BarangInventaris
                 [':id' => $idBarang]
             );
             $sedangDisewa = (int)($sedangDisewaRow['total'] ?? 0);
-            $batasAtas    = max(0, (int)$unit['jumlah_stok'] - $sedangDisewa);
-            $tersediaBaru = min($batasAtas, (int)$unit['jumlah_tersedia'] + max(1, $jumlahPulih));
+
+            if ($perbaikanLama > 0) {
+                $pulih         = min($perbaikanLama, max(1, $jumlahPulih));
+                $perbaikanBaru = $perbaikanLama - $pulih;
+                $batasAtas     = max(0, $stok - $sedangDisewa - $perbaikanBaru);
+                $tersediaBaru  = min($batasAtas, $tersediaLama + $pulih);
+                $kondisiBaru   = ($stok > 0 && $perbaikanBaru >= $stok) ? 'Dalam Perbaikan' : 'Baik';
+            } else {
+
+                $perbaikanBaru = 0;
+                $batasAtas     = max(0, $stok - $sedangDisewa);
+                $tersediaBaru  = min($batasAtas, $tersediaLama + max(1, $jumlahPulih));
+                $kondisiBaru   = 'Baik';
+            }
 
             Database::exec(
-                "UPDATE unit_barang SET jumlah_tersedia = :tersedia, kondisi = 'Baik' WHERE id_barang = :id",
-                [':tersedia' => $tersediaBaru, ':id' => $idBarang]
+                "UPDATE unit_barang
+                 SET jumlah_tersedia = :tersedia,
+                     jumlah_perbaikan = :perbaikan,
+                     kondisi = :kondisi
+                 WHERE id_barang = :id",
+                [
+                    ':tersedia'  => $tersediaBaru,
+                    ':perbaikan' => $perbaikanBaru,
+                    ':kondisi'   => $kondisiBaru,
+                    ':id'        => $idBarang,
+                ]
             );
             Database::exec(
-                "UPDATE barang_inventaris SET kondisi = 'Baik' WHERE id_barang = :id",
-                [':id' => $idBarang]
+                "UPDATE barang_inventaris SET kondisi = :kondisi WHERE id_barang = :id",
+                [':kondisi' => $kondisiBaru, ':id' => $idBarang]
             );
 
             $pdo->commit();
@@ -224,7 +283,7 @@ class BarangInventaris
         }
     }
 
-    // Di App/Entities/BarangInventaris.php -> hapus()
+
     public function hapus(string $idBarang): void
     {
         $cek = Database::fetchOne(
@@ -255,6 +314,7 @@ class BarangInventaris
         $pdo = Database::getConnection();
         try {
             $pdo->beginTransaction();
+            Database::exec('DELETE FROM varian_barang WHERE id_barang = :id', [':id' => $idBarang]);
             Database::exec('DELETE FROM unit_barang WHERE id_barang = :id', [':id' => $idBarang]);
             Database::exec('DELETE FROM barang_inventaris WHERE id_barang = :id', [':id' => $idBarang]);
             $pdo->commit();
@@ -300,7 +360,8 @@ class BarangInventaris
             return Database::fetchAll(
                 "SELECT b.id_barang, b.id_kategori, b.deskripsi, b.jumlah_stok, b.harga_sewa, b.kondisi, b.foto,
                         u.id_unit, COALESCE(u.nama_barang, b.id_barang) AS nama_barang,
-                        COALESCE(u.jumlah_tersedia, b.jumlah_stok) AS jumlah_tersedia,
+                       COALESCE(u.jumlah_tersedia, b.jumlah_stok) AS jumlah_tersedia,
+                        COALESCE(u.jumlah_perbaikan, 0) AS jumlah_perbaikan,
                         COALESCE(k.nama_kategori, '-') AS nama_kategori,
                         COALESCE(swa.sedang_disewa, 0) AS jumlah_disewa
                  FROM barang_inventaris b
@@ -333,16 +394,20 @@ class BarangInventaris
                 return false;
             }
 
-            $tersedia       = (int)($row['jumlah_tersedia'] ?? 0);
-            $disewa         = (int)($row['jumlah_disewa'] ?? 0);
-            $harga          = (float)($row['harga_sewa'] ?? 0);
-            $dalamPerbaikan = (strcasecmp((string)($row['kondisi'] ?? ''), 'Dalam Perbaikan') === 0);
+            $stok                = (int)($row['jumlah_stok'] ?? 0);
+            $tersedia            = (int)($row['jumlah_tersedia'] ?? 0);
+            $disewa              = (int)($row['jumlah_disewa'] ?? 0);
+            $perbaikan           = (int)($row['jumlah_perbaikan'] ?? 0);
+            $harga               = (float)($row['harga_sewa'] ?? 0);
+            $kondisiRusak        = in_array(strtolower(trim((string)($row['kondisi'] ?? ''))), ['dalam perbaikan', 'rusak'], true);
+            $dalamPerbaikanSemua = ($stok > 0 && $perbaikan >= $stok) || ($perbaikan === 0 && $kondisiRusak);
+            $adaPerawatan        = ($perbaikan > 0) || $dalamPerbaikanSemua;
 
-            if ($status === 'perbaikan' && !$dalamPerbaikan) return false;
-            if ($status === 'disewa' && ($dalamPerbaikan || $disewa <= 0)) return false;
-            if ($status === 'tersedia' && ($dalamPerbaikan || $disewa > 0 || $tersedia <= 0)) return false;
+            if ($status === 'perbaikan' && !$adaPerawatan) return false;
+            if ($status === 'disewa' && $disewa <= 0) return false;
+            if ($status === 'tersedia' && ($dalamPerbaikanSemua || $tersedia <= 0)) return false;
 
-            if ($hanyaTersedia && ($dalamPerbaikan || $tersedia <= 0)) {
+            if ($hanyaTersedia && ($dalamPerbaikanSemua || $tersedia <= 0)) {
                 return false;
             }
             if ($minHarga !== null && $harga < $minHarga) {
@@ -382,24 +447,28 @@ class BarangInventaris
             return [];
         }
 
-        $tersedia      = [];
-        $tidakTersedia = [];
+        $daftarTersedia = [];
+        $tidakTersedia  = [];
 
         foreach ($semua as $row) {
-            $kondisi = strtolower(trim((string)($row['kondisi'] ?? '')));
-            $siap    = (int)($row['jumlah_tersedia'] ?? 0) > 0
-                && !in_array($kondisi, ['dalam perbaikan', 'rusak'], true);
+            $stok        = (int)($row['jumlah_stok'] ?? 0);
+            $jmlTersedia = (int)($row['jumlah_tersedia'] ?? 0);
+            $perbaikan   = (int)($row['jumlah_perbaikan'] ?? 0);
+            $kondisi     = strtolower(trim((string)($row['kondisi'] ?? '')));
+            $semuaRusak  = ($stok > 0 && $perbaikan >= $stok)
+                || ($perbaikan === 0 && in_array($kondisi, ['dalam perbaikan', 'rusak'], true));
+            $siap        = ($jmlTersedia > 0 && !$semuaRusak);
 
             if ($siap) {
-                $tersedia[] = $row;
+                $daftarTersedia[] = $row;
             } else {
                 $tidakTersedia[] = $row;
             }
         }
 
-        $urutan = array_merge($tersedia, $tidakTersedia);
+        $urutan = array_merge($daftarTersedia, $tidakTersedia);
 
-        // Prioritaskan 1 barang perwakilan dari tiap kategori berbeda
+
         $hasil       = [];
         $katTerpakai = [];
         $sisa        = [];
@@ -418,7 +487,7 @@ class BarangInventaris
             }
         }
 
-        // Lengkapi slot tersisa dari barang lain bila kategori kurang dari $limit
+
         foreach ($sisa as $row) {
             $hasil[] = $row;
             if (count($hasil) >= $limit) {
@@ -429,7 +498,7 @@ class BarangInventaris
         return $hasil;
     }
 
-    /* ================= CRUD KATEGORI (FR-03) ================= */
+
 
     private function hasKategoriStatusColumn(): bool
     {
@@ -548,16 +617,34 @@ class BarangInventaris
     public function getStatistikDashboard(): array
     {
         return AlgoritmaDAA::memoize('stats_dashboard', function () {
-            $stok      = Database::fetchOne("SELECT COALESCE(SUM(jumlah_stok), 0) AS t, COALESCE(SUM(jumlah_tersedia), 0) AS s FROM unit_barang");
+            $stok = Database::fetchOne(
+                "SELECT COALESCE(SUM(jumlah_stok), 0) AS t,
+                        COALESCE(SUM(jumlah_tersedia), 0) AS s,
+                        COALESCE(SUM(jumlah_perbaikan), 0) AS p
+                 FROM unit_barang"
+            );
+            $disewaRow = Database::fetchOne(
+                "SELECT COALESCE(SUM(CAST(dp.jml_disewa AS UNSIGNED)), 0) AS d
+                 FROM detail_penyewaan dp
+                 JOIN penyewaan p ON dp.id_penyewaan = p.id_penyewaan
+                 WHERE p.status_penyewaan IN ('Disetujui', 'Disewa')"
+            );
             $jenis     = Database::fetchOne("SELECT COUNT(*) AS j FROM barang_inventaris");
-            $perhatian = Database::fetchOne("SELECT COUNT(*) AS c FROM unit_barang WHERE kondisi IN ('Dalam Perbaikan', 'Rusak')");
+            $perhatian = Database::fetchOne(
+                "SELECT COUNT(*) AS c
+                 FROM unit_barang
+                 WHERE jumlah_perbaikan > 0 OR kondisi IN ('Dalam Perbaikan', 'Rusak')"
+            );
             $total     = (int)($stok['t'] ?? 0);
             $tersedia  = (int)($stok['s'] ?? 0);
+            $perbaikan = (int)($stok['p'] ?? 0);
+
             return [
                 'total'        => $total,
                 'jenis_barang' => (int)($jenis['j'] ?? 0),
                 'tersedia'     => $tersedia,
-                'disewa'       => max(0, $total - $tersedia),
+                'disewa'       => (int)($disewaRow['d'] ?? max(0, $total - $tersedia - $perbaikan)),
+                'perbaikan'    => $perbaikan,
                 'perhatian'    => (int)($perhatian['c'] ?? 0),
             ];
         });
@@ -587,13 +674,15 @@ class BarangInventaris
             "SELECT b.id_barang, COALESCE(u.nama_barang, b.id_barang) AS nama_barang,
                     COALESCE(k.nama_kategori, '-') AS nama_kategori,
                     COALESCE(u.jumlah_tersedia, b.jumlah_stok) AS jumlah_tersedia,
+                    COALESCE(u.jumlah_perbaikan, 0) AS jumlah_perbaikan,
                     b.jumlah_stok, b.kondisi, b.foto
              FROM barang_inventaris b
              LEFT JOIN unit_barang u ON b.id_barang = u.id_barang
              LEFT JOIN kategori k ON b.id_kategori = k.id_kategori
-             WHERE b.kondisi IN ('Dalam Perbaikan', 'Rusak')
+             WHERE COALESCE(u.jumlah_perbaikan, 0) > 0
+                OR b.kondisi IN ('Dalam Perbaikan', 'Rusak')
                 OR COALESCE(u.jumlah_tersedia, b.jumlah_stok) <= 1
-             ORDER BY (b.kondisi IN ('Dalam Perbaikan', 'Rusak')) DESC,
+             ORDER BY (COALESCE(u.jumlah_perbaikan, 0) > 0 OR b.kondisi IN ('Dalam Perbaikan', 'Rusak')) DESC,
                       COALESCE(u.jumlah_tersedia, b.jumlah_stok) ASC
              LIMIT {$limit}"
         );

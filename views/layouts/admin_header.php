@@ -35,10 +35,10 @@ $breadcrumbCurrent = $menuLabels[$activeMenu] ?? ucfirst($activeMenu);
 
 <body class="rp-admin-body">
     <div class="rp-admin-shell">
-        <!-- Overlay Mobile -->
+
         <div class="rp-admin-backdrop" id="rpAdminBackdrop"></div>
 
-        <!-- SIDEBAR ADMIN -->
+
         <aside class="rp-admin-sidebar" id="rpAdminSidebar" aria-label="Navigasi Panel Admin">
             <div class="rp-admin-brand">
                 <a href="<?= $baseUrl ?>/index.php?page=dashboard" class="rp-admin-brand-link rp-brand-lockup">
@@ -131,7 +131,7 @@ $breadcrumbCurrent = $menuLabels[$activeMenu] ?? ucfirst($activeMenu);
                 </a>
             </nav>
 
-            <!-- Footer Sidebar -->
+
             <div class="rp-admin-side-bottom">
                 <a href="<?= $baseUrl ?>/index.php?page=home" class="rp-admin-side-help">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
@@ -148,7 +148,7 @@ $breadcrumbCurrent = $menuLabels[$activeMenu] ?? ucfirst($activeMenu);
             </div>
         </aside>
 
-        <!-- AREA KONTEN UTAMA -->
+
         <div class="rp-admin-main">
             <header class="rp-admin-topbar">
                 <div class="rp-admin-topbar-left">
@@ -193,7 +193,7 @@ $breadcrumbCurrent = $menuLabels[$activeMenu] ?? ucfirst($activeMenu);
                         <div class="rp-inv-dropdown rp-topbar-dropdown" id="rpTopUserMenu">
                             <a href="<?= $baseUrl ?>/index.php?page=profil">Profil Saya</a>
                             <a href="<?= $baseUrl ?>/index.php?page=home">Katalog Publik</a>
-                            <form method="post" action="<?= $baseUrl ?>/index.php?action=logout" style="margin:0;">
+                            <form method="post" action="<?= $baseUrl ?>/index.php?action=logout" class="rp-u-margin-0">
                                 <button type="submit" class="rp-inv-drop-btn is-danger rp-drop-danger">Keluar</button>
                             </form>
                         </div>

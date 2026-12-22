@@ -95,7 +95,7 @@ $jumlahTampil = count($filteredUsers);
 require __DIR__ . '/../layouts/admin_header.php';
 ?>
 
-<!-- Header Konten Pengguna -->
+
 <div class="rp-inv-page-head">
     <div>
         <div class="rp-inv-eyebrow">ADMINISTRASI</div>
@@ -120,7 +120,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 <?php endif; ?>
 
-<!-- 4 Kartu Ringkasan Sesuai Desain -->
+
 <section class="rp-sewa-stats-4" aria-label="Ringkasan Data Pengguna">
     <article class="rp-inv-stat-card is-featured">
         <div class="rp-inv-stat-top">
@@ -170,7 +170,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </article>
 </section>
 
-<!-- Panel Utama Daftar Pengguna -->
+
 <section class="rp-inv-panel">
     <div class="rp-inv-panel-head">
         <div>
@@ -188,7 +188,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         </button>
     </div>
 
-    <!-- Toolbar Tab Peran, Pencarian & Filter Status -->
+
     <form method="get" action="<?= $baseUrl ?>/index.php" class="rp-inv-toolbar">
         <input type="hidden" name="page" value="pengguna">
         <input type="hidden" id="filterRoleUser" name="role" value="<?= htmlspecialchars($filterRole, ENT_QUOTES, 'UTF-8') ?>">
@@ -236,7 +236,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         </div>
     </form>
 
-    <!-- Tabel Pengguna -->
+
     <div class="rp-table-wrap">
         <table class="rp-inv-table" id="tabelPengguna">
             <thead>
@@ -247,15 +247,15 @@ require __DIR__ . '/../layouts/admin_header.php';
                     <th>Peran</th>
                     <th>Aktivitas terakhir</th>
                     <th>Status</th>
-                    <th style="width:48px; text-align:right;"></th>
+                    <th class="rp-u-width-48px rp-u-text-align-right"></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($filteredUsers)): ?>
                     <tr>
                         <td colspan="7" class="rp-table-empty">
-                            <p style="font-weight:700; margin:0 0 6px;">Data pengguna tidak ditemukan.</p>
-                            <p style="font-size:13px; color:var(--rp-muted); margin:0 0 14px;">
+                            <p class="rp-u-font-weight-700 rp-u-margin-0-0-6px">Data pengguna tidak ditemukan.</p>
+                            <p class="rp-u-font-size-13px rp-u-color-var-rp-muted rp-u-margin-0-0-14px">
                                 <?= $hasFilter ? 'Tidak ada akun yang cocok dengan filter pencarian saat ini.' : 'Belum ada akun pengguna terdaftar.' ?>
                             </p>
                             <?php if ($hasFilter): ?>
@@ -288,7 +288,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 <?= htmlspecialchars($idAkun, ENT_QUOTES, 'UTF-8') ?>
                             </td>
                             <td>
-                                <strong style="color:var(--rp-text);">
+                                <strong class="rp-u-color-var-rp-text">
                                     <?= htmlspecialchars($nama, ENT_QUOTES, 'UTF-8') ?>
                                 </strong>
                             </td>
@@ -296,7 +296,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                             <td><?= htmlspecialchars($peranLabel, ENT_QUOTES, 'UTF-8') ?></td>
                             <td>
                                 <?php if ($aktivitas === 'Belum ada aktivitas'): ?>
-                                    <span style="color:var(--rp-muted);">Belum ada aktivitas</span>
+                                    <span class="rp-u-color-var-rp-muted">Belum ada aktivitas</span>
                                 <?php else: ?>
                                     <?= htmlspecialchars($aktivitas, ENT_QUOTES, 'UTF-8') ?>
                                 <?php endif; ?>
@@ -313,7 +313,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                     &bull;&bull;&bull;
                                 </button>
 
-                                <div class="rp-inv-dropdown" style="min-width:175px;">
+                                <div class="rp-inv-dropdown rp-u-min-width-175px">
                                     <button type="button" class="rp-inv-drop-btn"
                                         data-id="<?= htmlspecialchars($idAkun, ENT_QUOTES, 'UTF-8') ?>"
                                         data-nama="<?= htmlspecialchars($nama, ENT_QUOTES, 'UTF-8') ?>"
@@ -355,7 +355,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         </table>
     </div>
 
-    <!-- Footer Tabel -->
+
     <div class="rp-inv-panel-foot">
         <span>Menampilkan <?= $jumlahTampil > 0 ? '1–' . $jumlahTampil : '0' ?> dari <?= $jumlahTampil ?> hasil</span>
         <div class="rp-inv-pagination">
@@ -366,9 +366,9 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </section>
 
-<!-- MODAL TAMBAH PENGGUNA -->
+
 <div class="rp-modal-backdrop" id="modalTambahUser" aria-hidden="true">
-    <div class="rp-modal-card" style="max-width:500px;" role="dialog" aria-modal="true" aria-labelledby="judulModalTambahUser">
+    <div class="rp-modal-card rp-u-max-width-500px" role="dialog" aria-modal="true" aria-labelledby="judulModalTambahUser">
         <div class="rp-modal-head">
             <div>
                 <h3 id="judulModalTambahUser">Tambah pengguna baru</h3>
@@ -388,7 +388,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <input type="email" id="addUserEmail" name="email" class="rp-input" placeholder="nama@email.com" required>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="rp-u-display-grid rp-u-grid-template-columns-1fr-1fr rp-u-gap-12px">
                 <div class="rp-modal-field">
                     <label for="addUserTelp">No. telepon *</label>
                     <input type="tel" id="addUserTelp" name="no_telp" class="rp-input" placeholder="08xxxxxxxxxx" required>
@@ -400,7 +400,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="rp-u-display-grid rp-u-grid-template-columns-1fr-1fr rp-u-gap-12px">
                 <div class="rp-modal-field">
                     <label for="addUserRole">Peran akun *</label>
                     <select id="addUserRole" name="role" class="rp-input" required>
@@ -423,9 +423,9 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </div>
 
-<!-- MODAL EDIT PENGGUNA -->
+
 <div class="rp-modal-backdrop" id="modalEditUser" aria-hidden="true">
-    <div class="rp-modal-card" style="max-width:500px;" role="dialog" aria-modal="true" aria-labelledby="judulModalEditUser">
+    <div class="rp-modal-card rp-u-max-width-500px" role="dialog" aria-modal="true" aria-labelledby="judulModalEditUser">
         <div class="rp-modal-head">
             <div>
                 <h3 id="judulModalEditUser">Edit pengguna</h3>
@@ -447,7 +447,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <input type="email" id="editUserEmail" name="email" class="rp-input" required>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="rp-u-display-grid rp-u-grid-template-columns-1fr-1fr rp-u-gap-12px">
                 <div class="rp-modal-field">
                     <label for="editUserTelp">No. telepon *</label>
                     <input type="tel" id="editUserTelp" name="no_telp" class="rp-input" required>
@@ -459,7 +459,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="rp-u-display-grid rp-u-grid-template-columns-1fr-1fr rp-u-gap-12px">
                 <div class="rp-modal-field">
                     <label for="editUserRole">Peran akun *</label>
                     <select id="editUserRole" name="role" class="rp-input" required>
@@ -482,7 +482,7 @@ require __DIR__ . '/../layouts/admin_header.php';
     </div>
 </div>
 
-<!-- MODAL DETAIL AKUN PENGGUNA -->
+
 <div class="rp-modal-backdrop" id="modalDetailUser" aria-hidden="true">
     <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalDetailUser">
         <div class="rp-modal-head">
@@ -493,36 +493,36 @@ require __DIR__ . '/../layouts/admin_header.php';
             <button type="button" class="rp-modal-close" onclick="tutupSemuaModalUser()" aria-label="Tutup">&times;</button>
         </div>
 
-        <div class="rp-modal-form" style="font-size:13.5px;">
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div class="rp-modal-form rp-u-font-size-13-5px">
+            <div class="rp-u-display-grid rp-u-grid-template-columns-1fr-1fr rp-u-gap-12px">
                 <div>
-                    <span style="display:block; font-size:12px; color:var(--rp-muted);">Nama lengkap</span>
+                    <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Nama lengkap</span>
                     <strong id="detailUserNama">-</strong>
                 </div>
                 <div>
-                    <span style="display:block; font-size:12px; color:var(--rp-muted);">Peran &amp; status</span>
+                    <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Peran &amp; status</span>
                     <strong id="detailUserPeranStatus">-</strong>
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="rp-u-display-grid rp-u-grid-template-columns-1fr-1fr rp-u-gap-12px">
                 <div>
-                    <span style="display:block; font-size:12px; color:var(--rp-muted);">Alamat email</span>
+                    <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Alamat email</span>
                     <span id="detailUserEmail">-</span>
                 </div>
                 <div>
-                    <span style="display:block; font-size:12px; color:var(--rp-muted);">No. telepon</span>
+                    <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">No. telepon</span>
                     <span id="detailUserTelp">-</span>
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="rp-u-display-grid rp-u-grid-template-columns-1fr-1fr rp-u-gap-12px">
                 <div>
-                    <span style="display:block; font-size:12px; color:var(--rp-muted);">No. identitas (NIM / NIK)</span>
+                    <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">No. identitas (NIM / NIK)</span>
                     <strong id="detailUserNoId">-</strong>
                 </div>
                 <div>
-                    <span style="display:block; font-size:12px; color:var(--rp-muted);">Riwayat penyewaan</span>
+                    <span class="rp-u-display-block rp-u-font-size-12px rp-u-color-var-rp-muted">Riwayat penyewaan</span>
                     <strong id="detailUserTransaksi">-</strong>
                 </div>
             </div>

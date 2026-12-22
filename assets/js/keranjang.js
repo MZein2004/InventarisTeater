@@ -3,13 +3,15 @@
     const stepCheckout       = document.getElementById('stepCheckout');
     const teksTotalKeranjang = document.getElementById('teksTotalKeranjang');
     const teksTotalCheckout  = document.getElementById('teksTotalCheckout');
-    const barisOngkir        = document.getElementById('barisOngkirCheckout');
+    const teksSubtotalCheckout = document.getElementById('teksSubtotalCheckout');
+    const barisOngkir        = document.getElementById('rowOngkirCheckout');
     const teksOngkir         = document.getElementById('teksOngkirCheckout');
     const tglSewa            = document.getElementById('tgl_rencana_sewa');
     const tglKembali         = document.getElementById('tgl_rencana_kembali');
-    const blokPengiriman     = document.getElementById('blokPengiriman');
+    const blokPengiriman     = document.getElementById('wrapAlamatKeranjang');
     const inputAlamat        = document.getElementById('alamat_pengiriman');
     const inputTelp          = document.getElementById('no_telp_penerima');
+    const summaryCard        = document.querySelector('.rp-summary-card');
     const metodeAmbilInputs  = document.querySelectorAll('[name="metode_pengambilan"]');
     const formPengajuan      = stepCheckout
         ? stepCheckout.querySelector('form')
@@ -43,10 +45,7 @@
     }
 
     function getOngkirFlat() {
-        const raw = (stepCheckout && stepCheckout.dataset.ongkir)
-            || (formPengajuan && formPengajuan.dataset.ongkir)
-            || '0';
-        const val = parseFloat(raw);
+        const val = parseFloat(summaryCard?.dataset.ongkirFlat || '0');
         return Number.isFinite(val) && val > 0 ? val : 0;
     }
 
@@ -98,7 +97,7 @@
         const isDikirim = getMetodePengambilan() === 'Dikirim';
 
         if (blokPengiriman) {
-            blokPengiriman.style.display = isDikirim ? '' : 'none';
+            blokPengiriman.classList.toggle('rp-js-hidden', !isDikirim);
             blokPengiriman.querySelectorAll('input, textarea, select').forEach((el) => {
                 el.disabled = !isDikirim;
             });
@@ -117,7 +116,7 @@
 
         const ongkirAktif = isDikirim ? getOngkirFlat() : 0;
         if (barisOngkir) {
-            barisOngkir.style.display = isDikirim ? '' : 'none';
+            barisOngkir.classList.toggle('rp-js-hidden', !isDikirim);
         }
         if (teksOngkir) {
             teksOngkir.textContent = isDikirim
@@ -203,6 +202,14 @@
             if (elSub) elSub.textContent = formatRupiah(sub);
         });
 
+        if (teksSubtotalCheckout) {
+            teksSubtotalCheckout.textContent = formatRupiah(totalBarang);
+        }
+        if (teksOngkir) {
+            teksOngkir.textContent = ongkirAktif > 0
+                ? formatRupiah(ongkirAktif)
+                : (getMetodePengambilan() === 'Dikirim' ? 'Dikonfirmasi admin' : formatRupiah(0));
+        }
         if (teksTotalCheckout) {
             teksTotalCheckout.textContent = formatRupiah(totalBarang + ongkirAktif);
         }
@@ -272,77 +279,3 @@
     hitungKeranjang();
     hitungCheckout();
 })();
-
- (function() {
-        const summaryCard = document.querySelector('.rp-summary-card');
-        if (!summaryCard) return;
-
-        const ongkirFlat = Math.max(0, parseFloat(summaryCard.dataset.ongkirFlat || '0'));
-        const wrapAlamat = document.getElementById('wrapAlamatKeranjang');
-        const rowOngkir = document.getElementById('rowOngkirCheckout');
-        const teksSub = document.getElementById('teksSubtotalCheckout');
-        const teksOngkir = document.getElementById('teksOngkirCheckout');
-        const teksTotal = document.getElementById('teksTotalCheckout');
-        const tglSewa = document.getElementById('tgl_rencana_sewa');
-        const tglKembali = document.getElementById('tgl_rencana_kembali');
-        const alamatEl = document.getElementById('alamat_pengiriman');
-        const radios = document.querySelectorAll('input[name="metode_pengambilan"]');
-
-        function formatRupiah(nominal) {
-            return 'Rp ' + Math.round(nominal).toLocaleString('id-ID');
-        }
-
-        function hitungHariSewa() {
-            if (!tglSewa || !tglKembali || !tglSewa.value || !tglKembali.value) return 3;
-            const start = new Date(tglSewa.value + 'T00:00:00');
-            const end = new Date(tglKembali.value + 'T00:00:00');
-            const diff = Math.round((end - start) / 86400000);
-            return diff > 0 ? diff : 1;
-        }
-
-        function isDikirimDipilih() {
-            const checked = document.querySelector('input[name="metode_pengambilan"]:checked');
-            return checked ? checked.value === 'Dikirim' : false;
-        }
-
-        function sinkronkanPengirimanDanTotal() {
-            const dikirim = isDikirimDipilih();
-            const hari = hitungHariSewa();
-
-            if (wrapAlamat) {
-                wrapAlamat.style.display = dikirim ? 'block' : 'none';
-                wrapAlamat.querySelectorAll('input, textarea').forEach(el => {
-                    el.disabled = !dikirim;
-                });
-                if (alamatEl) {
-                    alamatEl.required = dikirim;
-                }
-            }
-
-            let subtotal = 0;
-            document.querySelectorAll('.rp-summary-item[data-harian]').forEach(item => {
-                const harian = parseFloat(item.dataset.harian || '0');
-                const sub = harian * hari;
-                subtotal += sub;
-                const elHari = item.querySelector('.rp-item-hari');
-                const elSub = item.querySelector('.rp-item-subtotal');
-                if (elHari) elHari.textContent = String(hari);
-                if (elSub) elSub.textContent = formatRupiah(sub);
-            });
-
-            const ongkir = dikirim ? ongkirFlat : 0;
-            if (teksSub) teksSub.textContent = formatRupiah(subtotal);
-            if (rowOngkir) rowOngkir.style.display = dikirim ? 'flex' : 'none';
-            if (teksOngkir) teksOngkir.textContent = formatRupiah(ongkirFlat);
-            if (teksTotal) teksTotal.textContent = formatRupiah(subtotal + ongkir);
-        }
-
-        radios.forEach(r => r.addEventListener('change', sinkronkanPengirimanDanTotal));
-        if (tglSewa) tglSewa.addEventListener('change', () => setTimeout(sinkronkanPengirimanDanTotal, 0));
-        if (tglKembali) tglKembali.addEventListener('change', () => setTimeout(sinkronkanPengirimanDanTotal, 0));
-        document.querySelectorAll('.rp-cart-durasi').forEach(el => {
-            el.addEventListener('change', () => setTimeout(sinkronkanPengirimanDanTotal, 0));
-        });
-
-        sinkronkanPengirimanDanTotal();
-    })();

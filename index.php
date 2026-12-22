@@ -48,7 +48,7 @@ try {
             'reset-password'        => (new AuthController())->prosesResetPassword(),
             'update-pengiriman' => (new PenyewaanController())->updatePengiriman(),
             'penyewaan-verifikasi-bayar' => (new PenyewaanController())->verifikasiBayar(),
-            default                 => (new DashboardController())->index(),
+            default                 => http_response_code(404),
         };
         exit;
     }

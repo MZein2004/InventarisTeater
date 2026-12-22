@@ -36,45 +36,9 @@ class Denda
         return $ok;
     }
 
-    /**
-     * Pembayaran denda otomatis oleh penyewa tanpa unggah bukti fisik.
-     * Status langsung berubah menjadi 'Menunggu verifikasi' untuk diputuskan Admin.
-     */
-    public function bayarDendaOtomatis(string $idDenda, ?string $idPengguna = null): bool
-    {
-        if ($idDenda === '') {
-            return false;
-        }
 
-        $whereSql = "id_denda = :id AND status_pembayaran = 'Belum Dibayar'";
-        $params   = [':id' => $idDenda];
 
-        if ($idPengguna !== null && $idPengguna !== '') {
-            $whereSql      .= ' AND alasan LIKE :uid';
-            $params[':uid'] = '% - ' . $idPengguna . ']';
-        }
 
-        $cek = Database::fetchOne("SELECT id_denda FROM denda WHERE {$whereSql} LIMIT 1", $params);
-        if (!$cek) {
-            return false;
-        }
-
-        $kodeRef = 'FINE-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
-
-        $ok = Database::exec(
-            "UPDATE denda
-         SET bukti_pembayaran = :ref, status_pembayaran = 'Menunggu Verifikasi'
-         WHERE id_denda = :id AND status_pembayaran = 'Belum Dibayar'",
-            [
-                ':ref' => $kodeRef,
-                ':id'  => $idDenda,
-            ]
-        );
-        if ($ok) {
-            AlgoritmaDAA::clearMemo();
-        }
-        return $ok;
-    }
 
     public function verifikasiDenda(string $idDenda, string $keputusan): bool
     {
@@ -101,11 +65,6 @@ class Denda
             return true;
         }
         return false;
-    }
-
-    public function lunasiDenda(string $idDenda): bool
-    {
-        return $this->verifikasiDenda($idDenda, 'Dibayar');
     }
 
     public function getAll(string $status = '', ?string $idPengguna = null): array

@@ -1,7 +1,7 @@
 <?php
 
-/** @var string $baseUrl */
-/** @var array|null $user */
+
+
 
 $isEdit     = isset($user) && is_array($user);
 $pageTitle  = ($isEdit ? 'Edit Pengguna' : 'Tambah Pengguna') . ' - Ruang Peran';
@@ -11,7 +11,7 @@ require __DIR__ . '/../layouts/admin_header.php';
 ?>
 
 <div class="rp-admin-form-wrap">
-    <div class="rp-inv-page-head" style="margin-bottom: 18px;">
+    <div class="rp-inv-page-head rp-u-margin-bottom-18px">
         <div>
             <div class="rp-inv-eyebrow">ADMINISTRASI PENGGUNA</div>
             <h1 class="rp-inv-heading"><?= $isEdit ? 'Edit Data Pengguna' : 'Tambah Pengguna Baru' ?></h1>

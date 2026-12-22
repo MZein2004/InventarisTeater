@@ -7,7 +7,9 @@ $profil     = $profil ?? [
     'email'   => '',
     'no_telp' => '',
     'no_id'   => '',
+    'alamat'  => '',
 ];
+$csrfToken  = (string)($csrfToken ?? ($_SESSION['csrf_token'] ?? ''));
 $errorMsg   = trim((string)($_GET['error'] ?? ''));
 $successRaw = trim((string)($_GET['success'] ?? ''));
 $successMsg = ($successRaw !== '' && $successRaw !== '0') ? 'Profil Anda berhasil diperbarui.' : '';
@@ -21,13 +23,13 @@ if (!isset($baseUrl)) {
 require __DIR__ . ($isAdmin ? '/../layouts/admin_header.php' : '/../layouts/header.php');
 ?>
 
-<?php if (!$isAdmin): ?><div class="rp-container" style="padding-top: 28px;"><?php endif; ?>
+<?php if (!$isAdmin): ?><div class="rp-container rp-u-padding-top-28px"><?php endif; ?>
     <div class="rp-admin-form-wrap">
-        <div class="rp-inv-page-head" style="margin-bottom: 18px;">
+        <div class="rp-inv-page-head rp-u-margin-bottom-18px">
             <div>
                 <div class="rp-inv-eyebrow">PENGATURAN AKUN</div>
                 <h1 class="rp-inv-heading">Profil Saya</h1>
-                <p class="rp-inv-sub">Perbarui nama lengkap, alamat email, dan nomor WhatsApp aktif Anda.</p>
+                <p class="rp-inv-sub">Perbarui nama lengkap, alamat email, nomor WhatsApp aktif, dan alamat pengiriman utama Anda.</p>
             </div>
 
             <a href="<?= $baseUrl ?>/index.php?page=dashboard" class="rp-btn-outline">
@@ -48,6 +50,8 @@ require __DIR__ . ($isAdmin ? '/../layouts/admin_header.php' : '/../layouts/head
         <?php endif; ?>
 
         <form action="<?= $baseUrl ?>/index.php?action=profil-update" method="post" class="rp-form-section" id="formProfil">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+
             <div class="rp-form-grid-2">
                 <div class="rp-input-group">
                     <label for="profil_nama">Nama Lengkap *</label>
@@ -57,8 +61,7 @@ require __DIR__ . ($isAdmin ? '/../layouts/admin_header.php' : '/../layouts/head
 
                 <div class="rp-input-group">
                     <label for="profil_noid">Nomor Identitas (NIM / NIK)</label>
-                    <input type="text" id="profil_noid" class="rp-input"
-                        style="background-color:#F3ECE5; color:var(--rp-muted); cursor:not-allowed;"
+                    <input type="text" id="profil_noid" class="rp-input rp-u-background-color-f3ece5 rp-u-color-var-rp-muted rp-u-cursor-not-allowed"
                         value="<?= htmlspecialchars((string)($profil['no_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" disabled>
                 </div>
             </div>
@@ -77,14 +80,22 @@ require __DIR__ . ($isAdmin ? '/../layouts/admin_header.php' : '/../layouts/head
                 </div>
             </div>
 
+            <div class="rp-input-group">
+                <label for="profil_alamat">Alamat Pengiriman Utama (Opsional)</label>
+                <textarea id="profil_alamat" name="alamat" class="rp-input" rows="3" maxlength="500"
+                    placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan, kecamatan, kota, dan patokan."><?= htmlspecialchars((string)($profil['alamat'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
+                <small class="rp-u-display-block rp-u-color-var-rp-muted rp-u-font-size-12px rp-u-margin-top-4px">
+                    Otomatis terisi saat checkout dengan metode pengiriman (minimal 10 karakter jika diisi, maksimal 500 karakter).
+                </small>
+            </div>
+
             <div class="rp-form-footer-actions">
                 <a href="<?= $baseUrl ?>/index.php?page=dashboard" class="rp-btn-outline">Batal</a>
                 <button type="submit" class="rp-btn-primary rp-btn-pill-crimson">Simpan Perubahan</button>
             </div>
         </form>
     </div>
-    </div>
+    <?php if (!$isAdmin): ?>
+    </div><?php endif; ?>
 
-    <?php if (!$isAdmin): ?></div><?php endif; ?>
-
-    <?php require __DIR__ . ($isAdmin ? '/../layouts/admin_footer.php' : '/../layouts/footer.php'); ?>
+<?php require __DIR__ . ($isAdmin ? '/../layouts/admin_footer.php' : '/../layouts/footer.php'); ?>
