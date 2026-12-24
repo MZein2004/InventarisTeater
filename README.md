@@ -1,39 +1,71 @@
-# Sistem Informasi Manajemen Inventaris dan Penyewaan Kostum/Properti Teater
+# Sistem Informasi Inventaris dan Penyewaan Teater
 
-  Sistem Ini merupakan sebuah Aplikasi berbasis web Sistem Informasi Manajemen Inventaris dan Penyewaan Kostum/Properti Teater untuk mengelola pendataan aset, stok, transaksi sewa dan kembali, serta laporan secara terintegrasi dan efisien.
-## Tujuan Proyek
-- **Digitalisasi Pendataan Aset:** Menggantikan pencatatan manual sehingga data kostum dan properti teater lebih rapi, aman, dan mudah dicari.
-- **Akurasi Ketersediaan Stok:** Memantau kondisi barang (tersedia, disewa, rusak, atau dalam perawatan) secara *real-time* untuk mencegah bentrok jadwal sewa.
-- **Efisiensi Proses Penyewaan:** Mempercepat alur pemesanan, pencatatan transaksi, pengembalian barang, hingga perhitungan biaya dan denda keterlambatan.
-- **Transparansi Pelaporan:** Menyediakan rekap data inventaris dan transaksi penyewaan guna memudahkan evaluasi serta pengambilan keputusan oleh pengelola teater.
+Aplikasi web untuk mengelola inventaris kostum dan properti teater, serta proses penyewaan, pembayaran, pengiriman, pengembalian, dan denda.
 
-## Fitur Utama
-- **Manajemen Inventaris Kostum & Properti:** Tambah, ubah, hapus, dan cari data barang lengkap dengan kategori, jumlah stok, harga sewa, kondisi, dan foto.
-- **Pengelolaan Data Penyewa:** Menyimpan informasi identitas dan riwayat transaksi penyewa atau peminjam.
-- **Transaksi Penyewaan & Pengembalian:** Mencatat tanggal sewa, batas pengembalian, status pembayaran, serta verifikasi kondisi barang saat dikembalikan.
-- **Pemantauan Status & Perhitungan Denda:** Memperbarui status ketersediaan stok secara otomatis dan menghitung denda jika terjadi keterlambatan atau kerusakan barang.
-- **Autentikasi & Keamanan Pengguna:** Pembatasan hak akses berbasis login untuk menjaga keamanan data sistem.
-- **Laporan & Rekapitulasi:** Menampilkan ringkasan stok aset, riwayat penyewaan, serta laporan transaksi berdasarkan periode tertentu.
+## Fitur
 
-## Menu Program
-- **Dashboard:** Ringkasan informasi utama seperti total kostum/properti, barang yang sedang disewa, transaksi terbaru, dan status ketersediaan.
-- **Data Inventaris / Barang:** Pengelolaan daftar kostum dan properti teater (kategori, stok, harga, dan kondisi barang).
-- **Data Penyewa / Pelanggan:** Pengelolaan data pihak yang meminjam atau menyewa inventaris.
-- **Transaksi Penyewaan:** Form pembuatan transaksi baru, daftar penyewaan aktif, dan rincian biaya.
-- **Pengembalian:** Proses pencatatan barang kembali, pengecekan kondisi, dan perhitungan denda (jika ada).
-- **Laporan:** Rekap data inventaris dan transaksi penyewaan yang dapat difilter berdasarkan periode.
-- **Manajemen Pengguna / Pengaturan:** Pengelolaan akun pengelola sistem dan konfigurasi aplikasi.
-- **Logout:** Keluar dari sesi aplikasi dengan aman.
-  
-## Struktur Folder
-- `App/` — Logika utama aplikasi
-- `api/` — Endpoint API sistem
-- `assets/` — File aset statis (CSS, JS, gambar)
-- `views/` — Tampilan antarmuka (UI)
-- `index.php` — Titik masuk utama aplikasi
-- `.htaccess` — Konfigurasi routing dan keamanan server Apache
+- Katalog barang dan detail inventaris, termasuk pengelolaan barang serta kategori.
+- Keranjang dan checkout penyewaan.
+- Pengelolaan transaksi penyewaan, verifikasi pembayaran, dan status pengiriman.
+- Pencatatan pengembalian barang dan pengelolaan denda.
+- Autentikasi, pendaftaran, reset kata sandi, profil, dan pengelolaan pengguna.
+- Dashboard dan laporan penyewaan.
 
-## Cara Menjalankan di Lokal
-1. Clone repositori ini ke folder web server (misalnya `htdocs` pada XAMPP atau `www` pada Laragon):
+## Teknologi
+
+- PHP 8 atau lebih baru
+- MySQL atau MariaDB melalui PDO MySQL
+- Apache dengan `mod_rewrite` untuk aturan routing `.htaccess`
+- HTML, CSS, dan JavaScript untuk antarmuka
+
+## Struktur Proyek
+
+```text
+App/          Logika aplikasi: konfigurasi, controller, middleware, layanan, dan entitas
+api/          Endpoint API
+assets/       CSS, JavaScript, gambar, dan unggahan
+storage/      Log aplikasi
+views/        Template halaman
+index.php     Front controller dan pemetaan halaman/aksi
+.htaccess     Aturan routing dan akses Apache
+```
+
+## Menjalankan Secara Lokal
+
+### Prasyarat
+
+- PHP 8+ dengan ekstensi `pdo_mysql`
+- Apache dengan `mod_rewrite` aktif
+- MySQL atau MariaDB
+
+### Langkah
+
+1. Clone repositori ke document root Apache, misalnya `htdocs` di XAMPP:
+
    ```bash
-   git clone [https://github.com/MZein2004/InventarisTeater.git](https://github.com/MZein2004/InventarisTeater.git)
+   git clone https://github.com/MZein2004/InventarisTeater.git
+   ```
+
+2. Jalankan Apache dan MySQL, lalu buat database bernama `db_penyewaanproperti`.
+3. Siapkan skema tabel aplikasi pada database tersebut.
+4. Buka `http://localhost/InventarisTeater/` di browser.
+
+> **Catatan database:** aplikasi saat ini tidak menyertakan dump SQL atau berkas migrasi di repositori. Database beserta skemanya perlu disiapkan terpisah sebelum aplikasi dapat digunakan.
+
+### Konfigurasi koneksi database
+
+Koneksi dibaca dari environment variable. Nilai bawaan untuk lingkungan lokal adalah:
+
+| Variabel | Nilai bawaan |
+| --- | --- |
+| `APP_ENV` | `development` |
+| `DB_HOST` | `localhost` |
+| `DB_NAME` | `db_penyewaanproperti` |
+| `DB_USER` | `root` |
+| `DB_PASSWORD` | kosong |
+
+Jika kredensial lokal berbeda, atur `DB_HOST`, `DB_NAME`, `DB_USER`, dan `DB_PASSWORD` pada environment proses PHP/Apache. Untuk `APP_ENV=production`, aplikasi mewajibkan `DB_USER` dan `DB_PASSWORD` diisi.
+
+## Catatan
+
+README ini menjelaskan konfigurasi dan fitur berdasarkan kode yang tersedia. Untuk kontribusi, sertakan langkah reproduksi dan perubahan yang dilakukan pada deskripsi pull request.
