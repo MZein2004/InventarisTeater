@@ -1,7 +1,6 @@
 <?php
 $isAdmin       = ($_SESSION['role'] ?? '') === 'admin';
 $fines         = $fines ?? [];
-$ringkasan     = $ringkasan ?? ['total_belum' => 0, 'total_lunas' => 0, 'kasus_aktif' => 0];
 $activeStatus  = $activeStatus ?? '';
 $items         = $items ?? [];
 $recentRentals = $recentRentals ?? [];
@@ -13,6 +12,14 @@ if ($isAdmin):
     $filterQ      = trim((string)($_GET['q'] ?? ''));
     $filterStatus = trim((string)($_GET['status'] ?? $activeStatus));
     $hasFilter    = ($filterQ !== '' || $filterStatus !== '');
+    $successMap = [
+        'created' => 'Tagihan denda baru berhasil dicatat.',
+        'lunas'   => 'Tagihan denda berhasil ditandai lunas.',
+        'tolak'   => 'Bukti verifikasi pembayaran denda ditolak. Status dikembalikan ke Belum dibayar.',
+    ];
+    $successKey = trim((string)($_GET['success'] ?? ''));
+    $successMsg = $successMap[$successKey] ?? '';
+    $errorMsg   = trim((string)($_GET['error'] ?? ''));
 
     $totalTertagih  = 0.0;
     $totalBelum     = 0.0;
@@ -34,7 +41,7 @@ if ($isAdmin):
         $idTransaksi  = '-';
         $namaPenyewa  = '-';
 
-        if (preg_match('/^(.*?)\s*\[([^|\]]+)\|\s*([^-\]]+?)(?:\s*-\s*([^\]]+))?\]$/', $rawAls, $m)) {
+        if (preg_match('/^(.*?)\s*\[([^|\]]+)\|\s*(.*?)(?:\s+-\s+([^\s\]]+))?\]$/', $rawAls, $m)) {
             $alasanBersih = trim($m[1]) !== '' ? trim($m[1]) : '-';
             $idTransaksi  = trim($m[2]);
             $namaPenyewa  = trim($m[3]);
@@ -43,7 +50,8 @@ if ($isAdmin):
             $namaPenyewa  = trim($m2[2]);
         }
 
-        if ($st === 'Dibayar') {
+        $isLunasRow = (strcasecmp($st, 'Dibayar') === 0);
+        if ($isLunasRow) {
             $totalTertagih += $biaya;
             $tagihanLunas++;
         } else {
@@ -56,7 +64,7 @@ if ($isAdmin):
         $fine['_nama_penyewa']  = $namaPenyewa;
         $enrichedFines[]        = $fine;
 
-        if ($st !== 'Dibayar') {
+        if (!$isLunasRow) {
             $unpaidFines[] = $fine;
         }
     }
@@ -66,7 +74,7 @@ if ($isAdmin):
 
         if ($filterStatus !== '') {
             if (strcasecmp($filterStatus, 'Lunas') === 0 || strcasecmp($filterStatus, 'Dibayar') === 0) {
-                if ($st !== 'Dibayar') return false;
+                if (strcasecmp($st, 'Dibayar') !== 0) return false;
             } elseif (strcasecmp($st, $filterStatus) !== 0) {
                 return false;
             }
@@ -92,6 +100,17 @@ if ($isAdmin):
 ?>
 
 
+    <?php if ($errorMsg !== ''): ?>
+        <div class="rp-alert rp-alert-error" role="alert">
+            <?= htmlspecialchars($errorMsg, ENT_QUOTES, 'UTF-8') ?>
+        </div>
+    <?php endif; ?>
+    <?php if ($successMsg !== ''): ?>
+        <div class="rp-alert rp-alert-success" role="status">
+            <?= htmlspecialchars($successMsg, ENT_QUOTES, 'UTF-8') ?>
+        </div>
+    <?php endif; ?>
+
     <div class="rp-inv-page-head">
         <div>
             <div class="rp-inv-eyebrow">OPERASIONAL TEATER</div>
@@ -100,11 +119,11 @@ if ($isAdmin):
         </div>
 
         <div class="rp-flex-wrap-gap">
-            <button type="button" class="rp-btn-outline rp-btn-pill" onclick="bukaModalTambahDenda()">
+            <button type="button" class="rp-btn-outline rp-btn-pill js-denda-open-tambah">
                 + Tambah denda
             </button>
 
-            <button type="button" class="rp-btn-primary rp-btn-pill-crimson rp-btn-icon-gap" onclick="bukaModalCatatPembayaran('')">
+            <button type="button" class="rp-btn-primary rp-btn-pill-crimson rp-btn-icon-gap js-denda-open-bayar" data-id-denda="">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                     <polyline points="20 6 9 17 4 12" />
                 </svg>
@@ -170,7 +189,7 @@ if ($isAdmin):
                 <p class="rp-inv-panel-sub">Tinjau nominal tagihan dan status pembayaran tiap transaksi.</p>
             </div>
 
-            <button type="button" class="rp-inv-export-btn" onclick="eksporDendaCSV()">
+            <button type="button" class="rp-inv-export-btn js-denda-export">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                     <polyline points="7 10 12 15 17 10" />
@@ -186,18 +205,18 @@ if ($isAdmin):
 
             <div class="rp-inv-status-tabs" role="tablist">
                 <button type="button"
-                    class="rp-inv-tab <?= $filterStatus === '' ? 'is-active' : '' ?>"
-                    onclick="pilihTabStatusDenda(this, '')">
+                    class="rp-inv-tab js-denda-tab <?= $filterStatus === '' ? 'is-active' : '' ?>"
+                    data-status="">
                     Semua denda
                 </button>
                 <button type="button"
-                    class="rp-inv-tab <?= strcasecmp($filterStatus, 'Belum dibayar') === 0 ? 'is-active' : '' ?>"
-                    onclick="pilihTabStatusDenda(this, 'Belum dibayar')">
+                    class="rp-inv-tab js-denda-tab <?= strcasecmp($filterStatus, 'Belum dibayar') === 0 ? 'is-active' : '' ?>"
+                    data-status="Belum dibayar">
                     Belum dibayar
                 </button>
                 <button type="button"
-                    class="rp-inv-tab <?= (strcasecmp($filterStatus, 'Dibayar') === 0 || strcasecmp($filterStatus, 'Lunas') === 0) ? 'is-active' : '' ?>"
-                    onclick="pilihTabStatusDenda(this, 'Dibayar')">
+                    class="rp-inv-tab js-denda-tab <?= (strcasecmp($filterStatus, 'Dibayar') === 0 || strcasecmp($filterStatus, 'Lunas') === 0) ? 'is-active' : '' ?>"
+                    data-status="Dibayar">
                     Lunas
                 </button>
             </div>
@@ -215,10 +234,9 @@ if ($isAdmin):
                 </div>
 
                 <label for="filterStatusDenda" class="rp-sr-only">Semua status</label>
-                <select id="filterStatusDenda" name="status" class="rp-inv-cat-select" onchange="this.form.submit()">
+                <select id="filterStatusDenda" name="status" class="rp-inv-cat-select">
                     <option value="" <?= $filterStatus === '' ? 'selected' : '' ?>>Semua status</option>
                     <option value="Belum dibayar" <?= strcasecmp($filterStatus, 'Belum dibayar') === 0 ? 'selected' : '' ?>>Belum dibayar</option>
-                    <option value="Menunggu verifikasi" <?= strcasecmp($filterStatus, 'Menunggu verifikasi') === 0 ? 'selected' : '' ?>>Menunggu verifikasi</option>
                     <option value="Dibayar" <?= (strcasecmp($filterStatus, 'Dibayar') === 0 || strcasecmp($filterStatus, 'Lunas') === 0) ? 'selected' : '' ?>>Lunas</option>
                 </select>
 
@@ -239,7 +257,7 @@ if ($isAdmin):
                         <th>Transaksi</th>
                         <th>Nominal</th>
                         <th>Status</th>
-                        <th class="rp-th-actions"></th>
+                        <th class="rp-inv-act-cell"></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -287,35 +305,35 @@ if ($isAdmin):
                                     <?= htmlspecialchars($nominalText, ENT_QUOTES, 'UTF-8') ?>
                                 </td>
                                 <td>
-                                    <?php if ($st === 'Dibayar'): ?>
+                                    <?php if (strcasecmp($st, 'Dibayar') === 0): ?>
                                         <span class="rp-badge rp-badge-success">Lunas</span>
-                                    <?php elseif ($st === 'Menunggu verifikasi'): ?>
+                                    <?php elseif (strcasecmp($st, 'Menunggu verifikasi') === 0): ?>
                                         <span class="rp-badge rp-badge-pending">Menunggu verifikasi</span>
                                     <?php else: ?>
                                         <span class="rp-badge rp-badge-danger">Belum dibayar</span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="rp-inv-act-cell">
-                                    <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi denda" onclick="toggleDendaActionMenu(this)">
+                                    <button type="button" class="rp-inv-dots-btn js-denda-menu-toggle" aria-label="Menu aksi denda" aria-expanded="false">
                                         &bull;&bull;&bull;
                                     </button>
 
                                     <div class="rp-inv-dropdown rp-inv-dropdown-wide">
-                                        <button type="button" class="rp-inv-drop-btn"
+                                        <button type="button" class="rp-inv-drop-btn js-denda-detail-admin"
                                             data-id="<?= htmlspecialchars($idDenda, ENT_QUOTES, 'UTF-8') ?>"
                                             data-penyewa="<?= htmlspecialchars($namaPenyewa, ENT_QUOTES, 'UTF-8') ?>"
                                             data-barang="<?= htmlspecialchars($namaBarang, ENT_QUOTES, 'UTF-8') ?>"
                                             data-transaksi="<?= htmlspecialchars($idTransaksi, ENT_QUOTES, 'UTF-8') ?>"
                                             data-nominal="<?= htmlspecialchars($nominalText, ENT_QUOTES, 'UTF-8') ?>"
-                                            data-status="<?= htmlspecialchars($st === 'Dibayar' ? 'Lunas' : $st, ENT_QUOTES, 'UTF-8') ?>"
-                                            data-keterangan="<?= htmlspecialchars($alasanFull, ENT_QUOTES, 'UTF-8') ?>"
-                                            onclick="bukaModalDetailDenda(this)">
+                                            data-status="<?= htmlspecialchars(strcasecmp($st, 'Dibayar') === 0 ? 'Lunas' : $st, ENT_QUOTES, 'UTF-8') ?>"
+                                            data-keterangan="<?= htmlspecialchars($alasanFull, ENT_QUOTES, 'UTF-8') ?>">
                                             Detail Tagihan
                                         </button>
 
-                                        <?php if ($st !== 'Dibayar'): ?>
+                                        <?php if (strcasecmp($st, 'Dibayar') !== 0): ?>
                                             <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-lunasi"
-                                                onsubmit="return confirm('Tandai tagihan <?= htmlspecialchars(addslashes($idDenda), ENT_QUOTES, 'UTF-8') ?> sebagai lunas?');">
+                                                class="js-denda-confirm-form"
+                                                data-confirm="<?= htmlspecialchars('Tandai tagihan ' . $idDenda . ' sebagai lunas?', ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="id_denda" value="<?= htmlspecialchars($idDenda, ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="aksi" value="Dibayar">
                                                 <button type="submit" class="rp-inv-drop-btn is-success">Tandai Lunas</button>
@@ -323,7 +341,8 @@ if ($isAdmin):
 
                                             <?php if ($st === 'Menunggu verifikasi'): ?>
                                                 <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-lunasi"
-                                                    onsubmit="return confirm('Tolak bukti verifikasi pembayaran denda <?= htmlspecialchars(addslashes($idDenda), ENT_QUOTES, 'UTF-8') ?>?');">
+                                                    class="js-denda-confirm-form"
+                                                    data-confirm="<?= htmlspecialchars('Tolak bukti verifikasi pembayaran denda ' . $idDenda . '?', ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="id_denda" value="<?= htmlspecialchars($idDenda, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="aksi" value="Tolak">
                                                     <button type="submit" class="rp-inv-drop-btn is-danger">Tolak Verifikasi</button>
@@ -351,6 +370,7 @@ if ($isAdmin):
     </section>
 
 
+
     <div class="rp-modal-backdrop" id="modalCatatPembayaran" aria-hidden="true">
         <div class="rp-modal-card" role="dialog" aria-modal="true" aria-labelledby="judulModalBayarDenda">
             <div class="rp-modal-head">
@@ -358,7 +378,7 @@ if ($isAdmin):
                     <h3 id="judulModalBayarDenda">Catat pembayaran denda</h3>
                     <p>Konfirmasi pelunasan tagihan denda penyewaan yang masih terbuka.</p>
                 </div>
-                <button type="button" class="rp-modal-close" onclick="tutupSemuaModalDenda()" aria-label="Tutup">&times;</button>
+                <button type="button" class="rp-modal-close js-denda-modal-close" aria-label="Tutup">&times;</button>
             </div>
 
             <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-lunasi" class="rp-modal-form">
@@ -387,7 +407,7 @@ if ($isAdmin):
                 <?php endif; ?>
 
                 <div class="rp-modal-actions">
-                    <button type="button" class="rp-btn-outline" onclick="tutupSemuaModalDenda()">Batal</button>
+                    <button type="button" class="rp-btn-outline js-denda-modal-close">Batal</button>
                     <button type="submit" class="rp-btn-primary rp-btn-pill-crimson" <?= empty($unpaidFines) ? 'disabled' : '' ?>>
                         Konfirmasi lunas
                     </button>
@@ -397,6 +417,7 @@ if ($isAdmin):
     </div>
 
 
+
     <div class="rp-modal-backdrop" id="modalTambahDenda" aria-hidden="true">
         <div class="rp-modal-card rp-modal-card-md" role="dialog" aria-modal="true" aria-labelledby="judulModalTambahDenda">
             <div class="rp-modal-head">
@@ -404,10 +425,10 @@ if ($isAdmin):
                     <h3 id="judulModalTambahDenda">Catat tagihan denda baru</h3>
                     <p>Tambahkan tagihan denda manual untuk keterlambatan atau kerusakan barang.</p>
                 </div>
-                <button type="button" class="rp-modal-close" onclick="tutupSemuaModalDenda()" aria-label="Tutup">&times;</button>
+                <button type="button" class="rp-modal-close js-denda-modal-close" aria-label="Tutup">&times;</button>
             </div>
 
-            <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-store" class="rp-modal-form" onsubmit="gabungkanInfoTransaksiDenda()">
+            <form method="post" action="<?= $baseUrl ?>/index.php?action=denda-store" class="rp-modal-form">
                 <div class="rp-modal-field">
                     <label for="dendaIdBarang">Barang terkait *</label>
                     <select id="dendaIdBarang" name="id_barang" class="rp-input" required>
@@ -422,11 +443,10 @@ if ($isAdmin):
 
                 <div class="rp-modal-field">
                     <label for="dendaRefTransaksi">Tautkan transaksi penyewaan (opsional)</label>
-                    <select id="dendaRefTransaksi" class="rp-input">
+                    <select id="dendaRefTransaksi" name="id_penyewaan" class="rp-input">
                         <option value="">-- Tanpa tautan transaksi --</option>
                         <?php foreach ($recentRentals as $rt): ?>
-                            <option value="<?= htmlspecialchars((string)$rt['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>"
-                                data-penyewa="<?= htmlspecialchars((string)$rt['nama_penyewa'], ENT_QUOTES, 'UTF-8') ?>">
+                            <option value="<?= htmlspecialchars((string)$rt['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
                                 <?= htmlspecialchars($rt['id_penyewaan'] . ' - ' . $rt['nama_penyewa'], ENT_QUOTES, 'UTF-8') ?>
                             </option>
                         <?php endforeach; ?>
@@ -445,12 +465,13 @@ if ($isAdmin):
                 </div>
 
                 <div class="rp-modal-actions">
-                    <button type="button" class="rp-btn-outline" onclick="tutupSemuaModalDenda()">Batal</button>
+                    <button type="button" class="rp-btn-outline js-denda-modal-close">Batal</button>
                     <button type="submit" class="rp-btn-primary rp-btn-pill-crimson">Simpan denda</button>
                 </div>
             </form>
         </div>
     </div>
+
 
 
     <div class="rp-modal-backdrop" id="modalDetailDenda" aria-hidden="true">
@@ -460,7 +481,7 @@ if ($isAdmin):
                     <h3 id="judulModalDetailDenda">Rincian tagihan denda</h3>
                     <p id="detailDendaSub">-</p>
                 </div>
-                <button type="button" class="rp-modal-close" onclick="tutupSemuaModalDenda()" aria-label="Tutup">&times;</button>
+                <button type="button" class="rp-modal-close js-denda-modal-close" aria-label="Tutup">&times;</button>
             </div>
 
             <div class="rp-modal-form rp-modal-detail-body">
@@ -491,13 +512,8 @@ if ($isAdmin):
                     <p id="detailDendaKeterangan" class="rp-detail-box">-</p>
                 </div>
 
-                <div id="detailDendaRefWrap" class="rp-hidden">
-                    <span class="rp-detail-label">Kode referensi</span>
-                    <strong id="detailDendaRef">-</strong>
-                </div>
-
                 <div class="rp-modal-actions">
-                    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="tutupSemuaModalDenda()">Tutup</button>
+                    <button type="button" class="rp-btn-primary rp-btn-pill-crimson js-denda-modal-close">Tutup</button>
                 </div>
             </div>
         </div>
@@ -508,20 +524,18 @@ if ($isAdmin):
 <?php
     require __DIR__ . '/../layouts/admin_footer.php';
 else:
-    require __DIR__ . '/../layouts/header.php';
-
     $pageTitle  = 'Denda Saya - Ruang Peran';
     $activeMenu = 'denda';
 
-    $isSemua      = ($activeStatus === '');
-    $isBelum      = (strcasecmp($activeStatus, 'Belum dibayar') === 0);
-    $isVerifikasi = (strcasecmp($activeStatus, 'Menunggu verifikasi') === 0);
-    $isLunas      = (strcasecmp($activeStatus, 'Dibayar') === 0 || strcasecmp($activeStatus, 'Lunas') === 0);
+    require __DIR__ . '/../layouts/header.php';
 
-    $urlSemua      = $baseUrl . '/index.php?page=denda';
-    $urlBelum      = $baseUrl . '/index.php?page=denda&status=' . urlencode('Belum dibayar');
-    $urlVerifikasi = $baseUrl . '/index.php?page=denda&status=' . urlencode('Menunggu verifikasi');
-    $urlLunas      = $baseUrl . '/index.php?page=denda&status=' . urlencode('Dibayar');
+    $isSemua = ($activeStatus === '');
+    $isBelum = (strcasecmp($activeStatus, 'Belum dibayar') === 0);
+    $isLunas = (strcasecmp($activeStatus, 'Dibayar') === 0 || strcasecmp($activeStatus, 'Lunas') === 0);
+
+    $urlSemua = $baseUrl . '/index.php?page=denda';
+    $urlBelum = $baseUrl . '/index.php?page=denda&status=' . urlencode('Belum dibayar');
+    $urlLunas = $baseUrl . '/index.php?page=denda&status=' . urlencode('Dibayar');
 ?>
 
     <div class="rp-container rp-user-page">
@@ -547,10 +561,7 @@ else:
                     <?= $isSemua ? 'aria-current="page"' : '' ?>>Semua</a>
                 <a href="<?= htmlspecialchars($urlBelum, ENT_QUOTES, 'UTF-8') ?>"
                     class="rp-inv-tab <?= $isBelum ? 'is-active' : '' ?>"
-                    <?= $isBelum ? 'aria-current="page"' : '' ?>>Belum Dibayar</a>
-                <a href="<?= htmlspecialchars($urlVerifikasi, ENT_QUOTES, 'UTF-8') ?>"
-                    class="rp-inv-tab <?= $isVerifikasi ? 'is-active' : '' ?>"
-                    <?= $isVerifikasi ? 'aria-current="page"' : '' ?>>Menunggu Verifikasi</a>
+                    <?= $isBelum ? 'aria-current="page"' : '' ?>>Belum dibayar</a>
                 <a href="<?= htmlspecialchars($urlLunas, ENT_QUOTES, 'UTF-8') ?>"
                     class="rp-inv-tab <?= $isLunas ? 'is-active' : '' ?>"
                     <?= $isLunas ? 'aria-current="page"' : '' ?>>Lunas</a>
@@ -580,7 +591,6 @@ else:
                     <select id="rpDendaStatusSelect" class="rp-inv-cat-select">
                         <option value="<?= htmlspecialchars($urlSemua, ENT_QUOTES, 'UTF-8') ?>" <?= $isSemua ? 'selected' : '' ?>>Semua status</option>
                         <option value="<?= htmlspecialchars($urlBelum, ENT_QUOTES, 'UTF-8') ?>" <?= $isBelum ? 'selected' : '' ?>>Belum dibayar</option>
-                        <option value="<?= htmlspecialchars($urlVerifikasi, ENT_QUOTES, 'UTF-8') ?>" <?= $isVerifikasi ? 'selected' : '' ?>>Menunggu verifikasi</option>
                         <option value="<?= htmlspecialchars($urlLunas, ENT_QUOTES, 'UTF-8') ?>" <?= $isLunas ? 'selected' : '' ?>>Lunas</option>
                     </select>
                 </div>
@@ -619,11 +629,11 @@ else:
                                 $jmlBiaya      = (float)($fine['jml_biaya'] ?? 0);
                                 $biayaText     = 'Rp ' . number_format($jmlBiaya, 0, ',', '.');
                                 $st            = trim((string)($fine['status_pembayaran'] ?? 'Belum dibayar'));
-                                $statusDisplay = $st === 'Dibayar' ? 'Lunas' : $st;
+                                $statusDisplay = strcasecmp($st, 'Dibayar') === 0 ? 'Lunas' : $st;
 
-                                $badgeDendaClass = match ($st) {
-                                    'Dibayar'             => 'rp-badge-success',
-                                    'Menunggu verifikasi' => 'rp-badge-pending',
+                                $badgeDendaClass = match (strtolower($st)) {
+                                    'dibayar'             => 'rp-badge-success',
+                                    'menunggu verifikasi' => 'rp-badge-pending',
                                     default               => 'rp-badge-danger',
                                 };
                                 ?>
@@ -678,7 +688,7 @@ else:
                     <h3 id="rpDendaModalTitle">Detail Denda</h3>
                     <p id="rpDendaModalId">-</p>
                 </div>
-                <button type="button" class="rp-modal-close" id="rpDendaModalClose" aria-label="Tutup">&times;</button>
+                <button type="button" class="rp-modal-close js-denda-modal-close" id="rpDendaModalClose" aria-label="Tutup">&times;</button>
             </div>
             <div class="rp-modal-detail-body rp-modal-form">
                 <div>

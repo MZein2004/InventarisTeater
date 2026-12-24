@@ -31,7 +31,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         <h2>Halo, <?= htmlspecialchars((string)($_SESSION['nama'] ?? 'Admin'), ENT_QUOTES, 'UTF-8') ?></h2>
         <p>
             Saat ini terdapat <strong><?= (int)$opsSummary['menunggu_persetujuan'] ?> permohonan sewa baru</strong>,
-            <strong><?= (int)$opsSummary['menunggu_bayar'] ?> pembayaran</strong> Menunggu verifikasi, dan
+            <strong><?= (int)$opsSummary['menunggu_bayar'] ?> pembayaran</strong> menunggu verifikasi, dan
             <strong><?= (int)$opsSummary['transaksi_aktif'] ?> transaksi aktif</strong> berjalan.
         </p>
         <div class="rp-admin-banner-actions">
@@ -190,7 +190,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                             <input type="hidden" name="redirect_back" value="dashboard">
                                             <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($item['id_penyewaan'], ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="aksi" value="Ditolak">
-                                            <button type="submit" class="rp-admin-btn-sm is-reject" onclick="return confirm('Tolak permohonan penyewaan ini?')">Tolak</button>
+                                            <button type="submit" class="rp-admin-btn-sm is-reject" data-rp-confirm="Tolak permohonan penyewaan ini?">Tolak</button>
                                         </form>
                                     <?php endif; ?>
 

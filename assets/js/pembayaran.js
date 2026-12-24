@@ -20,4 +20,10 @@
         } catch (err) {
             alert('Gagal menyalin otomatis. Silakan salin manual: ' + teks);
         }
+}
+    // Delegasi event — pengganti onclick inline di pembayaran.php
+document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-rp-salin-tujuan]')) {
+        salinTujuanBayar();
     }
+});

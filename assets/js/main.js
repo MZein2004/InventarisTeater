@@ -76,3 +76,42 @@ function rpTogglePassword(inputId, btn) {
         if (btn) btn.textContent = '👁';
     }
 }
+
+// 4. Delegasi event: toggle password & konfirmasi submit (pengganti onclick inline di view)
+document.addEventListener('click', (event) => {
+    const toggleBtn = event.target.closest('[data-rp-toggle-password]');
+    if (toggleBtn) {
+        event.preventDefault();
+        rpTogglePassword(toggleBtn.dataset.rpTogglePassword, toggleBtn);
+        return;
+    }
+
+    const confirmBtn = event.target.closest('[data-rp-confirm]');
+    if (confirmBtn && !window.confirm(confirmBtn.dataset.rpConfirm)) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+});
+
+// 5. Delegasi error gambar (pengganti onerror inline di view)
+//    Mode yang didukung:
+//    - data-rp-hide-on-error="hide"      → visibility:hidden (ruang tetap ada)
+//    - data-rp-hide-on-error="collapse"  → display:none (hilangkan dari layout)
+//    - + data-rp-onerror-show-next       → sembunyikan gambar, tampilkan elemen sibling berikutnya
+document.addEventListener('error', (event) => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement)) return;
+
+    const mode = img.getAttribute('data-rp-hide-on-error');
+    if (!mode) return;
+
+    if (mode === 'collapse') {
+        img.style.display = 'none';
+        if (img.hasAttribute('data-rp-onerror-show-next')) {
+            const next = img.nextElementSibling;
+            if (next) next.style.display = '';
+        }
+    } else {
+        img.style.visibility = 'hidden';
+    }
+}, true); // capture=true karena event 'error' tidak bubble

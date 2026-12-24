@@ -110,7 +110,7 @@ $statusAlertClass = match (strtolower(trim($statusBayar))) {
                     <p class="rp-pay-label"><?= $isBri ? 'Bank BRI' : 'Bank BCA' ?> &mdash; Rekening Resmi</p>
                     <div class="rp-pay-copy-row">
                         <strong id="noTujuanBayar" class="rp-pay-account"><?= $isBri ? '0987654321' : '1234567890' ?></strong>
-                        <button type="button" class="rp-btn-outline" onclick="salinTujuanBayar()">Salin</button>
+                        <button type="button" class="rp-btn-outline" data-rp-salin-tujuan>Salin</button>
                     </div>
                     <p class="rp-pay-muted">a.n. Bendahara Teater. Admin memverifikasi otomatis dari notifikasi transfer.</p>
                 </div>
@@ -120,7 +120,7 @@ $statusAlertClass = match (strtolower(trim($statusBayar))) {
                     <p class="rp-pay-label">E-Wallet Resmi (DANA / GoPay / ShopeePay / OVO)</p>
                     <div class="rp-pay-copy-row">
                         <strong id="noTujuanBayar" class="rp-pay-account">081234567890</strong>
-                        <button type="button" class="rp-btn-outline" onclick="salinTujuanBayar()">Salin</button>
+                        <button type="button" class="rp-btn-outline" data-rp-salin-tujuan>Salin</button>
                     </div>
                     <p class="rp-pay-muted">a.n. Bendahara Teater. Admin memverifikasi otomatis dari notifikasi transfer.</p>
                 </div>
@@ -163,7 +163,6 @@ $statusAlertClass = match (strtolower(trim($statusBayar))) {
     </section>
 </div>
 
-<scrip src="<?= $baseUrl ?>/assets/js/pembayaran.js" defer>
-    </script>
+<script src="<?= $baseUrl ?>/assets/js/pembayaran.js" defer></script>
 
-    <?php require __DIR__ . '/../layouts/footer.php'; ?>
+<?php require __DIR__ . '/../layouts/footer.php'; ?>

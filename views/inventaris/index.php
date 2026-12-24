@@ -97,7 +97,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             <p class="rp-inv-panel-sub">Periksa jumlah unit dan kondisi tiap barang.</p>
         </div>
 
-        <button type="button" class="rp-inv-export-btn" onclick="eksporInventarisCSV()">
+        <button type="button" class="rp-inv-export-btn" data-rp-ekspor-inventaris>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
@@ -115,22 +115,22 @@ require __DIR__ . '/../layouts/admin_header.php';
         <div class="rp-inv-status-tabs" role="tablist">
             <button type="button"
                 class="rp-inv-tab <?= $filterStatus === '' ? 'is-active' : '' ?>"
-                onclick="pilihTabStatusInv(this, '')">
+                data-rp-tab-status="">
                 Semua barang
             </button>
             <button type="button"
                 class="rp-inv-tab <?= $filterStatus === 'tersedia' ? 'is-active' : '' ?>"
-                onclick="pilihTabStatusInv(this, 'tersedia')">
+                data-rp-tab-status="tersedia">
                 Tersedia
             </button>
             <button type="button"
                 class="rp-inv-tab <?= $filterStatus === 'disewa' ? 'is-active' : '' ?>"
-                onclick="pilihTabStatusInv(this, 'disewa')">
+                data-rp-tab-status="disewa">
                 Disewa
             </button>
             <button type="button"
                 class="rp-inv-tab <?= $filterStatus === 'perbaikan' ? 'is-active' : '' ?>"
-                onclick="pilihTabStatusInv(this, 'perbaikan')">
+                data-rp-tab-status="perbaikan">
                 Perawatan
             </button>
         </div>
@@ -148,7 +148,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </div>
 
             <label for="filterKategori" class="rp-sr-only">Semua kategori</label>
-            <select id="filterKategori" name="kategori" class="rp-inv-cat-select" onchange="this.form.submit()">
+            <select id="filterKategori" name="kategori" class="rp-inv-cat-select" data-rp-auto-submit>
                 <option value="">Semua kategori</option>
                 <?php foreach ($kategoris as $kat): ?>
                     <option value="<?= htmlspecialchars((string)$kat['id_kategori'], ENT_QUOTES, 'UTF-8') ?>"
@@ -257,7 +257,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 <?php endif; ?>
                             </td>
                             <td class="rp-inv-act-cell">
-                                <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi" onclick="toggleInvActionMenu(this)">
+                                <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi" data-rp-toggle-menu>
                                     &bull;&bull;&bull;
                                 </button>
 
@@ -301,10 +301,10 @@ require __DIR__ . '/../layouts/admin_header.php';
                                         <?php endif; ?>
                                     <?php endif; ?>
 
-                                    <form method="post" action="<?= $baseUrl ?>/index.php?action=inventaris-delete"
-                                        onsubmit="return confirm('Hapus barang <?= htmlspecialchars(addslashes((string)$item['nama_barang']), ENT_QUOTES, 'UTF-8') ?> dari inventaris?')">
+                                    <form method="post" action="<?= $baseUrl ?>/index.php?action=inventaris-delete">
                                         <input type="hidden" name="id_barang" value="<?= htmlspecialchars((string)$item['id_barang'], ENT_QUOTES, 'UTF-8') ?>">
-                                        <button type="submit" class="rp-inv-drop-btn is-danger">Hapus</button>
+                                        <button type="submit" class="rp-inv-drop-btn is-danger"
+                                            data-rp-confirm="Hapus barang <?= htmlspecialchars(addslashes((string)$item['nama_barang']), ENT_QUOTES, 'UTF-8') ?> dari inventaris?">Hapus</button>
                                     </form>
                                 </div>
                             </td>

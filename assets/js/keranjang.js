@@ -279,3 +279,13 @@
     hitungKeranjang();
     hitungCheckout();
 })();
+    // Delegasi event — pengganti onclick inline di keranjang.php
+    document.addEventListener('click', (event) => {
+        if (event.target.closest('[data-rp-buka-checkout]')) {
+            window.bukaLangkahCheckout();
+            return;
+        }
+        if (event.target.closest('[data-rp-kembali-keranjang]')) {
+            window.kembaliKeKeranjang();
+        }
+    });

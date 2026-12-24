@@ -67,14 +67,14 @@ $errorMessage = $errorMessage ?? '';
                         <label for="password">Password (min. 6 karakter) *</label>
                         <div class="rp-pass-wrap">
                             <input type="password" id="password" name="password" class="rp-auth-input" minlength="6" placeholder="Password" required>
-                            <button type="button" class="rp-pass-toggle" onclick="rpTogglePassword('password', this)" aria-label="Tampilkan password">👁</button>
+                            <button type="button" class="rp-pass-toggle" data-rp-toggle-password="password" aria-label="Tampilkan password">👁</button>
                         </div>
                     </div>
                     <div class="rp-input-group">
                         <label for="konfirmasi_password">Konfirmasi Password *</label>
                         <div class="rp-pass-wrap">
                             <input type="password" id="konfirmasi_password" name="konfirmasi_password" class="rp-auth-input" minlength="6" placeholder="Ulangi password" required>
-                            <button type="button" class="rp-pass-toggle" onclick="rpTogglePassword('konfirmasi_password', this)" aria-label="Tampilkan password">👁</button>
+                            <button type="button" class="rp-pass-toggle" data-rp-toggle-password="konfirmasi_password" aria-label="Tampilkan password">👁</button>
                         </div>
                     </div>
                 </div>

@@ -65,33 +65,16 @@ $csrfToken = $_SESSION['csrf_token'];
                 <div class="rp-input-group">
                     <label for="password_baru">Password Baru *</label>
                     <div class="rp-pass-wrap">
-                        <input
-                            type="password"
-                            id="password_baru"
-                            name="password_baru"
-                            class="rp-auth-input"
-                            placeholder="Minimal 6 karakter"
-                            minlength="6"
-                            autocomplete="new-password"
-                            required
-                            autofocus>
-                        <button type="button" class="rp-pass-toggle" onclick="rpTogglePassword('password_baru', this)" aria-label="Tampilkan password">👁</button>
+                        <input type="password" id="password_baru" name="password_baru" class="rp-auth-input" placeholder="Minimal 6 karakter" minlength="6" autocomplete="new-password" required autofocus>
+                        <button type="button" class="rp-pass-toggle" data-rp-toggle-password="password_baru" aria-label="Tampilkan password">👁</button>
                     </div>
                 </div>
 
                 <div class="rp-input-group">
                     <label for="konfirmasi_password">Konfirmasi Password Baru *</label>
                     <div class="rp-pass-wrap">
-                        <input
-                            type="password"
-                            id="konfirmasi_password"
-                            name="konfirmasi_password"
-                            class="rp-auth-input"
-                            placeholder="Ulangi password baru"
-                            minlength="6"
-                            autocomplete="new-password"
-                            required>
-                        <button type="button" class="rp-pass-toggle" onclick="rpTogglePassword('konfirmasi_password', this)" aria-label="Tampilkan password">👁</button>
+                        <input type="password" id="konfirmasi_password" name="konfirmasi_password" class="rp-auth-input" placeholder="Ulangi password baru" minlength="6" autocomplete="new-password" required>
+                        <button type="button" class="rp-pass-toggle" data-rp-toggle-password="konfirmasi_password" aria-label="Tampilkan password">👁</button>
                     </div>
                 </div>
 

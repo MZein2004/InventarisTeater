@@ -225,3 +225,65 @@ document.addEventListener('DOMContentLoaded', function () {
 
     window.renderRincianKondisiBarang();
 });
+// ============================================================
+// Delegasi event — pengganti onclick/onchange inline di pengembalian/create.php
+// ============================================================
+document.addEventListener('click', (event) => {
+    // Header + dropdown: buka modal catat pengembalian
+    const catatBtn = event.target.closest('[data-rp-modal-catat-kmb]');
+    if (catatBtn) {
+        window.bukaModalCatatPengembalian(catatBtn.dataset.rpModalCatatKmb || '');
+        return;
+    }
+    // Tombol ekspor CSV
+    if (event.target.closest('[data-rp-ekspor-pengembalian]')) {
+        window.eksporPengembalianCSV();
+        return;
+    }
+    // Tab status filter
+    const tabBtn = event.target.closest('[data-rp-tab-status-kmb]');
+    if (tabBtn) {
+        window.pilihTabStatusKmb(tabBtn, tabBtn.dataset.rpTabStatusKmb);
+        return;
+    }
+    // Tombol tiga titik
+    const toggleBtn = event.target.closest('[data-rp-toggle-menu]');
+    if (toggleBtn) {
+        window.toggleKmbActionMenu(toggleBtn);
+        return;
+    }
+    // Dropdown detail pemeriksaan
+    const detailBtn = event.target.closest('[data-rp-modal-detail-kmb]');
+    if (detailBtn) {
+        window.bukaModalDetailPengembalian(detailBtn);
+        return;
+    }
+    // Tutup modal (close ×, Batal, Tutup)
+    if (event.target.closest('[data-rp-modal-close-kmb]')) {
+        window.tutupSemuaModalKmb();
+    }
+});
+
+document.addEventListener('change', (event) => {
+    // Select penyewaan → preview keterlambatan + rincian kondisi
+    if (event.target.matches('[data-rp-select-penyewaan]')) {
+        window.hitungPreviewKeterlambatan();
+        window.renderRincianKondisiBarang();
+        return;
+    }
+    // Date input tgl_kembali → preview keterlambatan
+    if (event.target.matches('[data-rp-tgl-kembali]')) {
+        window.hitungPreviewKeterlambatan();
+        return;
+    }
+    // Select kondisi barang → rincian kondisi
+    if (event.target.matches('[data-rp-kondisi-barang]')) {
+        window.renderRincianKondisiBarang();
+        return;
+    }
+    // Auto-submit form (select status filter)
+    if (event.target.matches('[data-rp-auto-submit]')) {
+        const form = event.target.closest('form');
+        if (form) form.submit();
+    }
+});

@@ -376,6 +376,18 @@ class TransaksiPenyewaan
         );
     }
 
+    public function findHeaderWithPenyewa(string $idPenyewaan): ?array
+    {
+        return Database::fetchOne(
+            "SELECT p.id_penyewaan, p.id_pengguna, pg.nama AS nama_penyewa
+             FROM penyewaan p
+             JOIN pengguna pg ON p.id_pengguna = pg.id_pengguna
+             WHERE p.id_penyewaan = :id
+             LIMIT 1",
+            [':id' => $idPenyewaan]
+        );
+    }
+
     public function findByIdForUser(string $idPenyewaan, string $idPengguna): ?array
     {
         return Database::fetchOne(
@@ -408,7 +420,7 @@ class TransaksiPenyewaan
         $subPenyewaan = "SELECT * FROM penyewaan WHERE " . implode(' AND ', $where);
 
         return Database::fetchAll(
-            "SELECT p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
+            "SELECT p.id_penyewaan, p.id_pengguna, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
                     p.status_penyewaan, p.total_biaya, p.status_pembayaran, p.metode_pembayaran,
                     p.metode_pengambilan,
                     krm.id_pengiriman, krm.nama_penerima, krm.no_telp_penerima, krm.alamat_pengiriman,
@@ -439,7 +451,7 @@ class TransaksiPenyewaan
     {
         $limit = max(1, min(20, $limit));
         return Database::fetchAll(
-            "SELECT p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
+            "SELECT p.id_penyewaan, p.id_pengguna, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
                     p.status_penyewaan, p.status_pembayaran, p.metode_pengambilan, p.total_biaya,
                     krm.status_pengiriman,
                     pg.nama AS nama_penyewa,
@@ -450,7 +462,7 @@ class TransaksiPenyewaan
              LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
              LEFT JOIN varian_barang v ON dp.id_varian = v.id_varian
-             GROUP BY p.id_penyewaan, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
+             GROUP BY p.id_penyewaan, p.id_pengguna, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali,
                       p.status_penyewaan, p.status_pembayaran, p.metode_pengambilan, p.total_biaya,
                       krm.status_pengiriman, pg.nama
              ORDER BY p.tgl_pengajuan DESC, p.id_penyewaan DESC"
@@ -527,10 +539,27 @@ class TransaksiPenyewaan
         ];
     }
 
+    public function getRingkasan(): array
+    {
+        $row = Database::fetchOne(
+            "SELECT COUNT(*) AS total,
+                    SUM(status_penyewaan = 'Disetujui') AS disetujui,
+                    SUM(status_penyewaan = 'Disewa') AS disewa,
+                    SUM(status_penyewaan = 'Menunggu') AS menunggu
+             FROM penyewaan"
+        );
+        return [
+            'total'      => (int)($row['total'] ?? 0),
+            'disetujui'  => (int)($row['disetujui'] ?? 0),
+            'disewa'     => (int)($row['disewa'] ?? 0),
+            'menunggu'   => (int)($row['menunggu'] ?? 0),
+        ];
+    }
+
     public function getPenyewaanAktif(): array
     {
         return Database::fetchAll(
-            "SELECT p.id_penyewaan, p.tgl_rencana_kembali, p.status_penyewaan, p.metode_pengambilan,
+            "SELECT p.id_penyewaan, p.id_pengguna, p.tgl_rencana_kembali, p.status_penyewaan, p.metode_pengambilan,
                     krm.kurir, krm.no_resi, krm.status_pengiriman,
                     pg.nama AS nama_penyewa,
                     COALESCE(GROUP_CONCAT(CONCAT(COALESCE(u.nama_barang, dp.id_barang), CASE WHEN v.ukuran IS NOT NULL THEN CONCAT(' - ', v.ukuran) ELSE '' END, ' (', dp.jml_disewa, ')') SEPARATOR ', '), '-') AS nama_barang,
@@ -541,7 +570,8 @@ class TransaksiPenyewaan
              LEFT JOIN detail_penyewaan dp ON p.id_penyewaan = dp.id_penyewaan
              LEFT JOIN unit_barang u ON dp.id_barang = u.id_barang
              LEFT JOIN varian_barang v ON dp.id_varian = v.id_varian
-             GROUP BY p.id_penyewaan, p.tgl_rencana_kembali, p.status_penyewaan, p.metode_pengambilan,
+             GROUP BY p.id_penyewaan,
+              p.id_pengguna, p.tgl_pengajuan, p.tgl_rencana_sewa, p.tgl_rencana_kembali, p.status_penyewaan, p.metode_pengambilan,
                       krm.kurir, krm.no_resi, krm.status_pengiriman, pg.nama
              ORDER BY p.tgl_rencana_kembali ASC"
         );

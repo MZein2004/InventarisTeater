@@ -1,4 +1,3 @@
-
 <?php
 
 
@@ -52,7 +51,7 @@ require __DIR__ . '/../layouts/admin_header.php';
 
             <div class="rp-input-group">
                 <label for="id_kategori">Kategori *</label>
-                <select id="id_kategori" name="id_kategori" class="rp-input" required onchange="toggleSpecKategori()">
+                <select id="id_kategori" name="id_kategori" class="rp-input" required data-rp-spec-kategori>
                     <option value="">-- Pilih Kategori --</option>
                     <?php foreach ($kategoris as $kat): ?>
                         <option value="<?= htmlspecialchars((string)$kat['id_kategori'], ENT_QUOTES, 'UTF-8') ?>"
@@ -106,10 +105,10 @@ require __DIR__ . '/../layouts/admin_header.php';
                     </small>
                 </div>
                 <div class="rp-u-display-flex rp-u-gap-8px rp-u-flex-wrap-wrap">
-                    <button type="button" class="rp-btn-outline rp-u-padding-6px-12px rp-u-font-size-12px" onclick="isiPresetUkuranKostum()">
+                    <button type="button" class="rp-btn-outline rp-u-padding-6px-12px rp-u-font-size-12px" data-rp-preset-ukuran>
                         Preset S / M / L / XL
                     </button>
-                    <button type="button" class="rp-btn-outline rp-u-padding-6px-12px rp-u-font-size-12px" onclick="tambahBarisVarian()">
+                    <button type="button" class="rp-btn-outline rp-u-padding-6px-12px rp-u-font-size-12px" data-rp-tambah-varian>
                         + Tambah Ukuran
                     </button>
                 </div>
@@ -136,15 +135,15 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 </td>
                                 <td class="rp-u-padding-4px-6px">
                                     <input type="number" name="varian[<?= $idx ?>][jumlah_stok]" class="rp-input rp-varian-stok" min="0"
-                                        value="<?= (int)($v['jumlah_stok'] ?? 0) ?>" required oninput="hitungTotalVarian()">
+                                        value="<?= (int)($v['jumlah_stok'] ?? 0) ?>" required>
                                 </td>
                                 <td class="rp-u-padding-4px-6px">
                                     <input type="number" name="varian[<?= $idx ?>][jumlah_perbaikan]" class="rp-input rp-varian-perbaikan" min="0"
-                                        value="<?= (int)($v['jumlah_perbaikan'] ?? 0) ?>" oninput="hitungTotalVarian()">
+                                        value="<?= (int)($v['jumlah_perbaikan'] ?? 0) ?>">
                                 </td>
                                 <td class="rp-u-padding-4px-0-4px-6px rp-u-text-align-right">
                                     <button type="button" class="rp-btn-outline rp-u-padding-6px-10px rp-u-font-size-12px"
-                                        onclick="hapusBarisVarian(this)" title="Hapus ukuran">&times;</button>
+                                        data-rp-hapus-varian title="Hapus ukuran">&times;</button>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -215,83 +214,7 @@ require __DIR__ . '/../layouts/admin_header.php';
 
 <script src="<?= $baseUrl ?>/assets/js/inventaris.js" defer></script>
 <script>
-    let rpVarianIndex = <?= count($daftarVarian) ?>;
-
-    function tambahBarisVarian(ukuran = '', stok = 0, perbaikan = 0) {
-        const tbody = document.getElementById('tbodyVarian');
-        if (!tbody) return;
-        const idx = rpVarianIndex++;
-        const tr = document.createElement('tr');
-        tr.className = 'rp-varian-row';
-        tr.innerHTML = `
-        <td class="rp-u-padding-4px-6px-4px-0">
-            <input type="hidden" name="varian[${idx}][id_varian]" value="">
-            <input type="text" name="varian[${idx}][ukuran]" class="rp-input rp-varian-ukuran" maxlength="20"
-                placeholder="S / M / L / XL / All Size" value="${ukuran.replace(/"/g, '&quot;')}" required>
-        </td>
-        <td class="rp-u-padding-4px-6px">
-            <input type="number" name="varian[${idx}][jumlah_stok]" class="rp-input rp-varian-stok" min="0"
-                value="${stok}" required oninput="hitungTotalVarian()">
-        </td>
-        <td class="rp-u-padding-4px-6px">
-            <input type="number" name="varian[${idx}][jumlah_perbaikan]" class="rp-input rp-varian-perbaikan" min="0"
-                value="${perbaikan}" oninput="hitungTotalVarian()">
-        </td>
-        <td class="rp-u-padding-4px-0-4px-6px rp-u-text-align-right">
-            <button type="button" class="rp-btn-outline rp-u-padding-6px-10px rp-u-font-size-12px"
-                onclick="hapusBarisVarian(this)" title="Hapus ukuran">&times;</button>
-        </td>
-    `;
-        tbody.appendChild(tr);
-        hitungTotalVarian();
-    }
-
-    function hapusBarisVarian(btn) {
-        const tbody = document.getElementById('tbodyVarian');
-        if (!tbody || tbody.querySelectorAll('.rp-varian-row').length <= 1) {
-            alert('Minimal harus ada 1 varian ukuran.');
-            return;
-        }
-        btn.closest('tr')?.remove();
-        hitungTotalVarian();
-    }
-
-    function isiPresetUkuranKostum() {
-        const tbody = document.getElementById('tbodyVarian');
-        if (!tbody) return;
-        const preset = ['S', 'M', 'L', 'XL'];
-        const existing = Array.from(tbody.querySelectorAll('.rp-varian-ukuran'))
-            .map(el => el.value.trim().toLowerCase());
-
-        if (existing.length === 1 && existing[0] === 'all size') {
-            const firstInput = tbody.querySelector('.rp-varian-ukuran');
-            if (firstInput) firstInput.value = 'S';
-            existing[0] = 's';
-        }
-        preset.forEach(uk => {
-            if (!existing.includes(uk.toLowerCase())) {
-                tambahBarisVarian(uk, 0, 0);
-            }
-        });
-        hitungTotalVarian();
-    }
-
-    function hitungTotalVarian() {
-        let totalStok = 0;
-        let totalPerbaikan = 0;
-        document.querySelectorAll('.rp-varian-stok').forEach(el => {
-            totalStok += Math.max(0, parseInt(el.value || '0', 10));
-        });
-        document.querySelectorAll('.rp-varian-perbaikan').forEach(el => {
-            totalPerbaikan += Math.max(0, parseInt(el.value || '0', 10));
-        });
-        const elStok = document.getElementById('totalStokVarianTeks');
-        const elPerb = document.getElementById('totalPerbaikanVarianTeks');
-        if (elStok) elStok.textContent = totalStok;
-        if (elPerb) elPerb.textContent = totalPerbaikan;
-    }
-
-    document.addEventListener('DOMContentLoaded', hitungTotalVarian);
+    window.RP_VARIAN_COUNT = <?= count($daftarVarian) ?>;
 </script>
 
 <?php require __DIR__ . '/../layouts/admin_footer.php'; ?>

@@ -246,8 +246,8 @@ class PenyewaanController extends BaseController
         if ($isAdmin) {
             $this->render('denda/index', [
                 'fines'         => $denda->getAll('', null),
-                'ringkasan'     => $denda->getRingkasan(),
                 'activeStatus'  => $status,
+                'ringkasan'     => $denda->getRingkasan(),
                 'items'         => (new BarangInventaris())->getAllSortedById(),
                 'recentRentals' => (new TransaksiPenyewaan())->getAll(null, ''),
             ]);
@@ -256,7 +256,6 @@ class PenyewaanController extends BaseController
 
         $this->render('denda/index', [
             'fines'        => $denda->getAll($status, (string)$_SESSION['id_pengguna']),
-            'ringkasan'    => ['total_belum' => 0, 'total_lunas' => 0, 'kasus_aktif' => 0],
             'activeStatus' => $status,
             'items'        => [],
         ]);
@@ -268,14 +267,28 @@ class PenyewaanController extends BaseController
         AuthMiddleware::check(true);
         $this->requirePost();
 
-        $idBarang = trim($_POST['id_barang'] ?? '');
-        $alasan   = trim($_POST['alasan'] ?? '');
-        $biaya    = (float)($_POST['jml_biaya'] ?? 0);
+        $idBarang    = trim((string)($_POST['id_barang'] ?? ''));
+        $idPenyewaan = trim((string)($_POST['id_penyewaan'] ?? ''));
+        $alasan      = trim((string)($_POST['alasan'] ?? ''));
+        $biaya       = (float)($_POST['jml_biaya'] ?? 0);
 
-        if ($idBarang !== '' && $alasan !== '' && $biaya > 0) {
-            (new Denda())->simpanDenda($idBarang, $alasan, $biaya);
+        if ($idBarang === '' || $alasan === '' || !is_finite($biaya) || $biaya <= 0) {
+            $this->redirect('page=denda&error=' . urlencode('Barang, alasan denda, dan nominal valid wajib diisi.'));
         }
-        $this->redirect('page=denda');
+
+        if ($idPenyewaan !== '') {
+            $trx = (new TransaksiPenyewaan())->findHeaderWithPenyewa($idPenyewaan);
+            if (!$trx) {
+                $this->redirect('page=denda&error=' . urlencode('Transaksi penyewaan yang dipilih tidak ditemukan.'));
+            }
+            $namaAman = trim(str_replace(['[', ']', '|'], ' ', (string)($trx['nama_penyewa'] ?? '')));
+            $alasan  .= ' [' . $trx['id_penyewaan'] . ' | ' . $namaAman . ' - ' . $trx['id_pengguna'] . ']';
+        }
+
+        $ok = (new Denda())->simpanDenda($idBarang, $alasan, $biaya);
+        $this->redirect($ok
+            ? 'page=denda&success=created'
+            : 'page=denda&error=' . urlencode('Gagal menyimpan tagihan denda baru.'));
     }
 
 
@@ -421,8 +434,6 @@ class PenyewaanController extends BaseController
         $this->redirect('page=penyewaan-saya');
     }
 
-
-
     public function verifikasiBayar(): void
     {
         AuthMiddleware::check(true);
@@ -447,10 +458,15 @@ class PenyewaanController extends BaseController
 
         $idDenda = trim((string)($_POST['id_denda'] ?? ''));
         $aksi    = trim((string)($_POST['aksi'] ?? 'Dibayar'));
-        if ($idDenda !== '') {
-            (new Denda())->verifikasiDenda($idDenda, $aksi);
+
+        if ($idDenda === '' || !in_array($aksi, ['Dibayar', 'Tolak'], true)) {
+            $this->redirect('page=denda&error=' . urlencode('Permintaan pelunasan denda tidak valid.'));
         }
-        $this->redirect('page=denda');
+
+        $ok = (new Denda())->verifikasiDenda($idDenda, $aksi);
+        $this->redirect($ok
+            ? ($aksi === 'Tolak' ? 'page=denda&success=tolak' : 'page=denda&success=lunas')
+            : 'page=denda&error=' . urlencode('Gagal memperbarui status denda. Pastikan status valid.'));
     }
     public function showPembayaran(): void
     {

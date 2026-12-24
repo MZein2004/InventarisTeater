@@ -11,11 +11,15 @@ class ErrorHandler
     public static function register(bool $isProduction = true, string $logFile = ''): void
     {
         if ($logFile === '') {
-            $logDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'logs';
-            if (!is_dir($logDir)) {
-                @mkdir($logDir, 0750, true);
-            }
-            $logFile = $logDir . DIRECTORY_SEPARATOR . 'app_error.log';
+            $logFile = dirname(__DIR__, 2)
+                . DIRECTORY_SEPARATOR . 'storage'
+                . DIRECTORY_SEPARATOR . 'logs'
+                . DIRECTORY_SEPARATOR . 'app_error.log';
+        }
+
+        $logDir = dirname($logFile);
+        if (!is_dir($logDir)) {
+            @mkdir($logDir, 0750, true);
         }
 
         ini_set('log_errors', '1');
@@ -27,14 +31,16 @@ class ErrorHandler
             $message = sprintf(
                 "[%s] %s: %s in %s:%d\nStack trace:\n%s\n\n",
                 date('Y-m-d H:i:s'),
-                get_class($e),
+                $e::class,
                 $e->getMessage(),
                 $e->getFile(),
                 $e->getLine(),
                 $e->getTraceAsString()
             );
 
-            error_log($message, 3, $logFile);
+            if (@error_log($message, 3, $logFile) === false) {
+                error_log($message);
+            }
 
             if (!headers_sent()) {
                 http_response_code(500);
