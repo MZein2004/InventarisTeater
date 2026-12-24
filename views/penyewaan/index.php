@@ -354,7 +354,7 @@ if ($isAdmin):
                                     <?php if ($isDikirim): ?>
                                         <div class="rp-stack-xs">
                                             <span class="rp-badge <?= $badgePengiriman($statusKirim) ?>">
-                                                Dikirim &bull; <?= htmlspecialchars($statusKirim, ENT_QUOTES, 'UTF-8') ?>
+                                                <?= htmlspecialchars($statusKirim, ENT_QUOTES, 'UTF-8') ?>
                                             </span>
                                             <?php if ($kurir !== '' || $noResi !== ''): ?>
                                                 <span class="rp-sub-meta">
