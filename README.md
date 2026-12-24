@@ -40,7 +40,7 @@ index.php     Front controller dan pemetaan halaman/aksi
 
 ### Langkah
 
-1. Clone repositori ke document root Apache, misalnya `htdocs` di XAMPP:
+1. Clone repositori ke document root Apache, misalnya `htdocs` di XAMPP atau `www` jika menggunakan Laragon:
 
    ```bash
    git clone https://github.com/MZein2004/InventarisTeater.git
