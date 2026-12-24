@@ -58,11 +58,11 @@ Koneksi dibaca dari environment variable. Nilai bawaan untuk lingkungan lokal ad
 
 | Variabel | Nilai bawaan |
 | --- | --- |
-| `APP_ENV` | `development` |
-| `DB_HOST` | `localhost` |
-| `DB_NAME` | `db_penyewaanproperti` |
-| `DB_USER` | `root` |
-| `DB_PASSWORD` | kosong |
+| `APP_ENV` | `sesuaikan dengan lokal anda` |
+| `DB_HOST` | `host_anda` |
+| `DB_NAME` | `nama_db` |
+| `DB_USER` | `username_anda` |
+| `DB_PASSWORD` | `password_anda` |
 
 Jika kredensial lokal berbeda, atur `DB_HOST`, `DB_NAME`, `DB_USER`, dan `DB_PASSWORD` pada environment proses PHP/Apache. Untuk `APP_ENV=production`, aplikasi mewajibkan `DB_USER` dan `DB_PASSWORD` diisi.
 
