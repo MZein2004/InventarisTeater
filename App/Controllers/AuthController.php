@@ -92,8 +92,7 @@ class AuthController extends BaseController
         $isAllowedRedirect = in_array($tujuanRedirect, $allowedRedirects, true)
             || preg_match('/^page=penyewaan-create&(id_barang|id_varian)=[A-Za-z0-9_-]+$/', $tujuanRedirect) === 1;
 
-        if ($tujuanRedirect !== '' && $isAllowedRedirect && $user['role'] !== 'admin') {
-            $this->redirect($tujuanRedirect);
+        if ($tujuanRedirect !== '' && $isAllowedRedirect && ($user['role'] ?? 'penyewa') !== 'admin') {
         }
 
         $this->redirect('page=dashboard');
