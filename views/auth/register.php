@@ -1,6 +1,14 @@
 <?php
 $baseUrl = $baseUrl ?? rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
 $errorMessage = $errorMessage ?? '';
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['csrf_token'];
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -39,7 +47,7 @@ $errorMessage = $errorMessage ?? '';
             <?php if ($errorMessage !== ''): ?>
                 <div class="rp-alert rp-alert-error"><?= htmlspecialchars($errorMessage, ENT_QUOTES, 'UTF-8') ?></div>
             <?php endif; ?>
-
+            <input type="hidden" name="csrf_token" value="<?= $csrfToken ?>">
             <form action="<?= $baseUrl ?>/index.php?action=register" method="post" class="rp-auth-form">
                 <div class="rp-input-group">
                     <label for="nama">Nama Lengkap *</label>

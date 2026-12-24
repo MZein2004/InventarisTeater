@@ -20,10 +20,6 @@ class Pengiriman
         'Dibatalkan' => ['Dibatalkan'],
     ];
 
-
-
-
-
     public function buatUntukTransaksi(string $idTransaksi, array $data): bool
     {
         $alamat = trim((string)($data['alamat_pengiriman'] ?? ''));
