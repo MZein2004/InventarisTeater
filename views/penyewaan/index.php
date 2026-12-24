@@ -126,7 +126,7 @@ if ($isAdmin):
             <p class="rp-inv-sub">Tinjau permintaan, atur pengiriman, dan pantau barang yang sedang disewa.</p>
         </div>
 
-        <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="bukaModalPenyewaanBaru()">
+        <button type="button" class="rp-btn-primary rp-btn-pill-crimson" data-rp-modal-penyewaan-baru>
             + Penyewaan baru
         </button>
     </div>
@@ -201,7 +201,7 @@ if ($isAdmin):
                 <p class="rp-inv-panel-sub">Urutkan transaksi berdasarkan aktivitas terakhir.</p>
             </div>
 
-            <button type="button" class="rp-inv-export-btn" onclick="eksporPenyewaanCSV()">
+            <button type="button" class="rp-inv-export-btn" data-rp-ekspor-penyewaan>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                     <polyline points="7 10 12 15 17 10" />
@@ -218,22 +218,22 @@ if ($isAdmin):
             <div class="rp-inv-status-tabs" role="tablist">
                 <button type="button"
                     class="rp-inv-tab <?= $filterStatus === '' ? 'is-active' : '' ?>"
-                    onclick="pilihTabStatus(this, '')">
+                    data-rp-tab-status="">
                     Semua transaksi
                 </button>
                 <button type="button"
                     class="rp-inv-tab <?= $filterStatus === 'Menunggu' ? 'is-active' : '' ?>"
-                    onclick="pilihTabStatus(this, 'Menunggu')">
+                    data-rp-tab-status="Menunggu">
                     Menunggu
                 </button>
                 <button type="button"
                     class="rp-inv-tab <?= $filterStatus === 'Disewa' ? 'is-active' : '' ?>"
-                    onclick="pilihTabStatus(this, 'Disewa')">
+                    data-rp-tab-status="Disewa">
                     Disewa
                 </button>
                 <button type="button"
                     class="rp-inv-tab <?= $filterStatus === 'Selesai' ? 'is-active' : '' ?>"
-                    onclick="pilihTabStatus(this, 'Selesai')">
+                    data-rp-tab-status="Selesai">
                     Dikembalikan
                 </button>
             </div>
@@ -251,7 +251,7 @@ if ($isAdmin):
                 </div>
 
                 <label for="filterStatusSewa" class="rp-sr-only">Semua status</label>
-                <select id="filterStatusSewa" name="status" class="rp-inv-cat-select" onchange="this.form.submit()">
+                <select id="filterStatusSewa" name="status" class="rp-inv-cat-select" data-rp-auto-submit>
                     <option value="" <?= $filterStatus === '' ? 'selected' : '' ?>>Semua status</option>
                     <option value="Menunggu" <?= $filterStatus === 'Menunggu' ? 'selected' : '' ?>>Menunggu</option>
                     <option value="Disetujui" <?= $filterStatus === 'Disetujui' ? 'selected' : '' ?>>Disetujui</option>
@@ -293,7 +293,7 @@ if ($isAdmin):
                                 <?php if ($hasFilter): ?>
                                     <a href="<?= $baseUrl ?>/index.php?page=penyewaan" class="rp-btn-outline">Tampilkan Semua Transaksi</a>
                                 <?php else: ?>
-                                    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="bukaModalPenyewaanBaru()">
+                                    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" data-rp-modal-penyewaan-baru>
                                         + Catat Penyewaan Pertama
                                     </button>
                                 <?php endif; ?>
@@ -388,7 +388,7 @@ if ($isAdmin):
                                     </div>
                                 </td>
                                 <td class="rp-inv-act-cell">
-                                    <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi transaksi" onclick="toggleSewaActionMenu(this)">
+                                    <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi transaksi" data-rp-toggle-menu>
                                         &bull;&bull;&bull;
                                     </button>
 
@@ -412,7 +412,7 @@ if ($isAdmin):
                                             data-tglkirim="<?= htmlspecialchars($tglKirim, ENT_QUOTES, 'UTF-8') ?>"
                                             data-tglditerima="<?= htmlspecialchars($tglDiterima, ENT_QUOTES, 'UTF-8') ?>"
                                             data-catatankirim="<?= htmlspecialchars($catatanKirim, ENT_QUOTES, 'UTF-8') ?>"
-                                            onclick="bukaModalDetailSewa(this)">
+                                            data-rp-modal-detail-sewa>
                                             Detail &amp; Pembayaran
                                         </button>
 
@@ -424,7 +424,7 @@ if ($isAdmin):
                                                 <button type="submit" class="rp-inv-drop-btn is-success">Setujui</button>
                                             </form>
                                             <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi"
-                                                onsubmit="return confirm('Tolak permohonan penyewaan ini?');">
+                                                data-rp-confirm="Tolak permohonan penyewaan ini?">
                                                 <?= $csrfField ?>
                                                 <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="aksi" value="Ditolak">
@@ -441,7 +441,7 @@ if ($isAdmin):
                                             </form>
                                             <?php if ($statusBayar === 'Menunggu verifikasi'): ?>
                                                 <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-verifikasi-bayar"
-                                                    onsubmit="return confirm('Tolak status pembayaran untuk transaksi ini?');">
+                                                    data-rp-confirm="Tolak status pembayaran untuk transaksi ini?">
                                                     <?= $csrfField ?>
                                                     <input type="hidden" name="id_penyewaan" value="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="aksi" value="Tolak">
@@ -460,7 +460,7 @@ if ($isAdmin):
                                                 data-resi="<?= htmlspecialchars($noResi, ENT_QUOTES, 'UTF-8') ?>"
                                                 data-biaya="<?= htmlspecialchars((string)$biayaKirim, ENT_QUOTES, 'UTF-8') ?>"
                                                 data-catatan="<?= htmlspecialchars($catatanKirim, ENT_QUOTES, 'UTF-8') ?>"
-                                                onclick="bukaModalUpdatePengiriman(this)">
+                                                data-rp-modal-update-pengiriman>
                                                 Update Pengiriman
                                             </button>
                                         <?php elseif ($status === 'Disetujui'): ?>
@@ -502,7 +502,7 @@ if ($isAdmin):
                     <h3 id="judulModalDetailSewa">Rincian transaksi penyewaan</h3>
                     <p id="detailSewaSub">-</p>
                 </div>
-                <button type="button" class="rp-modal-close" onclick="tutupSemuaModalSewa()" aria-label="Tutup">&times;</button>
+                <button type="button" class="rp-modal-close" data-rp-modal-close-sewa aria-label="Tutup">&times;</button>
             </div>
 
             <div class="rp-modal-form rp-modal-detail-body">
@@ -579,7 +579,7 @@ if ($isAdmin):
                 </div>
 
                 <div class="rp-modal-actions">
-                    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="tutupSemuaModalSewa()">Tutup</button>
+                    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" data-rp-modal-close-sewa>Tutup</button>
                 </div>
             </div>
         </div>
@@ -593,7 +593,7 @@ if ($isAdmin):
                     <h3 id="judulModalUpdateKirim">Update pengiriman</h3>
                     <p id="krmInfoTransaksi">-</p>
                 </div>
-                <button type="button" class="rp-modal-close" onclick="tutupSemuaModalSewa()" aria-label="Tutup">&times;</button>
+                <button type="button" class="rp-modal-close" data-rp-modal-close-sewa aria-label="Tutup">&times;</button>
             </div>
 
             <form method="post" action="<?= $baseUrl ?>/index.php?action=update-pengiriman" class="rp-modal-form" id="formUpdatePengiriman">
@@ -636,7 +636,7 @@ if ($isAdmin):
                 </div>
 
                 <div class="rp-modal-actions">
-                    <button type="button" class="rp-btn-outline" onclick="tutupSemuaModalSewa()">Batal</button>
+                    <button type="button" class="rp-btn-outline" data-rp-modal-close-sewa>Batal</button>
                     <button type="submit" class="rp-btn-primary rp-btn-pill-crimson">Simpan pengiriman</button>
                 </div>
             </form>
@@ -651,7 +651,7 @@ if ($isAdmin):
                     <h3 id="judulModalSewaBaru">Catat penyewaan baru</h3>
                     <p>Buat pengajuan penyewaan langsung atas nama pengguna terdaftar.</p>
                 </div>
-                <button type="button" class="rp-modal-close" onclick="tutupSemuaModalSewa()" aria-label="Tutup">&times;</button>
+                <button type="button" class="rp-modal-close" data-rp-modal-close-sewa aria-label="Tutup">&times;</button>
             </div>
 
             <form method="post" action="<?= $baseUrl ?>/index.php?action=penyewaan-admin-store" class="rp-modal-form">
@@ -673,7 +673,7 @@ if ($isAdmin):
 
                 <div class="rp-modal-field">
                     <label for="adminSewaBarang">Barang inventaris *</label>
-                    <select id="adminSewaBarang" name="id_barang" class="rp-input" required onchange="muatVarianAdminSewa(this.value)">
+                    <select id="adminSewaBarang" name="id_barang" class="rp-input" required data-rp-muat-varian>
                         <option value="">-- Pilih Barang Tersedia --</option>
                         <?php foreach ($barangList as $brg): ?>
                             <option value="<?= htmlspecialchars((string)$brg['id_barang'], ENT_QUOTES, 'UTF-8') ?>">
@@ -685,7 +685,7 @@ if ($isAdmin):
 
                 <div class="rp-modal-field">
                     <label for="adminSewaVarian">Ukuran / Varian *</label>
-                    <select id="adminSewaVarian" name="id_varian" class="rp-input" required onchange="terapkanStokVarianAdminSewa(this)">
+                    <select id="adminSewaVarian" name="id_varian" class="rp-input" required data-rp-terapkan-stok-varian>
                         <option value="">-- Pilih Barang Terlebih Dahulu --</option>
                     </select>
                     <small id="adminSewaVarianHint" class="rp-u-display-block rp-u-margin-top-4px rp-u-color-var-rp-muted rp-u-font-size-12px"></small>
@@ -720,7 +720,7 @@ if ($isAdmin):
 
                 <div class="rp-modal-field">
                     <label for="adminSewaPengambilan">Metode pengambilan</label>
-                    <select id="adminSewaPengambilan" name="metode_pengambilan" class="rp-input" onchange="toggleAdminPengiriman(this.value)">
+                    <select id="adminSewaPengambilan" name="metode_pengambilan" class="rp-input" data-rp-toggle-pengiriman>
                         <option value="Ambil Sendiri" selected>Ambil Sendiri di Tempat (Gratis)</option>
                         <option value="Dikirim">Dikirim via Kurir (+ Rp <?= number_format($ongkirFlat, 0, ',', '.') ?>)</option>
                     </select>
@@ -750,7 +750,7 @@ if ($isAdmin):
                 </div>
 
                 <div class="rp-modal-actions">
-                    <button type="button" class="rp-btn-outline" onclick="tutupSemuaModalSewa()">Batal</button>
+                    <button type="button" class="rp-btn-outline" data-rp-modal-close-sewa>Batal</button>
                     <button type="submit" class="rp-btn-primary rp-btn-pill-crimson">Simpan transaksi</button>
                 </div>
             </form>
@@ -813,7 +813,7 @@ else:
                     </div>
                     <div class="rp-payment-card-row">
                         <strong class="rp-payment-account-num">1234567890</strong>
-                        <button type="button" class="rp-btn-copy" onclick="salinNoRekening(this, '1234567890')">
+                        <button type="button" class="rp-btn-copy" data-rp-salin-rekening="1234567890">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <rect x="9" y="9" width="13" height="13" rx="2" />
                                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
@@ -837,7 +837,7 @@ else:
                     </div>
                     <div class="rp-payment-card-row">
                         <strong class="rp-payment-account-num">0987654321</strong>
-                        <button type="button" class="rp-btn-copy" onclick="salinNoRekening(this, '0987654321')">
+                        <button type="button" class="rp-btn-copy" data-rp-salin-rekening="0987654321">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <rect x="9" y="9" width="13" height="13" rx="2" />
                                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
@@ -860,7 +860,7 @@ else:
                     </div>
                     <div class="rp-payment-card-row">
                         <strong class="rp-payment-account-num">081234567890</strong>
-                        <button type="button" class="rp-btn-copy" onclick="salinNoRekening(this, '081234567890')">
+                        <button type="button" class="rp-btn-copy" data-rp-salin-rekening="081234567890">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                 <rect x="9" y="9" width="13" height="13" rx="2" />
                                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />

@@ -103,7 +103,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         <p class="rp-inv-sub">Kelola akun penyewa dan akses administrator.</p>
     </div>
 
-    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="bukaModalTambahUser()">
+    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" data-rp-modal-tambah-user>
         + Tambah pengguna
     </button>
 </div>
@@ -178,7 +178,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             <p class="rp-inv-panel-sub">Lihat peran, status, dan aktivitas terakhir setiap akun.</p>
         </div>
 
-        <button type="button" class="rp-inv-export-btn" onclick="eksporPenggunaCSV()">
+        <button type="button" class="rp-inv-export-btn" data-rp-ekspor-pengguna>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
@@ -196,17 +196,17 @@ require __DIR__ . '/../layouts/admin_header.php';
         <div class="rp-inv-status-tabs" role="tablist">
             <button type="button"
                 class="rp-inv-tab <?= $filterRole === '' ? 'is-active' : '' ?>"
-                onclick="pilihTabRoleUser(this, '')">
+                data-rp-tab-role="">
                 Semua pengguna
             </button>
             <button type="button"
                 class="rp-inv-tab <?= $filterRole === 'penyewa' ? 'is-active' : '' ?>"
-                onclick="pilihTabRoleUser(this, 'penyewa')">
+                data-rp-tab-role="penyewa">
                 Penyewa
             </button>
             <button type="button"
                 class="rp-inv-tab <?= $filterRole === 'admin' ? 'is-active' : '' ?>"
-                onclick="pilihTabRoleUser(this, 'admin')">
+                data-rp-tab-role="admin">
                 Administrator
             </button>
         </div>
@@ -224,7 +224,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </div>
 
             <label for="filterStatusUser" class="rp-sr-only">Semua status</label>
-            <select id="filterStatusUser" name="status" class="rp-inv-cat-select" onchange="this.form.submit()">
+            <select id="filterStatusUser" name="status" class="rp-inv-cat-select" data-rp-auto-submit>
                 <option value="" <?= $filterStatus === '' ? 'selected' : '' ?>>Semua status</option>
                 <option value="Aktif" <?= strcasecmp($filterStatus, 'Aktif') === 0 ? 'selected' : '' ?>>Aktif</option>
                 <option value="Nonaktif" <?= strcasecmp($filterStatus, 'Nonaktif') === 0 ? 'selected' : '' ?>>Nonaktif</option>
@@ -261,7 +261,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                             <?php if ($hasFilter): ?>
                                 <a href="<?= $baseUrl ?>/index.php?page=pengguna" class="rp-btn-outline">Tampilkan Semua Pengguna</a>
                             <?php else: ?>
-                                <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="bukaModalTambahUser()">
+                                <button type="button" class="rp-btn-primary rp-btn-pill-crimson" data-rp-modal-tambah-user>
                                     + Tambah Pengguna Pertama
                                 </button>
                             <?php endif; ?>
@@ -309,7 +309,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 <?php endif; ?>
                             </td>
                             <td class="rp-inv-act-cell">
-                                <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi pengguna" onclick="toggleUserActionMenu(this)">
+                                <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi pengguna" data-rp-toggle-menu>
                                     &bull;&bull;&bull;
                                 </button>
 
@@ -324,7 +324,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                         data-status="<?= htmlspecialchars($statusAkun, ENT_QUOTES, 'UTF-8') ?>"
                                         data-transaksi="<?= $totalTrx ?>"
                                         data-aktivitas="<?= htmlspecialchars($aktivitas, ENT_QUOTES, 'UTF-8') ?>"
-                                        onclick="bukaModalDetailUser(this)">
+                                        data-rp-modal-detail-user>
                                         Detail Akun
                                     </button>
 
@@ -335,15 +335,15 @@ require __DIR__ . '/../layouts/admin_header.php';
                                         data-telp="<?= htmlspecialchars($noTelp === '-' ? '' : $noTelp, ENT_QUOTES, 'UTF-8') ?>"
                                         data-noid="<?= htmlspecialchars($noId === '-' ? '' : $noId, ENT_QUOTES, 'UTF-8') ?>"
                                         data-role="<?= htmlspecialchars($roleRaw, ENT_QUOTES, 'UTF-8') ?>"
-                                        onclick="bukaModalEditUser(this)">
+                                        data-rp-modal-edit-user>
                                         Edit Pengguna
                                     </button>
 
                                     <?php if (!$isSelf): ?>
-                                        <form method="post" action="<?= $baseUrl ?>/index.php?action=user-delete"
-                                            onsubmit="return confirm('Hapus akun pengguna <?= htmlspecialchars(addslashes($nama), ENT_QUOTES, 'UTF-8') ?>?');">
+                                        <form method="post" action="<?= $baseUrl ?>/index.php?action=user-delete">
                                             <input type="hidden" name="id_pengguna" value="<?= htmlspecialchars($idAkun, ENT_QUOTES, 'UTF-8') ?>">
-                                            <button type="submit" class="rp-inv-drop-btn is-danger">Hapus Pengguna</button>
+                                            <button type="submit" class="rp-inv-drop-btn is-danger"
+                                                data-rp-confirm="Hapus akun pengguna <?= htmlspecialchars(addslashes($nama), ENT_QUOTES, 'UTF-8') ?>?">Hapus Pengguna</button>
                                         </form>
                                     <?php endif; ?>
                                 </div>
@@ -374,7 +374,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <h3 id="judulModalTambahUser">Tambah pengguna baru</h3>
                 <p>Daftarkan akun penyewa atau administrator operasional baru.</p>
             </div>
-            <button type="button" class="rp-modal-close" onclick="tutupSemuaModalUser()" aria-label="Tutup">&times;</button>
+            <button type="button" class="rp-modal-close" data-rp-modal-close-user aria-label="Tutup">&times;</button>
         </div>
 
         <form method="post" action="<?= $baseUrl ?>/index.php?action=user-store" class="rp-modal-form">
@@ -416,7 +416,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </div>
 
             <div class="rp-modal-actions">
-                <button type="button" class="rp-btn-outline" onclick="tutupSemuaModalUser()">Batal</button>
+                <button type="button" class="rp-btn-outline" data-rp-modal-close-user>Batal</button>
                 <button type="submit" class="rp-btn-primary rp-btn-pill-crimson">Simpan pengguna</button>
             </div>
         </form>
@@ -431,7 +431,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <h3 id="judulModalEditUser">Edit pengguna</h3>
                 <p id="editUserSub">Perbarui profil, peran, atau atur ulang kata sandi akun.</p>
             </div>
-            <button type="button" class="rp-modal-close" onclick="tutupSemuaModalUser()" aria-label="Tutup">&times;</button>
+            <button type="button" class="rp-modal-close" data-rp-modal-close-user aria-label="Tutup">&times;</button>
         </div>
 
         <form method="post" action="<?= $baseUrl ?>/index.php?action=user-update" class="rp-modal-form">
@@ -475,7 +475,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </div>
 
             <div class="rp-modal-actions">
-                <button type="button" class="rp-btn-outline" onclick="tutupSemuaModalUser()">Batal</button>
+                <button type="button" class="rp-btn-outline" data-rp-modal-close-user>Batal</button>
                 <button type="submit" class="rp-btn-primary rp-btn-pill-crimson">Simpan perubahan</button>
             </div>
         </form>
@@ -490,7 +490,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <h3 id="judulModalDetailUser">Detail akun pengguna</h3>
                 <p id="detailUserSub">-</p>
             </div>
-            <button type="button" class="rp-modal-close" onclick="tutupSemuaModalUser()" aria-label="Tutup">&times;</button>
+            <button type="button" class="rp-modal-close" data-rp-modal-close-user aria-label="Tutup">&times;</button>
         </div>
 
         <div class="rp-modal-form rp-u-font-size-13-5px">
@@ -528,14 +528,13 @@ require __DIR__ . '/../layouts/admin_header.php';
             </div>
 
             <div class="rp-modal-actions">
-                <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="tutupSemuaModalUser()">Tutup</button>
+                <button type="button" class="rp-btn-primary rp-btn-pill-crimson" data-rp-modal-close-user>Tutup</button>
             </div>
         </div>
     </div>
 </div>
 
-<script src="<?= $baseUrl ?>/assets/js/user.js" defer>
 
-</script>
+<script src="<?= $baseUrl ?>/assets/js/user.js" defer></script>
 
 <?php require __DIR__ . '/../layouts/admin_footer.php'; ?>

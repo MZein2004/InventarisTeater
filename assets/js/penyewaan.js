@@ -394,3 +394,77 @@
                 });
             }
         });
+// ============================================================
+// Delegasi event — penyewaan/index.php (pengganti onclick/onchange inline)
+// ============================================================
+document.addEventListener('click', (event) => {
+    // admin: tombol tambah penyewaan baru (header + empty state)
+    if (event.target.closest('[data-rp-modal-penyewaan-baru]')) {
+        bukaModalPenyewaanBaru();
+        return;
+    }
+    // admin: ekspor CSV
+    if (event.target.closest('[data-rp-ekspor-penyewaan]')) {
+        eksporPenyewaanCSV();
+        return;
+    }
+    // admin: tab filter status
+    const tabBtn = event.target.closest('[data-rp-tab-status]');
+    if (tabBtn) {
+        pilihTabStatus(tabBtn, tabBtn.dataset.rpTabStatus);
+        return;
+    }
+    // admin & penyewa: tombol tiga titik
+    const toggleBtn = event.target.closest('[data-rp-toggle-menu]');
+    if (toggleBtn) {
+        toggleSewaActionMenu(toggleBtn);
+        return;
+    }
+    // admin: detail & pembayaran
+    const detailBtn = event.target.closest('[data-rp-modal-detail-sewa]');
+    if (detailBtn) {
+        bukaModalDetailSewa(detailBtn);
+        return;
+    }
+    // admin: update pengiriman
+    const updateKrmBtn = event.target.closest('[data-rp-modal-update-pengiriman]');
+    if (updateKrmBtn) {
+        bukaModalUpdatePengiriman(updateKrmBtn);
+        return;
+    }
+    // admin: tutup modal (close / Batal / Tutup)
+    if (event.target.closest('[data-rp-modal-close-sewa]')) {
+        tutupSemuaModalSewa();
+        return;
+    }
+    // penyewa: salin nomor rekening
+    const salinBtn = event.target.closest('[data-rp-salin-rekening]');
+    if (salinBtn) {
+        salinNoRekening(salinBtn, salinBtn.dataset.rpSalinRekening);
+    }
+});
+
+document.addEventListener('change', (event) => {
+    // admin: pilih barang → muat varian
+    if (event.target.matches('[data-rp-muat-varian]')) {
+        muatVarianAdminSewa(event.target.value);
+        return;
+    }
+    // admin: pilih varian → terapkan stok
+    if (event.target.matches('[data-rp-terapkan-stok-varian]')) {
+        terapkanStokVarianAdminSewa(event.target);
+        return;
+    }
+    // admin: pilih metode pengambilan → toggle alamat pengiriman
+    if (event.target.matches('[data-rp-toggle-pengiriman]')) {
+        toggleAdminPengiriman(event.target.value);
+    }
+});
+// Delegasi tambahan — penyewaan/create.php
+document.addEventListener('change', (event) => {
+    if (event.target.matches('[data-rp-ganti-varian-create]')) {
+        if (typeof window.gantiVarianCreate === 'function') {
+            window.gantiVarianCreate(event.target);
+        }
+    }
+});

@@ -78,7 +78,7 @@ $stokHabis    = $stokTersedia === 0;
             <?php if (!empty($daftarVarian)): ?>
                 <div class="rp-input-group">
                     <label for="id_varian_create">Pilih Ukuran / Varian *</label>
-                    <select id="id_varian_create" name="id_varian" class="rp-input" required onchange="gantiVarianCreate(this)">
+                    <select id="id_varian_create" name="id_varian" class="rp-input" required data-rp-ganti-varian-create>
                         <?php foreach ($daftarVarian as $v): ?>
                             <?php $stokV = (int)($v['jumlah_tersedia'] ?? 0); ?>
                             <option value="<?= htmlspecialchars((string)$v['id_varian'], ENT_QUOTES, 'UTF-8') ?>"
@@ -196,7 +196,7 @@ $stokHabis    = $stokTersedia === 0;
                 <img src="<?= $fotoSrc ?>"
                     alt="<?= htmlspecialchars((string)$barang['nama_barang'], ENT_QUOTES, 'UTF-8') ?>"
                     class="rp-summary-thumb"
-                    onerror="this.style.visibility='hidden'">
+                    data-rp-hide-on-error="hide">
                 <div class="rp-summary-info">
                     <p class="rp-summary-name"><?= htmlspecialchars((string)$barang['nama_barang'], ENT_QUOTES, 'UTF-8') ?></p>
                     <p class="rp-summary-meta">Kategori: <?= htmlspecialchars((string)($barang['nama_kategori'] ?? '-'), ENT_QUOTES, 'UTF-8') ?></p>

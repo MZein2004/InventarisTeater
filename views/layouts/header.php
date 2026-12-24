@@ -37,7 +37,8 @@ if (!empty($_SESSION['keranjang']) && is_array($_SESSION['keranjang'])) {
                 <img src="<?= $baseUrl ?>/assets/images/logo-ruang-peran.png"
                     alt="Ruang Peran"
                     class="rp-brand-img"
-                    onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
+                    data-rp-hide-on-error="collapse"
+                    data-rp-onerror-show-next>
                 <span class="rp-brand-fallback rp-u-display-none">
                     <span class="rp-brand-badge">🎭</span> Ruang Peran
                 </span>

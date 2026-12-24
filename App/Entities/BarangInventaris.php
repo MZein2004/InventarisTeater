@@ -6,7 +6,9 @@ namespace App\Entities;
 
 use App\Algorithms\AlgoritmaDAA;
 use App\Config\Database;
-use Exception;
+use App\Services\FileUploadValidator;
+use RuntimeException;
+use Throwable;
 
 class BarangInventaris
 {
@@ -60,16 +62,15 @@ class BarangInventaris
         return $this->deskripsi;
     }
 
-
     public function simpanBaru(?array $file = null): bool
     {
         $foto = '';
         $dir  = __DIR__ . '/../../assets/uploads/';
         if ($file && !empty($file['name'])) {
             try {
-                $foto = (new \App\Services\FileUploadValidator(2))
+                $foto = (new FileUploadValidator(2))
                     ->validateAndStoreImage($file, $dir);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 $this->lastError = $e->getMessage();
                 return false;
             }
@@ -78,9 +79,9 @@ class BarangInventaris
         $pdo = Database::getConnection();
         try {
             $pdo->beginTransaction();
-            $idBrg = Database::generateId('barang_inventaris', 'id_barang', 'BRG');
-            $idUnt = Database::generateId('unit_barang', 'id_unit', 'UNT');
-            $desc  = $this->buildDeskripsiLengkap();
+            $idBrg         = Database::generateId('barang_inventaris', 'id_barang', 'BRG');
+            $idUnt         = Database::generateId('unit_barang', 'id_unit', 'UNT');
+            $desc          = $this->buildDeskripsiLengkap();
             $perbaikanAwal = max(0, min($this->jumlah_stok, $this->jumlah_perbaikan ?? 0));
             $tersediaAwal  = max(0, min($this->jumlah_stok - $perbaikanAwal, $this->jumlah_tersedia));
 
@@ -122,13 +123,12 @@ class BarangInventaris
                 'jumlah_perbaikan' => $perbaikanAwal,
             ]];
 
-
             (new VarianBarang())->simpanBanyakUntukBarang($idBrg, $daftarVarian);
 
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
             return true;
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
@@ -142,6 +142,11 @@ class BarangInventaris
 
     public function update(): bool
     {
+        if ($this->id_barang === '') {
+            $this->lastError = 'ID barang tidak valid.';
+            return false;
+        }
+
         $pdo = Database::getConnection();
         try {
             $pdo->beginTransaction();
@@ -192,7 +197,7 @@ class BarangInventaris
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
             return true;
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
@@ -246,7 +251,6 @@ class BarangInventaris
                 $tersediaBaru  = min($batasAtas, $tersediaLama + $pulih);
                 $kondisiBaru   = ($stok > 0 && $perbaikanBaru >= $stok) ? 'Dalam Perbaikan' : 'Baik';
             } else {
-
                 $perbaikanBaru = 0;
                 $batasAtas     = max(0, $stok - $sedangDisewa);
                 $tersediaBaru  = min($batasAtas, $tersediaLama + max(1, $jumlahPulih));
@@ -274,7 +278,7 @@ class BarangInventaris
             $pdo->commit();
             AlgoritmaDAA::clearMemo();
             return true;
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
@@ -283,7 +287,6 @@ class BarangInventaris
         }
     }
 
-
     public function hapus(string $idBarang): void
     {
         $cek = Database::fetchOne(
@@ -291,7 +294,7 @@ class BarangInventaris
             [':id' => $idBarang]
         );
         if ((int)($cek['total'] ?? 0) > 0) {
-            throw new \RuntimeException(
+            throw new RuntimeException(
                 'Barang tidak dapat dihapus karena masih memiliki riwayat atau transaksi penyewaan terkait.'
             );
         }
@@ -301,7 +304,7 @@ class BarangInventaris
             [':id' => $idBarang]
         );
         if ((int)($cekDenda['total'] ?? 0) > 0) {
-            throw new \RuntimeException(
+            throw new RuntimeException(
                 'Barang tidak dapat dihapus karena masih memiliki riwayat catatan denda terkait.'
             );
         }
@@ -310,6 +313,9 @@ class BarangInventaris
             'SELECT foto FROM barang_inventaris WHERE id_barang = :id',
             [':id' => $idBarang]
         );
+        if (!$rowFoto) {
+            throw new RuntimeException('Data barang tidak ditemukan.');
+        }
 
         $pdo = Database::getConnection();
         try {
@@ -325,7 +331,7 @@ class BarangInventaris
             if ($namaFoto !== '' && is_file($pathFoto)) {
                 @unlink($pathFoto);
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
@@ -360,7 +366,7 @@ class BarangInventaris
             return Database::fetchAll(
                 "SELECT b.id_barang, b.id_kategori, b.deskripsi, b.jumlah_stok, b.harga_sewa, b.kondisi, b.foto,
                         u.id_unit, COALESCE(u.nama_barang, b.id_barang) AS nama_barang,
-                       COALESCE(u.jumlah_tersedia, b.jumlah_stok) AS jumlah_tersedia,
+                        COALESCE(u.jumlah_tersedia, b.jumlah_stok) AS jumlah_tersedia,
                         COALESCE(u.jumlah_perbaikan, 0) AS jumlah_perbaikan,
                         COALESCE(k.nama_kategori, '-') AS nama_kategori,
                         COALESCE(swa.sedang_disewa, 0) AS jumlah_disewa
@@ -403,9 +409,15 @@ class BarangInventaris
             $dalamPerbaikanSemua = ($stok > 0 && $perbaikan >= $stok) || ($perbaikan === 0 && $kondisiRusak);
             $adaPerawatan        = ($perbaikan > 0) || $dalamPerbaikanSemua;
 
-            if ($status === 'perbaikan' && !$adaPerawatan) return false;
-            if ($status === 'disewa' && $disewa <= 0) return false;
-            if ($status === 'tersedia' && ($dalamPerbaikanSemua || $tersedia <= 0)) return false;
+            if ($status === 'perbaikan' && !$adaPerawatan) {
+                return false;
+            }
+            if ($status === 'disewa' && $disewa <= 0) {
+                return false;
+            }
+            if ($status === 'tersedia' && ($dalamPerbaikanSemua || $tersedia <= 0)) {
+                return false;
+            }
 
             if ($hanyaTersedia && ($dalamPerbaikanSemua || $tersedia <= 0)) {
                 return false;
@@ -418,9 +430,9 @@ class BarangInventaris
             }
 
             if ($keyword !== '') {
-                $cocokNama = stripos($row['nama_barang'], $keyword) !== false;
-                $cocokDesc = stripos((string)$row['deskripsi'], $keyword) !== false;
-                $cocokKode = strcasecmp($row['id_barang'], $keyword) === 0;
+                $cocokNama = mb_stripos((string)$row['nama_barang'], $keyword) !== false;
+                $cocokDesc = mb_stripos((string)$row['deskripsi'], $keyword) !== false;
+                $cocokKode = strcasecmp((string)$row['id_barang'], $keyword) === 0;
                 if (!$cocokNama && !$cocokDesc && !$cocokKode) {
                     return false;
                 }
@@ -466,9 +478,7 @@ class BarangInventaris
             }
         }
 
-        $urutan = array_merge($daftarTersedia, $tidakTersedia);
-
-
+        $urutan      = array_merge($daftarTersedia, $tidakTersedia);
         $hasil       = [];
         $katTerpakai = [];
         $sisa        = [];
@@ -487,7 +497,6 @@ class BarangInventaris
             }
         }
 
-
         foreach ($sisa as $row) {
             $hasil[] = $row;
             if (count($hasil) >= $limit) {
@@ -497,8 +506,6 @@ class BarangInventaris
 
         return $hasil;
     }
-
-
 
     private function hasKategoriStatusColumn(): bool
     {
@@ -643,7 +650,7 @@ class BarangInventaris
                 'total'        => $total,
                 'jenis_barang' => (int)($jenis['j'] ?? 0),
                 'tersedia'     => $tersedia,
-                'disewa'       => (int)($disewaRow['d'] ?? max(0, $total - $tersedia - $perbaikan)),
+                'disewa'       => (int)($disewaRow['d'] ?? 0),
                 'perbaikan'    => $perbaikan,
                 'perhatian'    => (int)($perhatian['c'] ?? 0),
             ];

@@ -77,4 +77,47 @@
         link.href = URL.createObjectURL(blob);
         link.download = 'daftar-pengguna-ruang-peran.csv';
         link.click();
+}
+// ============================================================
+// Delegasi event — pengganti onclick/onchange inline di user/index.php
+// ============================================================
+document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-rp-modal-tambah-user]')) {
+        bukaModalTambahUser();
+        return;
     }
+    if (event.target.closest('[data-rp-ekspor-pengguna]')) {
+        eksporPenggunaCSV();
+        return;
+    }
+    const tabBtn = event.target.closest('[data-rp-tab-role]');
+    if (tabBtn) {
+        pilihTabRoleUser(tabBtn, tabBtn.dataset.rpTabRole);
+        return;
+    }
+    const toggleBtn = event.target.closest('[data-rp-toggle-menu]');
+    if (toggleBtn) {
+        toggleUserActionMenu(toggleBtn);
+        return;
+    }
+    const detailBtn = event.target.closest('[data-rp-modal-detail-user]');
+    if (detailBtn) {
+        bukaModalDetailUser(detailBtn);
+        return;
+    }
+    const editBtn = event.target.closest('[data-rp-modal-edit-user]');
+    if (editBtn) {
+        bukaModalEditUser(editBtn);
+        return;
+    }
+    if (event.target.closest('[data-rp-modal-close-user]')) {
+        tutupSemuaModalUser();
+    }
+});
+
+document.addEventListener('change', (event) => {
+    if (event.target.matches('[data-rp-auto-submit]')) {
+        const form = event.target.closest('form');
+        if (form) form.submit();
+    }
+});

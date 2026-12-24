@@ -52,7 +52,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         <p class="rp-inv-sub">Atur pengelompokan barang agar koleksi lebih mudah ditemukan.</p>
     </div>
 
-    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="bukaModalTambahKategori()">
+    <button type="button" class="rp-btn-primary rp-btn-pill-crimson" data-rp-modal-tambah-kategori>
         + Tambah kategori
     </button>
 </div>
@@ -97,7 +97,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             <p class="rp-inv-panel-sub">Lihat kelompok barang dan jumlah unit yang terkait.</p>
         </div>
 
-        <button type="button" class="rp-inv-export-btn" onclick="eksporKategoriCSV()">
+        <button type="button" class="rp-inv-export-btn" data-rp-ekspor-kategori>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
@@ -139,7 +139,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </div>
 
             <label for="filterStatusKat" class="rp-sr-only">Semua status</label>
-            <select id="filterStatusKat" name="status" class="rp-inv-cat-select" onchange="this.form.submit()">
+            <select id="filterStatusKat" name="status" class="rp-inv-cat-select" data-rp-auto-submit>
                 <option value="" <?= $filterStatus === '' ? 'selected' : '' ?>>Semua status</option>
                 <option value="aktif" <?= $filterStatus === 'aktif' ? 'selected' : '' ?>>Aktif</option>
                 <option value="diarsipkan" <?= $filterStatus === 'diarsipkan' ? 'selected' : '' ?>>Diarsipkan</option>
@@ -176,9 +176,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                             <?php if ($hasFilter): ?>
                                 <a href="<?= $baseUrl ?>/index.php?page=kategori" class="rp-btn-outline">Tampilkan Semua Kategori</a>
                             <?php else: ?>
-                                <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="bukaModalTambahKategori()">
-                                    + Tambah Kategori Pertama
-                                </button>
+                                <button type="button" class="rp-btn-primary rp-btn-pill-crimson" data-rp-modal-tambah-kategori>+ Tambah Kategori Pertama</button>
                             <?php endif; ?>
                         </td>
                     </tr>
@@ -219,7 +217,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 <?php endif; ?>
                             </td>
                             <td class="rp-inv-act-cell">
-                                <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi kategori" onclick="toggleKatActionMenu(this)">
+                                <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi kategori" data-rp-toggle-menu>
                                     &bull;&bull;&bull;
                                 </button>
 
@@ -229,7 +227,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                         data-nama="<?= htmlspecialchars($namaKat, ENT_QUOTES, 'UTF-8') ?>"
                                         data-deskripsi="<?= htmlspecialchars($deskKat, ENT_QUOTES, 'UTF-8') ?>"
                                         data-status="<?= $isArsip ? 'Diarsipkan' : 'Aktif' ?>"
-                                        onclick="bukaModalEditKategori(this)">
+                                        data-rp-modal-edit-kategori>
                                         Edit
                                     </button>
 
@@ -243,10 +241,10 @@ require __DIR__ . '/../layouts/admin_header.php';
                                         </button>
                                     </form>
 
-                                    <form method="post" action="<?= $baseUrl ?>/index.php?action=kategori-delete"
-                                        onsubmit="return confirm('Hapus kategori <?= htmlspecialchars(addslashes($namaKat), ENT_QUOTES, 'UTF-8') ?>?');">
+                                    <form method="post" action="<?= $baseUrl ?>/index.php?action=kategori-delete">
                                         <input type="hidden" name="id_kategori" value="<?= htmlspecialchars($idKat, ENT_QUOTES, 'UTF-8') ?>">
-                                        <button type="submit" class="rp-inv-drop-btn is-danger">Hapus</button>
+                                        <button type="submit" class="rp-inv-drop-btn is-danger"
+                                            data-rp-confirm="Hapus kategori <?= htmlspecialchars(addslashes($namaKat), ENT_QUOTES, 'UTF-8') ?>?">Hapus</button>
                                     </form>
                                 </div>
                             </td>
@@ -276,7 +274,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <h3 id="judulModalTambahKat">Tambah kategori baru</h3>
                 <p>Buat kelompok baru untuk mengklasifikasikan koleksi inventaris.</p>
             </div>
-            <button type="button" class="rp-modal-close" onclick="tutupSemuaModalKategori()" aria-label="Tutup">&times;</button>
+            <button type="button" class="rp-modal-close" data-rp-modal-close-kategori aria-label="Tutup">&times;</button>
         </div>
 
         <form method="post" action="<?= $baseUrl ?>/index.php?action=kategori-store" class="rp-modal-form">
@@ -293,7 +291,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </div>
 
             <div class="rp-modal-actions">
-                <button type="button" class="rp-btn-outline" onclick="tutupSemuaModalKategori()">Batal</button>
+                <button type="button" class="rp-btn-outline" data-rp-modal-close-kategori>Batal</button>
                 <button type="submit" class="rp-btn-primary rp-btn-pill-crimson">Simpan kategori</button>
             </div>
         </form>
@@ -308,7 +306,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <h3 id="judulModalEditKat">Edit kategori</h3>
                 <p>Perbarui informasi atau status tampilan kategori pada inventaris.</p>
             </div>
-            <button type="button" class="rp-modal-close" onclick="tutupSemuaModalKategori()" aria-label="Tutup">&times;</button>
+            <button type="button" class="rp-modal-close" data-rp-modal-close-kategori aria-label="Tutup">&times;</button>
         </div>
 
         <form method="post" action="<?= $baseUrl ?>/index.php?action=kategori-update" class="rp-modal-form">
@@ -333,7 +331,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </div>
 
             <div class="rp-modal-actions">
-                <button type="button" class="rp-btn-outline" onclick="tutupSemuaModalKategori()">Batal</button>
+                <button type="button" class="rp-btn-outline" data-rp-modal-close-kategori>Batal</button>
                 <button type="submit" class="rp-btn-primary rp-btn-pill-crimson">Simpan perubahan</button>
             </div>
         </form>

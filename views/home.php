@@ -106,7 +106,7 @@ $pilihGambarKategori = static function (string $namaKat, int $idx) use ($baseUrl
                     ?>
                     <article class="rp-card rp-card-hover">
                         <a href="<?= $detailUrl ?>" class="rp-card-img-wrap">
-                            <img src="<?= $fotoSrc ?>" alt="<?= htmlspecialchars($brg['nama_barang'] ?? $brg['deskripsi'], ENT_QUOTES, 'UTF-8') ?>" onerror="this.style.visibility='hidden'">
+                            <img src="<?= $fotoSrc ?>" alt="<?= htmlspecialchars($brg['nama_barang'] ?? $brg['deskripsi'], ENT_QUOTES, 'UTF-8') ?>" data-rp-hide-on-error="hide">
                         </a>
                         <div class="rp-card-body">
                             <a href="<?= $detailUrl ?>" class="rp-card-title">

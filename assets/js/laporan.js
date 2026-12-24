@@ -36,4 +36,17 @@
         link.href = URL.createObjectURL(blob);
         link.download = 'laporan-ruang-peran-' + periodeYm + '.csv';
         link.click();
+}
+    // Delegasi event — pengganti onclick/onchange inline di laporan/index.php
+document.addEventListener('click', (event) => {
+    if (event.target.closest('[data-rp-unduh-laporan]')) {
+        unduhLaporanCSV();
     }
+});
+
+document.addEventListener('change', (event) => {
+    if (event.target.matches('[data-rp-auto-submit]')) {
+        const form = event.target.closest('form');
+        if (form) form.submit();
+    }
+});

@@ -7,7 +7,7 @@
             <img src="<?= $baseUrl ?>/assets/images/poster-ruang-peran.png"
                 alt="Ruang Peran"
                 class="rp-footer-logo-img"
-                onerror="this.style.display='none'">
+                data-rp-hide-on-error="collapse">
             <p class="rp-footer-desc">
                 Ruang Peran hadir untuk mendukung kreativitas panggung dan kebutuhan inventaris pertunjukan teater secara tertata.
             </p>

@@ -189,7 +189,7 @@ require __DIR__ . '/../layouts/admin_header.php';
         <p class="rp-inv-sub">Catat penerimaan barang dan periksa kondisinya saat kembali.</p>
     </div>
 
-    <button type="button" class="rp-btn-primary rp-btn-pill-crimson rp-u-display-inline-flex rp-u-align-items-center rp-u-gap-8px" onclick="bukaModalCatatPengembalian('')">
+    <button type="button" class="rp-btn-primary rp-btn-pill-crimson rp-u-display-inline-flex rp-u-align-items-center rp-u-gap-8px" data-rp-modal-catat-kmb>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
             <path d="M3 3v5h5" />
@@ -267,7 +267,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             <p class="rp-inv-panel-sub">Pantau tenggat, status pengiriman, dan hasil pemeriksaan kondisi barang.</p>
         </div>
 
-        <button type="button" class="rp-inv-export-btn" onclick="eksporPengembalianCSV()">
+        <button type="button" class="rp-inv-export-btn" data-rp-ekspor-pengembalian>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
@@ -284,22 +284,22 @@ require __DIR__ . '/../layouts/admin_header.php';
         <div class="rp-inv-status-tabs" role="tablist">
             <button type="button"
                 class="rp-inv-tab <?= $filterStatus === '' ? 'is-active' : '' ?>"
-                onclick="pilihTabStatusKmb(this, '')">
+                data-rp-tab-status-kmb="">
                 Semua
             </button>
             <button type="button"
                 class="rp-inv-tab <?= strtolower($filterStatus) === 'jatuh_tempo' ? 'is-active' : '' ?>"
-                onclick="pilihTabStatusKmb(this, 'jatuh_tempo')">
+                data-rp-tab-status-kmb="jatuh_tempo">
                 Jatuh tempo
             </button>
             <button type="button"
                 class="rp-inv-tab <?= strtolower($filterStatus) === 'terlambat' ? 'is-active' : '' ?>"
-                onclick="pilihTabStatusKmb(this, 'terlambat')">
+                data-rp-tab-status-kmb="terlambat">
                 Terlambat
             </button>
             <button type="button"
                 class="rp-inv-tab <?= strtolower($filterStatus) === 'dikembalikan' ? 'is-active' : '' ?>"
-                onclick="pilihTabStatusKmb(this, 'dikembalikan')">
+                data-rp-tab-status-kmb="dikembalikan">
                 Dikembalikan
             </button>
         </div>
@@ -317,7 +317,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </div>
 
             <label for="filterStatusKembali" class="rp-sr-only">Semua status</label>
-            <select id="filterStatusKembali" name="status" class="rp-inv-cat-select" onchange="this.form.submit()">
+            <select id="filterStatusKembali" name="status" class="rp-inv-cat-select" data-rp-auto-submit>
                 <option value="" <?= $filterStatus === '' ? 'selected' : '' ?>>Semua status</option>
                 <option value="terlambat" <?= strtolower($filterStatus) === 'terlambat' ? 'selected' : '' ?>>Terlambat</option>
                 <option value="jatuh_tempo" <?= strtolower($filterStatus) === 'jatuh_tempo' ? 'selected' : '' ?>>Jatuh tempo</option>
@@ -446,14 +446,14 @@ require __DIR__ . '/../layouts/admin_header.php';
                                 <?php endif; ?>
                             </td>
                             <td class="rp-inv-act-cell">
-                                <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi pengembalian" onclick="toggleKmbActionMenu(this)">
+                                <button type="button" class="rp-inv-dots-btn" aria-label="Menu aksi pengembalian" data-rp-toggle-menu>
                                     &bull;&bull;&bull;
                                 </button>
 
                                 <div class="rp-inv-dropdown rp-u-min-width-190px">
                                     <?php if (!$isSelesai): ?>
                                         <button type="button" class="rp-inv-drop-btn is-success"
-                                            onclick="bukaModalCatatPengembalian('<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>')">
+                                            data-rp-modal-catat-kmb="<?= htmlspecialchars($idTrx, ENT_QUOTES, 'UTF-8') ?>">
                                             Catat Pengembalian
                                         </button>
                                     <?php endif; ?>
@@ -476,7 +476,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                                         data-tglkirim="<?= htmlspecialchars($tglKirim, ENT_QUOTES, 'UTF-8') ?>"
                                         data-tglditerima="<?= htmlspecialchars($tglDiterima, ENT_QUOTES, 'UTF-8') ?>"
                                         data-catatankirim="<?= htmlspecialchars($catatanKirim, ENT_QUOTES, 'UTF-8') ?>"
-                                        onclick="bukaModalDetailPengembalian(this)">
+                                        data-rp-modal-detail-kmb>
                                         Detail Pemeriksaan
                                     </button>
                                 </div>
@@ -507,7 +507,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <h3 id="judulModalCatatKmb">Catat pengembalian barang</h3>
                 <p>Periksa kondisi fisik barang dan hitung otomatis denda keterlambatan jika ada.</p>
             </div>
-            <button type="button" class="rp-modal-close" onclick="tutupSemuaModalKmb()" aria-label="Tutup">&times;</button>
+            <button type="button" class="rp-modal-close" data-rp-modal-close-kmb aria-label="Tutup">&times;</button>
         </div>
 
         <form action="<?= $baseUrl ?>/index.php?action=pengembalian-store" method="post" class="rp-modal-form" id="formPengembalian">
@@ -515,7 +515,7 @@ require __DIR__ . '/../layouts/admin_header.php';
 
             <div class="rp-modal-field">
                 <label for="id_penyewaan">Pilih penyewaan aktif *</label>
-                <select id="id_penyewaan" name="id_penyewaan" class="rp-input" required onchange="hitungPreviewKeterlambatan(); renderRincianKondisiBarang();">
+                <select id="id_penyewaan" name="id_penyewaan" class="rp-input" required data-rp-select-penyewaan>
                     <option value="" data-tenggat="">-- Pilih Penyewaan Aktif --</option>
                     <?php foreach ($activeLoans as $item): ?>
                         <?php
@@ -547,12 +547,12 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <div class="rp-modal-field">
                     <label for="tgl_kembali">Tanggal kembali *</label>
                     <input type="date" id="tgl_kembali" name="tgl_kembali" class="rp-input"
-                        value="<?= date('Y-m-d') ?>" required onchange="hitungPreviewKeterlambatan()">
+                        value="<?= date('Y-m-d') ?>" required data-rp-tgl-kembali>
                 </div>
 
                 <div class="rp-modal-field">
                     <label for="kondisi_barang">Kondisi barang *</label>
-                    <select id="kondisi_barang" name="kondisi_barang" class="rp-input" required onchange="renderRincianKondisiBarang()">
+                    <select id="kondisi_barang" name="kondisi_barang" class="rp-input" required data-rp-kondisi-barang>
                         <option value="Baik">Baik</option>
                         <option value="Rusak Ringan">Rusak Ringan</option>
                         <option value="Rusak Berat">Rusak Berat</option>
@@ -593,7 +593,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </div>
 
             <div class="rp-modal-actions">
-                <button type="button" class="rp-btn-outline" onclick="tutupSemuaModalKmb()">Batal</button>
+                <button type="button" class="rp-btn-outline" data-rp-modal-close-kmb>Batal</button>
                 <button type="submit" class="rp-btn-primary rp-btn-pill-crimson">Simpan pengembalian</button>
             </div>
         </form>
@@ -608,7 +608,7 @@ require __DIR__ . '/../layouts/admin_header.php';
                 <h3 id="judulModalDetailKmb">Rincian pengembalian</h3>
                 <p id="detailKmbSub">-</p>
             </div>
-            <button type="button" class="rp-modal-close" onclick="tutupSemuaModalKmb()" aria-label="Tutup">&times;</button>
+            <button type="button" class="rp-modal-close" data-rp-modal-close-kmb aria-label="Tutup">&times;</button>
         </div>
 
         <div class="rp-modal-form rp-u-font-size-13-5px">
@@ -679,7 +679,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </div>
 
             <div class="rp-modal-actions">
-                <button type="button" class="rp-btn-primary rp-btn-pill-crimson" onclick="tutupSemuaModalKmb()">Tutup</button>
+                <button type="button" class="rp-btn-primary rp-btn-pill-crimson" data-rp-modal-close-kmb>Tutup</button>
             </div>
         </div>
     </div>

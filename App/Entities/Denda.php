@@ -16,17 +16,20 @@ class Denda
 
     public function simpanDenda(string $idBarang, string $alasan, float $jumlahBiaya): bool
     {
-        if ($idBarang === '' || !is_finite($jumlahBiaya) || $jumlahBiaya <= 0) {
+        $idBarang = trim($idBarang);
+        $alasan   = trim($alasan);
+
+        if ($idBarang === '' || $alasan === '' || !is_finite($jumlahBiaya) || $jumlahBiaya <= 0) {
             return false;
         }
 
         $ok = Database::exec(
-            "INSERT INTO denda (id_denda, id_barang, alasan, jml_biaya, status_pembayaran, bukti_pembayaran)
-         VALUES (:did, :bid, :als, :bya, 'Belum Dibayar', NULL)",
+            "INSERT INTO denda (id_denda, id_barang, alasan, jml_biaya, status_pembayaran)
+     VALUES (:did, :bid, :als, :bya, 'Belum dibayar')",
             [
                 ':did' => Database::generateId('denda', 'id_denda', 'DND'),
                 ':bid' => $idBarang,
-                ':als' => trim($alasan),
+                ':als' => $alasan,
                 ':bya' => $jumlahBiaya,
             ]
         );
@@ -45,18 +48,22 @@ class Denda
         if ($keputusan === 'Dibayar') {
             $affected = Database::execAffected(
                 "UPDATE denda
-                 SET status_pembayaran = 'Dibayar'
-                 WHERE id_denda = :id AND status_pembayaran IN ('Belum Dibayar', 'Menunggu Verifikasi')",
+             SET status_pembayaran = 'Dibayar'
+             WHERE id_denda = :id AND status_pembayaran IN ('Belum dibayar', 'Menunggu verifikasi')",
                 [':id' => $idDenda]
             );
         } elseif ($keputusan === 'Tolak') {
             $affected = Database::execAffected(
                 "UPDATE denda
-                 SET status_pembayaran = 'Belum Dibayar', bukti_pembayaran = NULL
-                 WHERE id_denda = :id AND status_pembayaran = 'Menunggu Verifikasi'",
+             SET status_pembayaran = 'Belum dibayar'
+             WHERE id_denda = :id AND status_pembayaran = 'Menunggu verifikasi'",
                 [':id' => $idDenda]
             );
         } else {
+            return false;
+        }
+
+        if ($affected === false) {
             return false;
         }
 
@@ -72,9 +79,16 @@ class Denda
         $where  = ['1=1'];
         $params = [];
 
-        if ($status !== '') {
+        $statusNorm = trim($status);
+        if ($statusNorm !== '') {
+            $statusMapped = match (strtolower($statusNorm)) {
+                'lunas', 'dibayar'      => 'Dibayar',
+                'belum dibayar'         => 'Belum dibayar',
+                'menunggu verifikasi'   => 'Menunggu verifikasi',
+                default                 => $statusNorm,
+            };
             $where[]       = 'd.status_pembayaran = :st';
-            $params[':st'] = $status;
+            $params[':st'] = $statusMapped;
         }
         if ($idPengguna !== null && $idPengguna !== '') {
             $escapedUid     = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $idPengguna);
@@ -83,7 +97,7 @@ class Denda
         }
 
         return Database::fetchAll(
-            "SELECT d.id_denda, d.id_barang, d.alasan, d.jml_biaya, d.status_pembayaran, d.bukti_pembayaran,
+            "SELECT d.id_denda, d.id_barang, d.alasan, d.jml_biaya, d.status_pembayaran,
                     COALESCE(u.nama_barang, d.id_barang) AS nama_barang
              FROM denda d
              LEFT JOIN unit_barang u ON d.id_barang = u.id_barang
@@ -98,9 +112,9 @@ class Denda
         return AlgoritmaDAA::memoize('ringkasan_denda', function () {
             $row = Database::fetchOne(
                 "SELECT
-                COALESCE(SUM(CASE WHEN status_pembayaran IN ('Belum Dibayar', 'Menunggu Verifikasi') THEN jml_biaya ELSE 0 END), 0) AS total_belum,
+                COALESCE(SUM(CASE WHEN status_pembayaran IN ('Belum dibayar', 'Menunggu verifikasi') THEN jml_biaya ELSE 0 END), 0) AS total_belum,
                 COALESCE(SUM(CASE WHEN status_pembayaran = 'Dibayar' THEN jml_biaya ELSE 0 END), 0) AS total_lunas,
-                COALESCE(SUM(status_pembayaran IN ('Belum Dibayar', 'Menunggu Verifikasi')), 0) AS kasus_aktif
+                COALESCE(SUM(status_pembayaran IN ('Belum dibayar', 'Menunggu verifikasi')), 0) AS kasus_aktif
              FROM denda"
             );
             return [

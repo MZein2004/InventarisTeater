@@ -8,9 +8,6 @@ class SecurityMiddleware
 {
     private const CSRF_SESSION_KEY = 'csrf_token';
 
-
-
-
     public static function boot(): void
     {
         self::sendSecurityHeaders();
@@ -34,7 +31,7 @@ class SecurityMiddleware
 
     private static function initSecureSession(): void
     {
-        if (session_status() === PHP_SESSION_ACTIVE) {
+        if (session_status() === PHP_SESSION_ACTIVE || headers_sent()) {
             return;
         }
 
@@ -59,7 +56,6 @@ class SecurityMiddleware
 
     public static function regenerateSessionOnLogin(): void
     {
-
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
             $_SESSION[self::CSRF_SESSION_KEY] = bin2hex(random_bytes(32));
@@ -72,6 +68,25 @@ class SecurityMiddleware
         return (string)$_SESSION[self::CSRF_SESSION_KEY];
     }
 
+    public static function validateRequestCsrf(): bool
+    {
+        $submittedToken = self::extractSubmittedCsrfToken();
+        $sessionToken   = (string)($_SESSION[self::CSRF_SESSION_KEY] ?? '');
+
+        return is_string($submittedToken)
+            && $sessionToken !== ''
+            && hash_equals($sessionToken, $submittedToken);
+    }
+
+    private static function extractSubmittedCsrfToken(): mixed
+    {
+        $submittedToken = $_POST[self::CSRF_SESSION_KEY] ?? null;
+        if ($submittedToken === null || $submittedToken === '') {
+            $submittedToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+        }
+        return $submittedToken;
+    }
+
     private static function ensureCsrfToken(): void
     {
         if (empty($_SESSION[self::CSRF_SESSION_KEY])) {
@@ -81,9 +96,10 @@ class SecurityMiddleware
 
     private static function verifyPostRequest(): void
     {
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
             return;
         }
+
         $contentType   = (string)($_SERVER['CONTENT_TYPE'] ?? '');
         $contentLength = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
         if (
@@ -96,10 +112,7 @@ class SecurityMiddleware
             exit('Ukuran data yang dikirim melebihi batas maksimal server (post_max_size).');
         }
 
-        $submittedToken = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-        $sessionToken   = (string)($_SESSION[self::CSRF_SESSION_KEY] ?? '');
-
-        if (!is_string($submittedToken) || $sessionToken === '' || !hash_equals($sessionToken, $submittedToken)) {
+        if (!self::validateRequestCsrf()) {
             http_response_code(403);
             exit('Akses ditolak: Token keamanan (CSRF) tidak valid atau sesi telah kedaluwarsa. Silakan muat ulang halaman.');
         }

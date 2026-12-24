@@ -1,12 +1,8 @@
-﻿# Matikan directory listing di seluruh folder
-
-Options -Indexes
-
-# Blokir akses langsung HTTP ke folder inti backend dan file sensitif
+﻿Options -Indexes
 
 RewriteEngine On
-RewriteRule ^(\.git|app|App|vendor|storage)(/|$) - [F,L]
+RewriteRule ^(\.git|app|vendor|storage)(/|$) - [F,NC,L]
 
-<FilesMatch "^\.(env|git|htaccess|htpasswd)|composer\.(json|lock)$">
-Require all denied
+<FilesMatch "(?i)^(\.(env(\..+)?|git.*|htaccess|htpasswd)|composer\.(json|lock))$">
+    Require all denied
 </FilesMatch>

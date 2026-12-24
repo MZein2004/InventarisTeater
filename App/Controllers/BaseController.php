@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Entities\TransaksiPenyewaan;
+use App\Middleware\SecurityMiddleware;
+
 abstract class BaseController
 {
     protected string $baseUrl;
@@ -17,8 +20,15 @@ abstract class BaseController
 
     protected function render(string $view, array $data = []): void
     {
+        $file = __DIR__ . '/../../views/' . $view . '.php';
+        if (!is_file($file)) {
+            error_log('[View Missing] ' . $file);
+            http_response_code(500);
+            exit('View tidak ditemukan.');
+        }
+
         $data['baseUrl']   = $this->baseUrl;
-        $data['csrfToken'] = $data['csrfToken'] ?? (string)($_SESSION['csrf_token'] ?? '');
+        $data['csrfToken'] = $data['csrfToken'] ?? SecurityMiddleware::getCsrfToken();
 
         $public = [
             'home',
@@ -35,18 +45,12 @@ abstract class BaseController
             && !array_key_exists('pendingCount', $data)
             && !in_array($view, $public, true)
         ) {
-            $ops = (new \App\Entities\TransaksiPenyewaan())->getRingkasanOperasional();
+            $ops = (new TransaksiPenyewaan())->getRingkasanOperasional();
             $data['pendingCount'] = (int)($ops['menunggu_persetujuan'] ?? 0)
                 + (int)($ops['menunggu_bayar'] ?? 0);
         }
 
         extract($data, EXTR_SKIP);
-        $file = __DIR__ . '/../../views/' . $view . '.php';
-        if (!file_exists($file)) {
-            error_log('[View Missing] ' . $file);
-            http_response_code(500);
-            exit('View tidak ditemukan.');
-        }
         require $file;
     }
 
@@ -59,15 +63,13 @@ abstract class BaseController
 
     protected function requirePost(): void
     {
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
+            header('Allow: POST');
             http_response_code(405);
             exit('Metode permintaan tidak diizinkan.');
         }
 
-        $sessionToken = (string)($_SESSION['csrf_token'] ?? '');
-        $postToken    = (string)($_POST['csrf_token'] ?? '');
-
-        if ($sessionToken === '' || !hash_equals($sessionToken, $postToken)) {
+        if (!SecurityMiddleware::validateRequestCsrf()) {
             http_response_code(403);
             exit('Permintaan ditolak karena token keamanan tidak valid atau sesi telah kedaluwarsa. Silakan muat ulang halaman.');
         }

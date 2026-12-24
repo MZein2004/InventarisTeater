@@ -57,7 +57,7 @@ require __DIR__ . '/../layouts/header.php';
                 data-kategori="<?= htmlspecialchars($idKat, ENT_QUOTES, 'UTF-8') ?>"
                 data-nama="<?= htmlspecialchars(strtolower($nama), ENT_QUOTES, 'UTF-8') ?>">
                 <a href="<?= $baseUrl ?>/index.php?page=inventaris-detail&id=<?= urlencode($brg['id_barang']) ?>" class="rp-card-img-wrap">
-                    <img src="<?= $fotoSrc ?>" alt="<?= htmlspecialchars($nama, ENT_QUOTES, 'UTF-8') ?>" onerror="this.style.visibility='hidden'">
+                    <img src="<?= $fotoSrc ?>" alt="<?= htmlspecialchars($nama, ENT_QUOTES, 'UTF-8') ?>" data-rp-hide-on-error="hide">
                 </a>
                 <div class="rp-card-body">
                     <a href="<?= $baseUrl ?>/index.php?page=inventaris-detail&id=<?= urlencode($brg['id_barang']) ?>" class="rp-card-title">

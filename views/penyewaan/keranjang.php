@@ -88,7 +88,7 @@ require __DIR__ . '/../layouts/header.php';
                                         <img src="<?= $thumbSrc ?>"
                                             alt="<?= htmlspecialchars($item['nama_barang'], ENT_QUOTES, 'UTF-8') ?>"
                                             class="rp-summary-thumb"
-                                            onerror="this.style.visibility='hidden'">
+                                            data-rp-hide-on-error="hide">
                                         <div>
                                             <p class="rp-summary-name">
                                                 <?= htmlspecialchars($item['nama_barang'], ENT_QUOTES, 'UTF-8') ?>
@@ -126,8 +126,7 @@ require __DIR__ . '/../layouts/header.php';
                                         <button type="submit"
                                             class="rp-cart-trash rp-u-background-none rp-u-border-none rp-u-cursor-pointer rp-u-padding-0"
                                             title="Hapus dari keranjang"
-                                            aria-label="Hapus item"
-                                           >
+                                            aria-label="Hapus item">
                                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                                 <polyline points="3 6 5 6 21 6"></polyline>
                                                 <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
@@ -157,7 +156,7 @@ require __DIR__ . '/../layouts/header.php';
                         </a>
 
                         <?php if (isset($_SESSION['id_pengguna'])): ?>
-                            <button type="button" class="rp-btn-primary" onclick="bukaLangkahCheckout()">
+                            <button type="button" class="rp-btn-primary" data-rp-buka-checkout>
                                 Checkout &rarr;
                             </button>
                         <?php else: ?>
@@ -181,7 +180,7 @@ require __DIR__ . '/../layouts/header.php';
                         Lengkapi informasi penyewa, metode pengambilan, dan pembayaran untuk mengonfirmasi pesanan.
                     </p>
                 </div>
-                <button type="button" class="rp-btn-outline" onclick="kembaliKeKeranjang()">
+                <button type="button" class="rp-btn-outline" data-rp-kembali-keranjang>
                     &larr; Ubah Keranjang
                 </button>
             </div>
@@ -340,7 +339,7 @@ require __DIR__ . '/../layouts/header.php';
                                 <img src="<?= $thumbSrc ?>"
                                     alt="<?= htmlspecialchars($item['nama_barang'], ENT_QUOTES, 'UTF-8') ?>"
                                     class="rp-summary-thumb"
-                                    onerror="this.style.visibility='hidden'">
+                                    data-rp-hide-on-error="hide">
 
                                 <div class="rp-summary-info">
                                     <p class="rp-summary-name">

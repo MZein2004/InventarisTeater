@@ -70,7 +70,7 @@ $redirectTarget = $redirect ?? ($_GET['redirect'] ?? ($_SESSION['redirect_after_
                     <label for="password">Password</label>
                     <div class="rp-pass-wrap">
                         <input type="password" id="password" name="password" class="rp-auth-input" placeholder="Masukkan password" required>
-                        <button type="button" class="rp-pass-toggle" onclick="rpTogglePassword('password', this)" aria-label="Tampilkan password">👁</button>
+                        <button type="button" class="rp-pass-toggle" data-rp-toggle-password="password" aria-label="Tampilkan password">👁</button>
                     </div>
                 </div>
 

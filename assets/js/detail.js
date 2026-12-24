@@ -55,4 +55,27 @@ function gantiFotoUtama(btn, src) {
         if (radioAktif) {
             pilihVarianDetail(radioAktif);
         }
-    })();
+})();
+    // Delegasi event — pengganti onclick/onchange inline di detail.php
+document.addEventListener('click', (event) => {
+    const gantiBtn = event.target.closest('[data-rp-ganti-foto]');
+    if (gantiBtn) {
+        gantiFotoUtama(gantiBtn, gantiBtn.dataset.rpGantiFoto);
+        return;
+    }
+    const qtyBtn = event.target.closest('[data-rp-ubah-qty]');
+    if (qtyBtn) {
+        ubahQty(parseInt(qtyBtn.dataset.rpUbahQty, 10));
+        return;
+    }
+    const tabBtn = event.target.closest('[data-rp-tab]');
+    if (tabBtn) {
+        bukaTab(tabBtn, tabBtn.dataset.rpTab);
+    }
+});
+
+document.addEventListener('change', (event) => {
+    if (event.target.matches('input[data-rp-pilih-varian]')) {
+        pilihVarianDetail(event.target);
+    }
+});

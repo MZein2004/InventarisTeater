@@ -43,10 +43,8 @@ $daftarFoto = [$fotoUtama, $fotoUtama, $fotoUtama];
                 <?php foreach ($daftarFoto as $idx => $src): ?>
                     <button type="button"
                         class="rp-thumb-btn <?= $idx === 0 ? 'active' : '' ?>"
-                        onclick="gantiFotoUtama(this, '<?= $src ?>')">
-                        <img src="<?= $src ?>"
-                            alt="Tampilan <?= $idx + 1 ?>"
-                            onerror="this.style.display='none'">
+                        data-rp-ganti-foto="<?= htmlspecialchars($src, ENT_QUOTES, 'UTF-8') ?>">
+                        <img src="<?= $src ?>" alt="Tampilan <?= $idx + 1 ?>" data-rp-hide-on-error="collapse">
                     </button>
                 <?php endforeach; ?>
             </div>
@@ -55,7 +53,7 @@ $daftarFoto = [$fotoUtama, $fotoUtama, $fotoUtama];
                 <img id="rpMainProductImg"
                     src="<?= $fotoUtama ?>"
                     alt="<?= htmlspecialchars($barang['nama_barang'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                    onerror="this.style.display='none'">
+                    data-rp-hide-on-error="collapse">
             </div>
         </div>
 
@@ -102,7 +100,7 @@ $daftarFoto = [$fotoUtama, $fotoUtama, $fotoUtama];
                                         data-ukuran="<?= htmlspecialchars((string)($v['ukuran'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                                         <?= $isHabis ? 'disabled' : '' ?>
                                         <?= $isChecked ? 'checked' : '' ?>
-                                        onchange="pilihVarianDetail(this)">
+                                        data-rp-pilih-varian>
                                     <span><?= htmlspecialchars((string)($v['ukuran'] ?? ''), ENT_QUOTES, 'UTF-8') ?> (<?= $stokV ?>)</span>
                                 </label>
                             <?php endforeach; ?>
@@ -122,9 +120,9 @@ $daftarFoto = [$fotoUtama, $fotoUtama, $fotoUtama];
 
                     <div class="rp-action-row">
                         <div class="rp-qty-stepper">
-                            <button type="button" onclick="ubahQty(-1)">&minus;</button>
+                            <button type="button" data-rp-ubah-qty="-1">&minus;</button>
                             <input type="number" id="inputQtyDetail" name="jml_disewa" value="1" min="1" max="<?= $maxQtyAwal ?>" readonly>
-                            <button type="button" onclick="ubahQty(1)">+</button>
+                            <button type="button" data-rp-ubah-qty="1">+</button>
                         </div>
 
                         <button type="submit" class="rp-btn-primary">
@@ -141,8 +139,8 @@ $daftarFoto = [$fotoUtama, $fotoUtama, $fotoUtama];
 
     <section>
         <div class="rp-tabs-header">
-            <button type="button" class="rp-tab-btn active" onclick="bukaTab(this, 'tabDeskripsi')">Deskripsi</button>
-            <button type="button" class="rp-tab-btn" onclick="bukaTab(this, 'tabKetentuan')">Ketentuan Sewa</button>
+            <button type="button" class="rp-tab-btn active" data-rp-tab="tabDeskripsi">Deskripsi</button>
+            <button type="button" class="rp-tab-btn" data-rp-tab="tabKetentuan">Ketentuan Sewa</button>
         </div>
 
         <div id="tabDeskripsi" class="rp-tab-panel active">

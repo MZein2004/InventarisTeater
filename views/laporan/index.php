@@ -58,7 +58,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </svg>
 
             <label for="pilihPeriodeLaporan" class="rp-sr-only">Pilih periode laporan</label>
-            <select id="pilihPeriodeLaporan" name="periode" onchange="this.form.submit()">
+            <select id="pilihPeriodeLaporan" name="periode" data-rp-auto-submit>
                 <?php foreach ($daftarPeriode as $p): ?>
                     <option value="<?= htmlspecialchars((string)$p['ym'], ENT_QUOTES, 'UTF-8') ?>"
                         <?= $p['ym'] === $periodeYm ? 'selected' : '' ?>>
@@ -68,7 +68,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             </select>
         </form>
 
-        <button type="button" class="rp-btn-primary rp-btn-pill-crimson rp-u-display-inline-flex rp-u-align-items-center rp-u-gap-8px" onclick="unduhLaporanCSV()">
+        <button type="button" class="rp-btn-primary rp-btn-pill-crimson rp-u-display-inline-flex rp-u-align-items-center rp-u-gap-8px" data-rp-unduh-laporan>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
@@ -212,7 +212,7 @@ require __DIR__ . '/../layouts/admin_header.php';
             <input type="hidden" name="periode" value="<?= htmlspecialchars($periodeYm, ENT_QUOTES, 'UTF-8') ?>">
 
             <label for="filterKatLaporan" class="rp-sr-only">Semua kategori</label>
-            <select id="filterKatLaporan" name="kategori" class="rp-inv-cat-select" onchange="this.form.submit()">
+            <select id="filterKatLaporan" name="kategori" class="rp-inv-cat-select" data-rp-auto-submit>
                 <option value="" <?= $filterKategori === '' ? 'selected' : '' ?>>Semua kategori</option>
                 <?php foreach ($rekapKategori as $kat): ?>
                     <option value="<?= htmlspecialchars((string)$kat['id_kategori'], ENT_QUOTES, 'UTF-8') ?>"
@@ -289,13 +289,13 @@ require __DIR__ . '/../layouts/admin_header.php';
 
 <script>
     window.laporanCsvData = <?= json_encode([
-        'periode' => $periodeLabel,
-        'periodeYm' => $periodeYm,
-        'penyewaanBaru' => (string)$penyewaanBaru,
-        'pengembalianSelesai' => (string)$pengembalianSelesai,
-        'dendaTertagih' => 'Rp' . number_format($dendaTertagih, 0, ',', '.'),
-        'tingkatKetersediaan' => number_format($persenTersedia, 1, ',', '.') . '% (' . $unitTersedia . ' dari ' . $totalUnit . ' unit)',
-    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+                                'periode' => $periodeLabel,
+                                'periodeYm' => $periodeYm,
+                                'penyewaanBaru' => (string)$penyewaanBaru,
+                                'pengembalianSelesai' => (string)$pengembalianSelesai,
+                                'dendaTertagih' => 'Rp' . number_format($dendaTertagih, 0, ',', '.'),
+                                'tingkatKetersediaan' => number_format($persenTersedia, 1, ',', '.') . '% (' . $unitTersedia . ' dari ' . $totalUnit . ' unit)',
+                            ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
 </script>
 <script src="<?= $baseUrl ?>/assets/js/laporan.js" defer></script>
 
