@@ -24,7 +24,7 @@ $redirectTarget = $redirect ?? ($_GET['redirect'] ?? ($_SESSION['redirect_after_
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/ruang-peran.css">
+    <link rel="stylesheet" href="<?= $baseUrl ?>/assets/css/ruang-peran.css?v=<?= filemtime(__DIR__ . '/../../assets/css/ruang-peran.css') ?>">
 </head>
 
 <body class="rp-auth-body">
@@ -85,6 +85,12 @@ $redirectTarget = $redirect ?? ($_GET['redirect'] ?? ($_SESSION['redirect_after_
             </form>
         </section>
     </main>
+
+    <?php if (($_GET['timeout'] ?? '') === '1'): ?>
+        <div class="alert alert-warning" role="alert">
+            Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan login kembali.
+        </div>
+    <?php endif; ?>
 
     <script src="<?= $baseUrl ?>/assets/js/main.js"></script>
 </body>

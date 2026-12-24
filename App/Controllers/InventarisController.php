@@ -38,7 +38,10 @@ class InventarisController extends BaseController
     public function index(): void
     {
         AuthMiddleware::check(true);
-        $items     = $this->inventaris->getAllFiltered(trim($_GET['q'] ?? ''), trim($_GET['kategori'] ?? ''), trim($_GET['status'] ?? ''));
+        $q        = is_string($_GET['q'] ?? null)        ? trim($_GET['q'])        : '';
+        $kategori = is_string($_GET['kategori'] ?? null) ? trim($_GET['kategori']) : '';
+        $status   = is_string($_GET['status'] ?? null)   ? trim($_GET['status'])   : '';
+        $items    = $this->inventaris->getAllFiltered($q, $kategori, $status);
         $varianMap = $this->varian->getByBarangIds(array_column($items, 'id_barang'));
         foreach ($items as &$row) {
             $row['varian_list'] = $varianMap[(string)$row['id_barang']] ?? [];
@@ -61,12 +64,12 @@ class InventarisController extends BaseController
 
     public function katalog(): void
     {
-        $q             = trim($_GET['q'] ?? '');
-        $kategori      = trim($_GET['kategori'] ?? '');
+        $q        = is_string($_GET['q'] ?? null)        ? trim($_GET['q'])        : '';
+        $kategori = is_string($_GET['kategori'] ?? null) ? trim($_GET['kategori']) : '';
         $minHarga      = isset($_GET['min_harga']) && $_GET['min_harga'] !== '' ? (float)$_GET['min_harga'] : null;
         $maxHarga      = isset($_GET['max_harga']) && $_GET['max_harga'] !== '' ? (float)$_GET['max_harga'] : null;
         $hanyaTersedia = isset($_GET['tersedia']) && $_GET['tersedia'] === '1';
-        $sortBy        = trim($_GET['sort'] ?? '');
+        $sortBy   = is_string($_GET['sort'] ?? null)     ? trim($_GET['sort'])     : '';
 
         $items = $this->inventaris->getAllFiltered($q, $kategori, '', $minHarga, $maxHarga, $hanyaTersedia, $sortBy);
         $saran = empty($items) ? AlgoritmaDAA::saranTerdekat($q, $this->inventaris->getAllSortedById()) : null;
