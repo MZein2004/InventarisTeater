@@ -1,10 +1,12 @@
-# Matikan eksekusi PHP dan skrip CGI di folder unggahan file
-<IfModule mod_php.c>
-    php_flag engine off
-</IfModule>
-
-<FilesMatch "\.(php|phtml|php3|php4|php5|php7|phps|pl|py|jsp|asp|htm|html|sh|cgi)$">
-    Require all denied
+# Blokir akses langsung ke skrip berbahaya di folder unggahan file
+<FilesMatch "(?i)\.(php|phtml|php3|php4|php5|php7|phps|pl|py|jsp|asp|htm|html|sh|cgi)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
 </FilesMatch>
 
 # Paksa browser menampilkan sesuai MIME tanpa sniffing
