@@ -104,12 +104,14 @@ document.addEventListener('error', (event) => {
 
     const mode = img.getAttribute('data-rp-hide-on-error');
     if (!mode) return;
-
-    if (mode === 'collapse') {
+  if (mode === 'collapse') {
         img.style.display = 'none';
         if (img.hasAttribute('data-rp-onerror-show-next')) {
             const next = img.nextElementSibling;
-            if (next) next.style.display = '';
+            if (next) {
+                next.classList.remove('rp-u-display-none');
+                next.style.display = '';
+            }
         }
     } else {
         img.style.visibility = 'hidden';
