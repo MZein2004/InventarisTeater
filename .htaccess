@@ -1,4 +1,4 @@
-﻿Options -Indexes
+Options -Indexes
 
 RewriteEngine On
 RewriteRule ^(\.git|app|vendor|storage)(/|$) - [F,NC,L]
