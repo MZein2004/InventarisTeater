@@ -46,26 +46,26 @@ index.php     Front controller dan pemetaan halaman/aksi
    git clone https://github.com/MZein2004/InventarisTeater.git
    ```
 
-2. Jalankan Apache dan MySQL, lalu buat database kosong pada server MySQL/MariaDB.
+2. Jalankan Apache dan MySQL, lalu buat database kosong pada server MySQL/MariaDB lokal.
 3. Import file `db_penyewaanproperti.sql` dari repositori ke database tersebut melalui phpMyAdmin atau klien MySQL. Dump ini berisi struktur tabel dan data contoh aplikasi. Tinjau dan ganti atau hapus data contoh sebelum deployment publik.
-4. Atur environment variable koneksi database sesuai konfigurasi server (lihat bagian berikut).
+4. Atur environment variable koneksi database untuk lingkungan lokal (lihat bagian berikut).
 5. Buka `http://localhost/InventarisTeater/` di browser.
 
 > **Catatan kompatibilitas:** dump SQL menggunakan collation MySQL 8. Pada MariaDB atau MySQL versi lama, collation tersebut mungkin perlu disesuaikan sebelum import.
 
-### Konfigurasi koneksi database
+### Konfigurasi koneksi database lokal
 
-Aplikasi membaca konfigurasi dari environment variable PHP/Apache. Atur nilainya sesuai lingkungan lokal atau hosting Anda; README dan repositori tidak menyimpan kredensial koneksi yang sebenarnya.
+Aplikasi membaca konfigurasi dari environment variable PHP/Apache. Atur nilainya sesuai instalasi MySQL lokal Anda. README dan repository tidak mencantumkan nilai kredensial yang sebenarnya.
 
-| Variabel | Keterangan |
+| Variabel | Keterangan untuk penggunaan lokal |
 | --- | --- |
-| `APP_ENV` | Gunakan mode production pada server live. |
-| `DB_HOST` | Host server database. |
-| `DB_NAME` | Nama database yang sudah dibuat dan diimpor dari dump SQL. |
-| `DB_USER` | Username database yang diberikan oleh penyedia hosting/server. |
-| `DB_PASSWORD` | Password database yang diberikan oleh penyedia hosting/server. |
+| `APP_ENV` | Mode aplikasi; gunakan mode development saat menjalankan secara lokal. |
+| `DB_HOST` | Host tempat server MySQL lokal berjalan. |
+| `DB_NAME` | Nama database lokal yang sudah dibuat dan diimpor dari dump SQL. |
+| `DB_USER` | Username akun MySQL lokal Anda. |
+| `DB_PASSWORD` | Password untuk akun MySQL lokal tersebut. |
 
-Pada lingkungan production, `DB_USER` dan `DB_PASSWORD` wajib diisi. Jangan unggah kredensial database ke repository; atur melalui konfigurasi environment di server/hosting.
+Jika nantinya aplikasi dipasang di server production, gunakan konfigurasi database dan kredensial yang dibuat khusus untuk server tersebut. Jangan unggah kredensial ke repository; atur melalui environment variable pada lingkungan tempat aplikasi berjalan. Pada mode production, `DB_USER` dan `DB_PASSWORD` wajib diisi.
 
 ## Catatan
 
