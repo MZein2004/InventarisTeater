@@ -47,7 +47,7 @@ index.php     Front controller dan pemetaan halaman/aksi
    ```
 
 2. Jalankan Apache dan MySQL, lalu buat database kosong pada server MySQL/MariaDB.
-3. Import file `db_penyewaanproperti.sql` dari repositori ke database tersebut melalui phpMyAdmin atau klien MySQL. Dump ini berisi struktur tabel dan data contoh aplikasi.
+3. Import file `db_penyewaanproperti.sql` dari repositori ke database tersebut melalui phpMyAdmin atau klien MySQL. Dump ini berisi struktur tabel dan data contoh aplikasi. Tinjau dan ganti atau hapus data contoh sebelum deployment publik.
 4. Atur environment variable koneksi database sesuai konfigurasi server (lihat bagian berikut).
 5. Buka `http://localhost/InventarisTeater/` di browser.
 
