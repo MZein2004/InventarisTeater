@@ -46,25 +46,26 @@ index.php     Front controller dan pemetaan halaman/aksi
    git clone https://github.com/MZein2004/InventarisTeater.git
    ```
 
-2. Jalankan Apache dan MySQL, lalu buat database bernama `db_penyewaanproperti`.
-3. Siapkan skema tabel aplikasi pada database tersebut.
-4. Buka `http://localhost/InventarisTeater/` di browser.
+2. Jalankan Apache dan MySQL, lalu buat database kosong pada server MySQL/MariaDB.
+3. Import file `db_penyewaanproperti.sql` dari repositori ke database tersebut melalui phpMyAdmin atau klien MySQL. Dump ini berisi struktur tabel dan data contoh aplikasi.
+4. Atur environment variable koneksi database sesuai konfigurasi server (lihat bagian berikut).
+5. Buka `http://localhost/InventarisTeater/` di browser.
 
-> **Catatan database:** aplikasi saat ini tidak menyertakan dump SQL atau berkas migrasi di repositori. Database beserta skemanya perlu disiapkan terpisah sebelum aplikasi dapat digunakan.
+> **Catatan kompatibilitas:** dump SQL menggunakan collation MySQL 8. Pada MariaDB atau MySQL versi lama, collation tersebut mungkin perlu disesuaikan sebelum import.
 
 ### Konfigurasi koneksi database
 
-Koneksi dibaca dari environment variable. Nilai bawaan untuk lingkungan lokal adalah:
+Aplikasi membaca konfigurasi dari environment variable PHP/Apache. Atur nilainya sesuai lingkungan lokal atau hosting Anda; README dan repositori tidak menyimpan kredensial koneksi yang sebenarnya.
 
-| Variabel | Nilai bawaan |
+| Variabel | Keterangan |
 | --- | --- |
-| `APP_ENV` | `sesuaikan dengan lokal anda` |
-| `DB_HOST` | `host_anda` |
-| `DB_NAME` | `nama_db` |
-| `DB_USER` | `username_anda` |
-| `DB_PASSWORD` | `password_anda` |
+| `APP_ENV` | Gunakan mode production pada server live. |
+| `DB_HOST` | Host server database. |
+| `DB_NAME` | Nama database yang sudah dibuat dan diimpor dari dump SQL. |
+| `DB_USER` | Username database yang diberikan oleh penyedia hosting/server. |
+| `DB_PASSWORD` | Password database yang diberikan oleh penyedia hosting/server. |
 
-Jika kredensial lokal berbeda, atur `DB_HOST`, `DB_NAME`, `DB_USER`, dan `DB_PASSWORD` pada environment proses PHP/Apache. Untuk `APP_ENV=production`, aplikasi mewajibkan `DB_USER` dan `DB_PASSWORD` diisi.
+Pada lingkungan production, `DB_USER` dan `DB_PASSWORD` wajib diisi. Jangan unggah kredensial database ke repository; atur melalui konfigurasi environment di server/hosting.
 
 ## Catatan
 
